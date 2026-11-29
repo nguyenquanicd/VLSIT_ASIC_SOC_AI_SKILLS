@@ -1,0 +1,353 @@
+{
+ "schema": 1,
+ "tool": "Q3AFORMAL",
+ "baseline_profile": "Q3A-P0-R0.9.1",
+ "verified_against": {
+  "source": "Q3AFORMAL repository, documents listed in each row (R17 Preview documentation)",
+  "repository_commit": "55bd06d",
+  "date": "2026-11-29",
+  "tested_with_the_tool": true,
+  "tool_build_id": "a0637da928eb9021da245e9102e860af14f998cacf06afb4d7950e284c5cf7a0",
+  "tool_install": "Q3AFORMAL-R17 (all development profiles enabled in the build)",
+  "note": "Rows come from the published conformance matrices and plans and were confirmed by probing the installed build; run vlsit_formal_run.py probe for another build."
+ },
+ "user_confirmed": "pending",
+ "allowed_system_functions": [
+  "$past",
+  "$bits",
+  "$root",
+  "$clog2"
+ ],
+ "opt_in_system_functions": {
+  "$rose": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+  "$fell": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+  "$stable": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+  "$changed": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+  "$onehot": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+  "$onehot0": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+  "$countones": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+  "$isunknown": "Q3A-FOUR-STATE-DEVELOPMENT"
+ },
+ "groups": {
+  "allowed": "May be used in the released baseline profile.",
+  "opt_in": "Only with the named development profile, a build that enables it, and the user confirmation of R-019.",
+  "forbidden": "Never used (R-018).",
+  "unlisted": "Not in any group: treated as forbidden until promoted (R-020)."
+ },
+ "allowed": [
+  {
+   "id": "A-01",
+   "keyword": "assert property / assume property / cover property",
+   "meaning": "Concurrent assertion, assumption and cover of one property. Always labeled.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-002, SVA-003, SVA-004",
+   "example": "label: assert property (@(posedge clk) a |-> b);"
+  },
+  {
+   "id": "A-02",
+   "keyword": "@(posedge <clock>)",
+   "meaning": "Exactly one positive-edge clock event per property, bound explicitly. It must be the clock of the design registers; another clock fails with a multi-clock lowering error (tool-verified).",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-001",
+   "example": "@(posedge i_clk_main)"
+  },
+  {
+   "id": "A-03",
+   "keyword": "|-> and |=>",
+   "meaning": "Overlapped and non-overlapped implication; the consequent starts at the end of the antecedent (|->) or one sample later (|=>).",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-005",
+   "example": "req |=> ack"
+  },
+  {
+   "id": "A-04",
+   "keyword": "##N and ##[m:n]",
+   "meaning": "Constant delay N >= 0 and finite range m..n; N, m, n are literals or parameters (folded at elaboration).",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-006; Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile",
+   "example": "a ##2 b ##[1:4] c"
+  },
+  {
+   "id": "A-05",
+   "keyword": "[*N] and [*m:n]",
+   "meaning": "Positive exact and bounded consecutive repetition, 1 <= m <= n, constant bounds; expansion is limited to 10000 lowered terms.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-007, SVA-008",
+   "example": "(a ##1 b)[*2:3]"
+  },
+  {
+   "id": "A-06",
+   "keyword": "$past(expr) and $past(expr, N)",
+   "meaning": "History with a positive constant N on the bound clock; the property is suppressed until the history is valid. No gating or clock argument.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-009, SVA-010",
+   "example": "$past(data, 2)"
+  },
+  {
+   "id": "A-07",
+   "keyword": "Named property without formal arguments",
+   "meaning": "Module-local property with an explicit clock, referenced by its bare name in assert property.",
+   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile (named properties)",
+   "example": "property p_x; @(posedge clk) a |=> b; endproperty"
+  },
+  {
+   "id": "A-08",
+   "keyword": "bind of an input-only monitor; $root.<top>.<signal> paths",
+   "meaning": "Monitors bound by module type or exact instance, and standalone SVA files that name signals by a top-relative or $root-qualified path.",
+   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile (property attachment); Q3AFORMAL q3aformal/USER_GUIDE.md",
+   "example": "$root.top.i_clk"
+  },
+  {
+   "id": "A-09",
+   "keyword": "Packed logic expressions",
+   "meaning": "Unary + - ! ~, binary + - (packed), & | ^ ~^ && ||, == != < <= > >=, ?:, concatenation, constant bit and part select, constant-distance << >> >>>, the seven reduction operators, size casts (including $bits(signal)'(value)), parameters and localparams. Multiplication, division, remainder and case equality are NOT in this group (see O-07 to O-09).",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-010 to RTL-017, RTL-032, RTL-034, RTL-035; tool-verified",
+   "example": "{a, b} == $past({a, b})"
+  },
+  {
+   "id": "A-10",
+   "keyword": "$clog2 of a constant",
+   "meaning": "Accepted in a property expression when its argument is a constant (tool-verified).",
+   "source": "probe of the installed build, 2026-11-29",
+   "example": "$clog2(PARA_DEPTH)"
+  }
+ ],
+ "forbidden": [
+  {
+   "id": "F-01",
+   "keyword": "disable iff / accept_on / reject_on",
+   "regex": "\\bdisable\\s+iff\\b|\\b(?:sync_)?(?:accept_on|reject_on)\\b",
+   "reason": "Asynchronous abort is outside the event model; write the reset as explicit conditions (R-022).",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-012"
+  },
+  {
+   "id": "F-02",
+   "keyword": "goto repetition [->",
+   "regex": "\\[\\s*->",
+   "reason": "Goto repetition is rejected.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-012"
+  },
+  {
+   "id": "F-03",
+   "keyword": "nonconsecutive repetition [=",
+   "regex": "\\[\\s*=(?!=)",
+   "reason": "Nonconsecutive repetition is rejected.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-012"
+  },
+  {
+   "id": "F-04",
+   "keyword": "unbounded repetition or delay ([*], [+], $)",
+   "regex": "\\[\\s*[*+]\\s*\\]|:\\s*\\$\\s*\\]|##\\s*\\[\\s*[*+]\\s*\\]",
+   "reason": "Only finite constant repetition and delay are supported.",
+   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile"
+  },
+  {
+   "id": "F-05",
+   "keyword": "zero-count or zero-minimum repetition",
+   "regex": "\\[\\s*\\*\\s*0\\s*(?:\\]|:)",
+   "reason": "Empty-sequence cases are outside the profile; the minimum count is 1.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-007, SVA-008"
+  },
+  {
+   "id": "F-06",
+   "keyword": "negedge clock",
+   "regex": "@\\s*\\(\\s*negedge\\b",
+   "reason": "Only one positive-edge clock is supported.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-001"
+  },
+  {
+   "id": "F-07",
+   "keyword": "event list or qualifier in the clock event",
+   "regex": "@\\s*\\([^)]*(?:\\bor\\b|\\biff\\b|,)",
+   "reason": "Event lists and qualifiers are rejected.",
+   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile"
+  },
+  {
+   "id": "F-08",
+   "keyword": "local variable",
+   "regex": "\\blocal\\b",
+   "reason": "Sequence local variables are outside the profile.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-012"
+  },
+  {
+   "id": "F-09",
+   "keyword": "property with formal arguments",
+   "regex": "\\bproperty\\s+\\w+\\s*\\(\\s*[^)\\s][^)]*\\)",
+   "reason": "Only named properties without formal arguments are supported.",
+   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile (named properties)"
+  },
+  {
+   "id": "F-10",
+   "keyword": "temporal operators outside the finite profile",
+   "regex": "\\b(?:s_until_with|s_until|until_with|until|s_always|always|s_nexttime|nexttime|eventually|strong|weak|implies|not)\\b",
+   "reason": "Temporal operators outside the finite sequence profile are classified UNSUPPORTED. s_eventually is opt-in (O-05).",
+   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile"
+  },
+  {
+   "id": "F-11",
+   "keyword": "property-level if or case",
+   "regex": "\\b(?:if|case|casex|casez)\\b",
+   "reason": "Conditional property operators are outside the profile; use ?: in an expression or a separate implication.",
+   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile"
+  },
+  {
+   "id": "F-12",
+   "keyword": "sequence methods .triggered and .matched",
+   "regex": "\\.(?:triggered|matched)\\b",
+   "reason": "Sequence methods are not supported.",
+   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile"
+  },
+  {
+   "id": "F-13",
+   "keyword": "immediate assertion, cover sequence, restrict, expect",
+   "regex": "\\b(?:assert|assume|cover)\\s*(?:#|\\()|\\bcover\\s+sequence\\b|\\brestrict\\b|\\bexpect\\b",
+   "reason": "Only concurrent assert/assume/cover property are supported.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-002"
+  },
+  {
+   "id": "F-14",
+   "keyword": "action block (else after a property)",
+   "regex": "\\)\\s*else\\b",
+   "reason": "Pass and fail action blocks are not supported; report through the tool, not through $error.",
+   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile"
+  },
+  {
+   "id": "F-15",
+   "keyword": "clocking block or default clocking",
+   "regex": "\\bclocking\\b",
+   "reason": "The clock is bound explicitly in each property.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-001"
+  },
+  {
+   "id": "F-16",
+   "keyword": "checker or let",
+   "regex": "\\b(?:checker|let)\\b",
+   "reason": "Not supported.",
+   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile"
+  },
+  {
+   "id": "F-17",
+   "keyword": "property implication -> or <->",
+   "regex": "<->|->",
+   "reason": "Only |-> and |=> are supported.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-005"
+  },
+  {
+   "id": "F-18",
+   "keyword": "real numbers and exponentiation",
+   "regex": "\\b\\d+\\.\\d+\\b|\\*\\*",
+   "reason": "Real values and exponentiation are rejected.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-018"
+  }
+ ],
+ "opt_in": [
+  {
+   "id": "O-01",
+   "keyword": "$rose, $fell, $stable, $changed",
+   "regex": "\\$(?:rose|fell|stable|changed)\\b",
+   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentSampledValues",
+   "command": "prove",
+   "meaning": "Sampled-value functions on one expression; the lowest bit for $rose and $fell.",
+   "source": "Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/sampled-value-profile.md"
+  },
+  {
+   "id": "O-02",
+   "keyword": "$onehot, $onehot0, $countones",
+   "regex": "\\$(?:onehot0|onehot|countones)\\b",
+   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentSampledValues",
+   "command": "prove",
+   "meaning": "Bit-vector functions over two-valued packed expressions of width 1 to 64.",
+   "source": "Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/sampled-value-profile.md"
+  },
+  {
+   "id": "O-03",
+   "keyword": "sequence operators and, or, intersect, throughout, within, first_match",
+   "regex": "(?<![\\w$.])(?:and|or|intersect|throughout|within|first_match)(?![\\w$])",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentFourState",
+   "command": "dev-prove-four-state",
+   "meaning": "Finite sequence composition in the development profile.",
+   "source": "Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md"
+  },
+  {
+   "id": "O-04",
+   "keyword": "named sequence (module-local, no arguments)",
+   "regex": "\\b(?:sequence|endsequence)\\b",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentFourState",
+   "command": "dev-prove-four-state",
+   "meaning": "A named sequence is unsupported in the released profile and accepted only in the development profile.",
+   "source": "Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md; Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile"
+  },
+  {
+   "id": "O-05",
+   "keyword": "s_eventually after |-> or |=>",
+   "regex": "\\bs_eventually\\b",
+   "profile": "Q3A-LIVENESS-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentLiveness",
+   "command": "dev-check-liveness",
+   "meaning": "Single-clock liveness with explicit fairness.",
+   "source": "Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/fair-cycle-liveness.md"
+  },
+  {
+   "id": "O-06",
+   "keyword": "four-valued literals and wildcard equality",
+   "regex": "'[sS]?[bBhHdDoO]\\s*[0-9a-fA-F_]*[xXzZ?]|==\\?|!=\\?",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentFourState",
+   "command": "dev-prove-four-state",
+   "meaning": "X and Z data are rejected in the released profile.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-009; Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md"
+  },
+  {
+   "id": "O-07",
+   "keyword": "division and remainder",
+   "regex": "(?<![/*])/(?![/*])|%",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentFourState",
+   "command": "dev-prove-four-state",
+   "meaning": "Division and remainder are rejected in the released profile.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-011, RTL-018; Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md"
+  },
+  {
+   "id": "O-08",
+   "keyword": "multiplication *",
+   "regex": "(?<![\\[*(])\\*(?![*])",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentFourState",
+   "command": "dev-prove-four-state",
+   "meaning": "The released build rejects * in a property expression (tool-verified); the four-state profile accepts it.",
+   "source": "probe of the installed build, 2026-11-29; Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md"
+  },
+  {
+   "id": "O-09",
+   "keyword": "case equality === and !==",
+   "regex": "===|!==",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentFourState",
+   "command": "dev-prove-four-state",
+   "meaning": "The released build rejects === and !== (tool-verified); the four-state profile accepts them.",
+   "source": "probe of the installed build, 2026-11-29; Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md"
+  },
+  {
+   "id": "O-10",
+   "keyword": "$isunknown",
+   "regex": "\\$isunknown\b",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentFourState",
+   "command": "dev-prove-four-state",
+   "meaning": "Requires the four-state development profile (tool diagnostic).",
+   "source": "probe of the installed build, 2026-11-29"
+  }
+ ],
+ "review": [
+  {
+   "id": "V-01",
+   "keyword": "delay or repetition bound that is not a literal",
+   "regex": "##\\s*\\(?\\s*[A-Za-z_]",
+   "reason": "The delay must fold to a constant at elaboration; use a parameter or localparam."
+  },
+  {
+   "id": "V-02",
+   "keyword": "bit select by a name",
+   "regex": "\\[\\s*[A-Za-z_]\\w*\\s*\\]",
+   "reason": "A select index must be a compile-time constant; dynamic selects are rejected."
+  }
+ ]
+}

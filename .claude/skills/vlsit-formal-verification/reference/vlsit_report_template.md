@@ -1,0 +1,34 @@
+# Formal verification report template
+
+<!-- VLSIT_TERMINOLOGY_START -->
+Terminology: Register-Transfer Level (RTL); SystemVerilog Assertions (SVA). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
+<!-- VLSIT_TERMINOLOGY_END -->
+
+Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-030 to R-033). `scripts/vlsit_formal_report.py generate` writes sections 1 to 8 from the inventory and the tool results; the assistant fills the marked holes, and `check` accepts the report only when no hole is left.
+
+| Section | Content | Filled by |
+|---|---|---|
+| 1. Summary | tool, run date, plan, count of properties by status | script |
+| 2. Results per property | plan ID, property, kind, status, raw tool status, exit code, evidence path | script |
+| 3. Verdict per requirement | `PROVEN`, `FAILED`, `BOUNDED (not proven)`, `INCONCLUSIVE`, `NOT_RUN` | script |
+| 4. Compliance with the standards | verdict per standard clause, or the limitation that excludes it | script and assistant |
+| 5. Failures and counterexamples | per failed property: the trace read step by step, the cause class, the action for the user | assistant |
+| 6. Assumptions used | assumptions the tool reported for the runs | script |
+| 7. Not run, inconclusive and excluded | every property without a conclusive result, with its reason | script and assistant |
+| 8. Limits of this report | bounds, configuration, assumptions, anything that narrows the conclusion | script and assistant |
+
+## Cause classes of a failed property (R-031)
+
+| Class | Meaning | Typical sign |
+|---|---|---|
+| `DESIGN_BUG_SUSPECTED` | the trace shows behavior that contradicts the cited specification locator | the effects differ from the specification after a legal trigger |
+| `SPECIFICATION_AMBIGUITY` | two readings of the specification both fit the trace | the property followed one reading, the design the other |
+| `ASSUMPTION_GAP` | the trace uses an input that the real environment cannot produce | an input pattern the standard forbids |
+| `PROPERTY_ERROR` | the property does not say what the specification says | wrong delay, wrong polarity, missing reset gate |
+| `TOOL_LIMIT` | the result comes from a limit (timeout, resource, unsupported feature) | status `TIMEOUT`, `RESOURCE_LIMIT`, `UNSUPPORTED` |
+
+A cause class is a hypothesis for the user to decide on; the skill does not change the design or the specification (R-033) and does not weaken the property to remove the failure (R-032).
+
+## How to read a counterexample
+
+Open the bundle path of the failed property (`bundles/<property>/`): the `trace` folder holds the signal values per frame; the tool's `gui` and `debug` commands show the waveform. In the report list the inputs at each frame up to the violation, the property clause that failed, and the specification locator. Keep the reading to what the trace shows.

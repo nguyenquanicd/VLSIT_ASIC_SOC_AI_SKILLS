@@ -1,0 +1,448 @@
+{
+ "schema": 1,
+ "tool": "Q3AFORMAL",
+ "purpose": "One probe per profile rule. mode prove: standalone SVA file through the prove command (BMC, 4 frames); mode four-state: inline property through dev-prove-four-state; mode liveness: inline property through dev-check-liveness. expect accept means the tool exits 0 or 1; reject means exit 2.",
+ "design": "module dut with inputs clk, clk2, rst_n, req, data[3:0], st[1:0] and outputs ack, cnt[3:0]",
+ "cases": [
+  {
+   "rule": "A-01",
+   "name": "assert property",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);"
+  },
+  {
+   "rule": "A-01",
+   "name": "cover property",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: cover property (@(posedge clk) req ##1 ack);"
+  },
+  {
+   "rule": "A-03",
+   "name": "overlapped implication",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> 1'b1);"
+  },
+  {
+   "rule": "A-04",
+   "name": "constant delay",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req ##2 1'b1 |-> 1'b1);"
+  },
+  {
+   "rule": "A-04",
+   "name": "delay range",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> ##[1:3] 1'b1);"
+  },
+  {
+   "rule": "A-05",
+   "name": "exact repetition",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req[*2] |=> 1'b1);"
+  },
+  {
+   "rule": "A-05",
+   "name": "bounded repetition",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req[*1:3] |=> 1'b1);"
+  },
+  {
+   "rule": "A-06",
+   "name": "$past",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) ack |-> $past(req));"
+  },
+  {
+   "rule": "A-06",
+   "name": "$past with N",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) ack |-> $past(req, 1));"
+  },
+  {
+   "rule": "A-09",
+   "name": "concatenation",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |=> ({ack, req} != 2'b11 || 1'b1));"
+  },
+  {
+   "rule": "A-09",
+   "name": "constant shift",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> (data << 1) == (data << 1));"
+  },
+  {
+   "rule": "A-10",
+   "name": "$clog2 of a constant",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> $clog2(4) == 2);"
+  },
+  {
+   "rule": "F-01",
+   "name": "disable iff",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) disable iff (!rst_n) req |=> ack);"
+  },
+  {
+   "rule": "F-02",
+   "name": "goto repetition",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req[->1] |=> 1'b1);"
+  },
+  {
+   "rule": "F-03",
+   "name": "nonconsecutive repetition",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req[=2] |=> 1'b1);"
+  },
+  {
+   "rule": "F-04",
+   "name": "unbounded delay",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> ##[1:$] ack);"
+  },
+  {
+   "rule": "F-04",
+   "name": "unbounded repetition",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req[*] |=> 1'b1);"
+  },
+  {
+   "rule": "F-05",
+   "name": "zero minimum repetition",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req[*0:2] |=> 1'b1);"
+  },
+  {
+   "rule": "F-06",
+   "name": "negedge clock",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(negedge clk) req |=> ack);"
+  },
+  {
+   "rule": "F-07",
+   "name": "event list",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk or posedge clk2) req |=> ack);"
+  },
+  {
+   "rule": "F-10",
+   "name": "not",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) not (req ##1 req));"
+  },
+  {
+   "rule": "F-10",
+   "name": "nexttime",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) nexttime ack);"
+  },
+  {
+   "rule": "F-10",
+   "name": "always",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) always ack);"
+  },
+  {
+   "rule": "F-10",
+   "name": "s_until",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req s_until ack);"
+  },
+  {
+   "rule": "F-11",
+   "name": "property if",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) if (req) ack);"
+  },
+  {
+   "rule": "F-13",
+   "name": "immediate assertion",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert (req == req);"
+  },
+  {
+   "rule": "F-14",
+   "name": "action block",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |=> ack); else $error(\"x\");"
+  },
+  {
+   "rule": "F-17",
+   "name": "implication ->",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req -> ack);"
+  },
+  {
+   "rule": "F-18",
+   "name": "real number",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> 1.5 > 1.0);"
+  },
+  {
+   "rule": "UNLISTED",
+   "name": "$sampled",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> $sampled(ack) == ack);"
+  },
+  {
+   "rule": "O-01",
+   "name": "$rose in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) $rose(req) |=> 1'b1);"
+  },
+  {
+   "rule": "O-01",
+   "name": "$rose with the sampled-value profile",
+   "expect": "accept",
+   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) $rose(req) |=> 1'b1);"
+  },
+  {
+   "rule": "O-01",
+   "name": "$fell with the sampled-value profile",
+   "expect": "accept",
+   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) $fell(req) |=> 1'b1);"
+  },
+  {
+   "rule": "O-01",
+   "name": "$stable with the sampled-value profile",
+   "expect": "accept",
+   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |=> $stable(data) || 1'b1);"
+  },
+  {
+   "rule": "O-01",
+   "name": "$changed with the sampled-value profile",
+   "expect": "accept",
+   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) $changed(data) |-> 1'b1);"
+  },
+  {
+   "rule": "O-02",
+   "name": "$onehot in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) $onehot(st) || 1'b1);"
+  },
+  {
+   "rule": "O-02",
+   "name": "$onehot with the sampled-value profile",
+   "expect": "accept",
+   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) $onehot(st) || 1'b1);"
+  },
+  {
+   "rule": "O-02",
+   "name": "$countones with the sampled-value profile",
+   "expect": "accept",
+   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) $countones(data) <= 4);"
+  },
+  {
+   "rule": "O-03",
+   "name": "and in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) (req ##1 ack) and (req ##1 1'b1) |-> 1'b1);"
+  },
+  {
+   "rule": "O-03",
+   "name": "and with the four-state profile",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) (req ##1 ack) and (req ##1 1'b1) |-> 1'b1);"
+  },
+  {
+   "rule": "O-03",
+   "name": "or with the four-state profile",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) (req ##1 1'b1) or (ack ##2 1'b1) |-> 1'b1);"
+  },
+  {
+   "rule": "O-03",
+   "name": "intersect with the four-state profile",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) (req ##1 1'b1) intersect (ack ##1 1'b1) |-> 1'b1);"
+  },
+  {
+   "rule": "O-03",
+   "name": "throughout with the four-state profile",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req throughout (ack ##2 1'b1) |-> 1'b1);"
+  },
+  {
+   "rule": "O-03",
+   "name": "within with the four-state profile",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) (req) within (ack ##2 1'b1) |-> 1'b1);"
+  },
+  {
+   "rule": "O-03",
+   "name": "first_match with the four-state profile",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) first_match(req ##[1:2] ack) |-> 1'b1);"
+  },
+  {
+   "rule": "O-05",
+   "name": "s_eventually in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |=> s_eventually ack);"
+  },
+  {
+   "rule": "O-05",
+   "name": "s_eventually with the liveness profile",
+   "expect": "accept",
+   "profile": "Q3A-LIVENESS-DEVELOPMENT",
+   "mode": "liveness",
+   "property": "as_a: assert property (@(posedge clk) req |=> s_eventually ack);"
+  },
+  {
+   "rule": "O-07",
+   "name": "division in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> (data / 4'd2) <= 4'd7);"
+  },
+  {
+   "rule": "O-07",
+   "name": "division with the four-state profile",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> (data / 4'd2) <= 4'd7);"
+  },
+  {
+   "rule": "O-08",
+   "name": "multiplication in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> (data * 4'd2) == (data << 1));"
+  },
+  {
+   "rule": "O-08",
+   "name": "multiplication with the four-state profile",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> (data * 4'd2) == (data << 1));"
+  },
+  {
+   "rule": "O-09",
+   "name": "case equality in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> (ack === ack));"
+  },
+  {
+   "rule": "O-09",
+   "name": "case equality with the four-state profile",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> (ack === ack));"
+  },
+  {
+   "rule": "O-06",
+   "name": "x literal with the four-state profile",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> data !== 4'bx);"
+  },
+  {
+   "rule": "O-10",
+   "name": "$isunknown with the four-state profile",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> !$isunknown(ack));"
+  }
+ ]
+}
