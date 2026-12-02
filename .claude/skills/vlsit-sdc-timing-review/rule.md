@@ -8,6 +8,17 @@ under `reference/` differ, this file wins, and `SKILL.md` wins over `reference/`
 
 Each rule has a permanent ID (R-NNN) that is never reused or renumbered.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| Evidence and truth | R-001 .. R-006 | 6 |
+| Technical review | R-007 .. R-013 | 7 |
+| Timing closure | R-014 .. R-016 | 3 |
+| Report | R-017 .. R-028 | 12 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## Evidence and truth
 
 ### R-001 Named input only

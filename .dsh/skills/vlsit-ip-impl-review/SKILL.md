@@ -40,6 +40,25 @@ Vietnamese (R-013).
 
 > **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python
+- [ ] 3. Take the input and refuse to continue without RTL (rules: R-019)
+- [ ] 4. Extract the specification facts
+- [ ] 5. Inventory the RTL
+- [ ] 6. Cross-check the static contract (rules: R-020)
+- [ ] 7. Cross-check the behaviour (rules: R-021, R-025)
+- [ ] 8. Review the artefacts (rules: R-022, R-023)
+- [ ] 9. Propose additional tests and get approval (rules: R-024)
+- [ ] 10. Analyse and score
+- [ ] 11. Write the report and the matrix (rules: R-013, R-025)
+- [ ] 12. Verify against the rules and report (rules: R-020, R-022, R-023, R-025, R-013, R-014)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -49,7 +68,7 @@ Read [rule.md](rule.md) in full. Step 12 checks the result by rule ID.
 ### 2. Find Python
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 ```sh
@@ -70,7 +89,7 @@ SDC, synthesis, research notes and figures.
 ### 4. Extract the specification facts
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_spec_inventory.py" "<spec.md>" --out inventory.json
+<python> "<skill folder>/scripts/vlsit_spec_inventory.py" "<spec.md>" --out inventory.json
 ```
 
 It reports sections, requirement IDs, open items, tables, figures, quantified claims and the
@@ -79,7 +98,7 @@ requirement-to-test matrix.
 ### 5. Inventory the RTL
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_rtl_inventory.py" "<rtl folder>" --filelist "<filelist.f>" --out rtl_inventory.json
+<python> "<skill folder>/scripts/vlsit_rtl_inventory.py" "<rtl folder>" --filelist "<filelist.f>" --out rtl_inventory.json
 ```
 
 It lists every module with its ports (name, direction, width), parameters, FSM state names,
@@ -88,7 +107,7 @@ instantiations, clock and reset usage, with `file:line` for each.
 ### 6. Cross-check the static contract
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_crosscheck.py" --spec-md "<spec.md>" --rtl rtl_inventory.json --out crosscheck.json
+<python> "<skill folder>/scripts/vlsit_crosscheck.py" --spec-md "<spec.md>" --rtl rtl_inventory.json --out crosscheck.json
 ```
 
 It compares the specification port and parameter tables with the RTL and prints every mismatch:
@@ -109,7 +128,7 @@ checks the matrix, and a requirement without a row fails the review (R-025).
 ### 8. Review the artefacts
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_artifact_scan.py" "<input folder>" --rtl "<rtl folder>" --spec "<spec.md>" --out artifacts.json
+<python> "<skill folder>/scripts/vlsit_artifact_scan.py" "<input folder>" --rtl "<rtl folder>" --spec "<spec.md>" --out artifacts.json
 ```
 
 It finds every log and report, extracts the tool, version, date and the error, warning and
@@ -131,7 +150,7 @@ For each review area record the evidence, the gap, the risk and the owner of the
 areas and produce the table:
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_scorecard.py" scorecard.json --out scorecard.md
+<python> "<skill folder>/scripts/vlsit_scorecard.py" scorecard.json --out scorecard.md
 ```
 
 The areas, weights and verdict thresholds are in
@@ -146,7 +165,7 @@ English block and then the Vietnamese block (R-013). The matrix has one row per 
 (R-025) and the JSON schema is in [reference/vlsit_findings_schema.md](reference/vlsit_findings_schema.md).
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_report_check.py" "REVIEW_<IP>_IMPL.md" --scorecard scorecard.json --matrix matrix.csv --inventory inventory.json --out findings.json
+<python> "<skill folder>/scripts/vlsit_report_check.py" "REVIEW_<IP>_IMPL.md" --scorecard scorecard.json --matrix matrix.csv --inventory inventory.json --out findings.json
 ```
 
 It fails on a missing chapter, an unpaired language block, a finding without a locator or

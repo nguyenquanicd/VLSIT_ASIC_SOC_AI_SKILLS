@@ -20,6 +20,21 @@ Precedence: `rule.md` overrides this file, and this file overrides the reference
 6. Excel or CSV input (OCI-097): analyze it with `scripts/vlsit_analyze_excel.py` (needs `openpyxl`); report any script problem and propose an update to the script.
 7. Apply the self-improvement rules OCI-090..096 at the end of every run.
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Intake (rules: OCI-010..013)
+- [ ] 2. Search and select (rules: OCI-020..025, OCI-025)
+- [ ] 3. Download (rules: OCI-030..032)
+- [ ] 4. Verify and store (rules: OCI-040..043, OCI-060)
+- [ ] 5. Evaluate (rules: OCI-050..057)
+- [ ] 6. Report (rules: OCI-061..062, OCI-061)
+- [ ] 7. Improve (rules: OCI-090..096)
+- [ ] 8. Rule audit
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 1. **Intake (OCI-010..013).** Confirm IP type, count, and absolute destination; ask for all gaps in one message and wait.

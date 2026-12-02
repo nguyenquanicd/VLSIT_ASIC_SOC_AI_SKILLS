@@ -11,6 +11,32 @@ converter: "vlsit_pdf_to_md.py (PyMuPDF)"
 
 # AMBA APB Protocol Specification (APB2 to APB5) - revision Arm IHI 0024 Issue D (ID041221, copyright 2003-2021)
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [AMBA APB Protocol Specification](#amba-apb-protocol-specification)
+- [About this specification](#about-this-specification)
+- [APB Revisions](#apb-revisions)
+- [Feedback](#feedback)
+- [1.1 About the APB protocol](#11-about-the-apb-protocol)
+- [2.1 AMBA APB signals](#21-amba-apb-signals)
+- [3.1 Write transfers](#31-write-transfers)
+- [3.2 Write strobes](#32-write-strobes)
+- [3.3 Read transfers](#33-read-transfers)
+- [3.4 Error response](#34-error-response)
+- [3.5 Protection unit support](#35-protection-unit-support)
+- [3.6 Wake-up signaling](#36-wake-up-signaling)
+- [3.7 User signaling](#37-user-signaling)
+- [4.1 Operating states](#41-operating-states)
+- [5.1 Protection using parity](#51-protection-using-parity)
+- [5.2 Configuration of interface protection](#52-configuration-of-interface-protection)
+- [5.3 Parity check](#53-parity-check)
+- [5.4 Error detection behavior](#54-error-detection-behavior)
+- [5.5 Parity check signals](#55-parity-check-signals)
+- [A.1 Validity rules](#a1-validity-rules)
+- [B.1 APB signals](#b1-apb-signals)
+<!-- VLSIT_TOC_END -->
+
 > **Key notes (written by the converter operator, not part of the source):**
 > - Issue D of IHI 0024 covers APB2 (Issue A), APB3 (Issue B: PREADY, PSLVERR), APB4 (Issue C: PPROT, PSTRB) and APB5 (Issue D: PWAKEUP, user signals, parity). "APB4" means the signal set of Issue C; do not use the Issue D additions (PWAKEUP, PAUSER, PWUSER, PRUSER, PBUSER, check signals) for an APB4 interface.
 > - This issue uses the terms Requester and Completer; older issues say Master and Slave.

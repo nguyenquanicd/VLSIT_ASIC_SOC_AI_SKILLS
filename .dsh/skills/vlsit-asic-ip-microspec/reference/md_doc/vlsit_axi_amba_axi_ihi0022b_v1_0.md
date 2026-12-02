@@ -11,6 +11,32 @@ converter: "vlsit_pdf_to_md.py (PyMuPDF)"
 
 # AMBA AXI Protocol Specification v1.0 (AXI3 era) - revision Arm IHI 0022B v1.0 (copyright 2003, 2004)
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [v1.0](#v10)
+- [A](#a)
+- [G](#g)
+- [B](#b)
+- [H](#h)
+- [D](#d)
+- [I](#i)
+- [E](#e)
+- [L](#l)
+- [F](#f)
+- [C](#c)
+- [M](#m)
+- [N](#n)
+- [U](#u)
+- [O](#o)
+- [V](#v)
+- [S](#s)
+- [W](#w)
+- [P](#p)
+- [R](#r)
+- [T](#t)
+<!-- VLSIT_TOC_END -->
+
 > **Key notes (written by the converter operator, not part of the source):**
 > - Original AXI3-era specification. Used for chapter 8 (ordering model): 8.4 Normal write ordering and 8.5 Write data interleaving (write data interleaving depth, no interleave of the same AWID, first data item in address order, the slave never stalls to change the order). Superseded by later issues (the local issue H.c copy deprecates write data interleaving, A5.2.2); the later issue F was not read.
 

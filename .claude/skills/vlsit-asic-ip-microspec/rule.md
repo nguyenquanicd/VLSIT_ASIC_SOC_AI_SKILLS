@@ -7,6 +7,19 @@ These rules are mandatory every time this skill runs. When this file, SKILL.md a
 
 Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is never reused or renumbered, a statement that starts with MUST or MUST NOT, a Why line and a Check line. No two rules may repeat or contradict each other.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| General | R-001 .. R-005 | 5 |
+| Protocols and reference documents | R-006 .. R-009 | 4 |
+| Reference IP | R-010 .. R-012 | 3 |
+| Specification content | R-013 .. R-056 | 27 |
+| Diagrams and waveforms | R-017 .. R-024 | 10 |
+| Scripts and tools | R-021 .. R-075 | 24 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## General
 
 ### R-001 Report only verified results
@@ -324,6 +337,11 @@ MUST keep each flowchart and its matching table in one-to-one agreement. Use the
 MUST write each `Description` cell in the section 11.2 step table to explain why the action is performed and what IP function it serves, consistent with the flowchart and specified functional behavior.
 - Why: a step's purpose lets software and verification teams understand its role instead of seeing only an unexplained action.
 - Check: manual - each `Description` cell states the action's purpose and IP function and agrees with the corresponding flowchart step and specification behavior.
+
+### R-078 Remainder behavior without the remainder operator
+MUST specify every remainder, modulo or wrap-around behavior of the design by its operand widths, signedness, divisor range and reachable input bounds, together with the bounded implementation that ARI-05 of `reference/templates/VLSIT_RTL_Design_Rule.md` allows, and write no `%` or `%=` in any RTL or pseudo-RTL code of the specification.
+- Why: the RTL is written from the specification, and a remainder left as a generic operator infers a wide divider where narrow logic is enough.
+- Check: `scripts/vlsit_spec_tool.py check` reports `%` in a `systemverilog`, `verilog` or `sv` code block; manual - each remainder or wrap behavior in sections 6, 10 and 14 states its bounds, signedness and implementation.
 
 ### R-076 Required software sequences and operating modes
 MUST document separate sequences in section 11.2 for initialization, interrupt service, Direct Memory Access (DMA), and at least five distinct supported operating modes. Initialization covers prerequisites, basic configuration, enable and readiness. Interrupt service covers routing or masking, enabling, identifying the cause, servicing, and acknowledging or clearing the source. DMA covers configuration ownership, transfer setup and ordering, trigger, completion and error recovery. Include the applicable operations defined by the approved design. Give every mode its own table and identify how software selects it, runs it, detects completion, and exits or changes mode when applicable.

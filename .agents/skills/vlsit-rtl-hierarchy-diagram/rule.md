@@ -9,6 +9,22 @@ Keywords: MUST and MUST NOT admit no waiver. SHOULD is followed by default and m
 
 Precedence: this `rule.md` overrides `SKILL.md`, and `SKILL.md` overrides the reference files when they differ.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| A. General | RHD-001 .. RHD-002 | 2 |
+| B. Input | RHD-010 .. RHD-013 | 4 |
+| C. Symbol library | RHD-020 .. RHD-025 | 6 |
+| D. Analysis | RHD-030 .. RHD-037 | 8 |
+| D2. Staged flow, signal analysis, and analysis report | RHD-070 .. RHD-087 | 17 |
+| E. Diagram structure | RHD-040 .. RHD-047 | 12 |
+| F. Visual requirements | RHD-050 .. RHD-104 | 18 |
+| G. Validation and delivery | RHD-060 .. RHD-063 | 4 |
+| H. Tooling and self-improvement | RHD-090 .. RHD-105 | 9 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## A. General
 
 - RHD-001 (MUST): Write all skill output (diagram labels, notes, reports, script messages, code comments) in precise scientific and engineering English, and distinguish RTL-proven facts from interpretation. Bilingual content is allowed only in README files and documents designated as user guidelines.

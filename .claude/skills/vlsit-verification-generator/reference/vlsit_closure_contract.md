@@ -4,6 +4,20 @@
 Terminology: Register-Transfer Level (RTL); Design Under Test (DUT); Intellectual Property (hardware IP) (IP). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. Commands and verdicts](#1-commands-and-verdicts)
+- [2. Frozen inventory, scenario scope and approval](#2-frozen-inventory-scenario-scope-and-approval)
+- [3. Build baseline and actual compiled inputs](#3-build-baseline-and-actual-compiled-inputs)
+- [4. Qualified producers, models and checkers](#4-qualified-producers-models-and-checkers)
+- [5. Source receipts and raw result consistency](#5-source-receipts-and-raw-result-consistency)
+- [6. Assertions and complete scenario checking](#6-assertions-and-complete-scenario-checking)
+- [7. Coverage catalogs, metrics and merging](#7-coverage-catalogs-metrics-and-merging)
+- [8. Waivers and boundaries of the verdict](#8-waivers-and-boundaries-of-the-verdict)
+- [9. Templates and regression checks](#9-templates-and-regression-checks)
+<!-- VLSIT_TOC_END -->
+
 Read for R-200, R-202, R-203 and R-260 to R-271. Plan validation, artifact
 validation, measured closure and human sign-off are separate verdicts. Schema v1
 observations are rejected for closure; they can remain historical evidence.

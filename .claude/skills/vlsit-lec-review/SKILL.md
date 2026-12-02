@@ -23,6 +23,26 @@ then this file, then the files in `reference/`.
 
 > **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python
+- [ ] 3. Collect the inputs (rules: R-006, R-007, SHA-256, R-008, R-009)
+- [ ] 4. Review the environment (rules: R-033, R-011, R-015, R-016)
+- [ ] 5. Review the configuration risks (rules: R-019, R-017, R-018)
+- [ ] 6. Review the logs (rules: R-022, R-023)
+- [ ] 7. Extract the failing points (rules: R-024)
+- [ ] 8. Trace the first five fails (rules: R-025)
+- [ ] 9. Prove or disprove each cone (rules: R-026)
+- [ ] 10. Draw the cones (rules: R-030)
+- [ ] 11. Write the report (rules: R-029, R-005, R-019, R-031)
+- [ ] 12. Ask before the next batch (rules: R-003, R-028)
+- [ ] 13. Verify, clean up and report (rules: R-034, R-035, R-036)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -33,7 +53,7 @@ result by rule ID.
 ### 2. Find Python
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 On Linux or macOS run `sh "<skill folder>/scripts/vlsit_find_python.sh"`. It prints the

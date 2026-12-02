@@ -4,6 +4,22 @@
 Terminology: Verification Intellectual Property (Verification IP) (VIP); Register-Transfer Level (RTL); Design Under Test (DUT). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. The four levels](#1-the-four-levels)
+- [2. Level selection](#2-level-selection)
+- [3. Question format](#3-question-format)
+- [4. Common gates](#4-common-gates)
+- [5. Component profile](#5-component-profile)
+- [6. VIP profile](#6-vip-profile)
+- [7. Block profile](#7-block-profile)
+- [8. SoC profile](#8-soc-profile)
+- [9. Change and triage](#9-change-and-triage)
+- [10. Sign-off checklist](#10-sign-off-checklist)
+- [11. Worked example: APB VIP to DMA block to small SoC](#11-worked-example-apb-vip-to-dma-block-to-small-soc)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are in [rule.md](../rule.md). Read this file after selecting a level and before writing an artifact.
 
 ## 1. The four levels

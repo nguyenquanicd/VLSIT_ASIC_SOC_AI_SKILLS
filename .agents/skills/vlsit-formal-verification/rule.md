@@ -4,6 +4,21 @@ These rules are mandatory every time this skill runs. When this file, SKILL.md a
 
 Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is never reused or renumbered, a statement that starts with MUST or MUST NOT, a Why line and a Check line. No two rules may repeat or contradict each other.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| General | R-001 .. R-002 | 2 |
+| Inputs and scope | R-003 .. R-006 | 4 |
+| Specification review | R-035 .. R-037 | 3 |
+| Industry standards | R-007 .. R-011 | 5 |
+| Test plan | R-012 .. R-016 | 5 |
+| Writing the SVA | R-017 .. R-027 | 11 |
+| Approval and execution | R-028 .. R-033 | 6 |
+| Language and terms | R-034 | 1 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## General
 
 ### R-001 Report only verified results

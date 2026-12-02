@@ -1,5 +1,14 @@
 # FSM Input and Layout Reference
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [JSON fields](#json-fields)
+- [Layout behavior](#layout-behavior)
+- [Output set](#output-set)
+- [Microarchitecture specification workflow](#microarchitecture-specification-workflow)
+<!-- VLSIT_TOC_END -->
+
 Mandatory requirements are in [FSM drawing rulebook](vlsit_fsm_drawing_rulebook.md). This file describes the JSON schema and the layout report produced by the bundled scripts.
 
 ## JSON fields

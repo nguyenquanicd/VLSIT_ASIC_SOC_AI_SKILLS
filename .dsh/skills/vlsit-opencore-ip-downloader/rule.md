@@ -9,6 +9,21 @@ Keywords: MUST and MUST NOT admit no waiver. SHOULD is followed by default and m
 
 Precedence: this `rule.md` overrides `SKILL.md`, and `SKILL.md` overrides the reference files when they differ.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| A. General | OCI-001 .. OCI-002 | 2 |
+| B. Required information | OCI-010 .. OCI-013 | 4 |
+| C. Selection and licensing | OCI-020 .. OCI-025 | 6 |
+| D. Download | OCI-030 .. OCI-032 | 3 |
+| E. Storage and provenance | OCI-040 .. OCI-043 | 4 |
+| F. Evaluation README | OCI-050 .. OCI-057 | 8 |
+| G. Integrity check and report | OCI-060 .. OCI-062 | 3 |
+| H. Self-improvement | OCI-090 .. OCI-097 | 8 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## A. General
 
 - OCI-001 (MUST): Write all skill output (plans, reports, manifests, script messages, code comments) in precise scientific and engineering English, and distinguish observed results from assumptions. Bilingual English–Vietnamese content is allowed only in README files and documents explicitly designated as user guidelines.

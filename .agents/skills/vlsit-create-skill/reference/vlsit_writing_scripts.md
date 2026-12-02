@@ -1,5 +1,17 @@
 # Writing scripts
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [What belongs in a script](#what-belongs-in-a-script)
+- [Interface pattern](#interface-pattern)
+- [Names, header and operating systems](#names-header-and-operating-systems)
+- [Python on Windows](#python-on-windows)
+- [Finding and installing Python](#finding-and-installing-python)
+- [Testing](#testing)
+- [Another runtime](#another-runtime)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are in [rule.md](../rule.md). The starter
 script is [templates/vlsit_script.py.tpl](templates/vlsit_script.py.tpl), created by
 `vlsit_skillkit.py new --with-script`, together with a copy of

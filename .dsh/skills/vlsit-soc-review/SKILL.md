@@ -26,6 +26,25 @@ then this file, then `reference/`.
 
 > **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python
+- [ ] 3. Collect the inputs (rules: R-006, R-008, SHA-256, R-009)
+- [ ] 4. Convert and read the HAS (rules: R-007)
+- [ ] 5. Extract the system facts (rules: R-010, R-026, R-011, R-012)
+- [ ] 6. Extract the RTL top-down (rules: R-013, R-014, R-015, R-016, R-017)
+- [ ] 7. Review the connections (rules: R-018, R-022, R-021)
+- [ ] 8. Review the floating, tied-off and pulse signals (rules: R-023, R-024)
+- [ ] 9. Review the destination limitations (rules: R-025)
+- [ ] 10. Write the report (rules: R-027, R-028, R-005)
+- [ ] 11. Assemble the data file (rules: R-029, R-033)
+- [ ] 12. Verify, clean up and report (rules: R-030, R-031, R-033, R-032)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -35,7 +54,7 @@ Read [rule.md](rule.md) completely. Its rules are mandatory and step 12 checks t
 ### 2. Find Python
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 On Linux or macOS run `sh "<skill folder>/scripts/vlsit_find_python.sh"`. It prints the

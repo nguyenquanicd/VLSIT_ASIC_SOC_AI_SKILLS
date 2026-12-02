@@ -1,5 +1,19 @@
 # Retained simulation packages and executed replay
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [Structure and scope](#structure-and-scope)
+- [RAM, disk and waveform budgets (R-277 to R-280)](#ram-disk-and-waveform-budgets-r-277-to-r-280)
+- [Dependency completeness](#dependency-completeness)
+- [Catalog and preservation](#catalog-and-preservation)
+- [Environment and exact commands](#environment-and-exact-commands)
+- [Initialize and preserve](#initialize-and-preserve)
+- [Actually execute and replay](#actually-execute-and-replay)
+- [Reusable testcase and environment generators (R-276)](#reusable-testcase-and-environment-generators-r-276)
+- [Handoff, tests and limits](#handoff-tests-and-limits)
+<!-- VLSIT_TOC_END -->
+
 Read for R-272 to R-280. A testbench (TB) surrounds the design under test (DUT).
 A Bus Functional Model (BFM) produces interface transactions. Preserve all inputs,
 all registered run outputs and all baseline snapshots used by the campaign.

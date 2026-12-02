@@ -15,6 +15,27 @@ Reply to the user in the language they use.
 
 If instructions differ, follow them in this order: [rule.md](rule.md) first, then this file, then the files in `reference/`.
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python
+- [ ] 3. Collect the inputs (rules: R-003, R-007, R-046, R-061, R-002)
+- [ ] 4a. Scan the specification and ask (rules: R-005, R-006)
+- [ ] 4b. Plan the change (rules: R-008)
+- [ ] 4c. Offer the reusable library (rules: R-037, R-049, R-050, R-051, R-052, R-053)
+- [ ] 5. Write the RTL (rules: see step 5)
+- [ ] 5b. CSR block (rules: see step 5b)
+- [ ] 5c. Record the decisions in the specification (rules: R-046, R-053 to R-061)
+- [ ] 6. Make the filelist and lint (rules: R-014, R-015, R-101, ELAB-395, R-100)
+- [ ] 7. Check the whole set
+- [ ] 8. Record deviations (rules: R-011)
+- [ ] 8b. Specification-based simulation testbench (rules: see step 8b)
+- [ ] 9. Verify against the rules and report (rules: R-016, R-001, R-015)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -28,7 +49,7 @@ Every script in `scripts/` is Python 3 and uses only the standard library. Locat
 Windows:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 Linux and macOS:
@@ -53,7 +74,7 @@ Read the named external rule file or the bundled `reference/VLSIT_RTL_Design_Rul
 ### 4a. Scan the specification and ask (generate mode)
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_spec_gaps.py" gaps "<spec.md>"
+<python> "<skill folder>/scripts/vlsit_spec_gaps.py" gaps "<spec.md>"
 ```
 
 It lists the unresolved items as numbered gaps and exits 2 when a BLOCK gap exists. Show the BLOCK gaps to the designer and ask about each one that changes behavior, with the question format of [reference/vlsit_question_format.md](reference/vlsit_question_format.md) (R-005, R-006). Do not write RTL for an item that is still open. Repeat the scan after the answers until no BLOCK gap is left or the designer has declared the item not applicable. Use `vlsit_spec_gaps.py facts` to print the port, parameter, clock, reset and hierarchy tables when you need them; [reference/vlsit_spec_to_rtl_map.md](reference/vlsit_spec_to_rtl_map.md) says which section feeds which RTL decision.
@@ -69,7 +90,7 @@ Follow [reference/vlsit_modify_existing_rtl.md](reference/vlsit_modify_existing_
 Before writing any module, look for functions that the reusable library `common_rtl` already provides. Read [reference/vlsit_reuse_guide.md](reference/vlsit_reuse_guide.md), then run:
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_reuse_scan.py" scan "<spec.md>" --lib "<path of common_rtl>"
+<python> "<skill folder>/scripts/vlsit_reuse_scan.py" scan "<spec.md>" --lib "<path of common_rtl>"
 ```
 
 The script ranks candidate modules by keywords; judge whether each is equivalent from its function, ports, parameters and behavior (R-037). Ask about each equivalent candidate using R-049, explain the trade-offs and recommend reuse (R-050), and follow the answer under R-051 and R-052. Ask for the path of `common_rtl` when the script cannot find it (R-053).
@@ -79,7 +100,7 @@ The script ranks candidate modules by keywords; judge whether each is equivalent
 Write the modules leaf first and the top last, one module per file, into the output folder (R-009, R-018). Before each module read the matching example in [reference/rtl_example/](reference/rtl_example/) and write the module in its structure and style (R-020): an FSM follows `m_moore_fsm_example.sv` when its outputs depend on the state only and `m_mealy_fsm_example.sv` when they also depend on the inputs. Start each file from [reference/templates/vlsit_rtl_skeletons.md](reference/templates/vlsit_rtl_skeletons.md) and follow the rule file. After each module run the rule check and correct it before the next one:
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_rtl_check.py" check "<output folder>"
+<python> "<skill folder>/scripts/vlsit_rtl_check.py" check "<output folder>"
 ```
 
 Write every selection of three or more branches as `case` or `casez`, never as an `if` / `else if` chain (R-019). Read [reference/vlsit_latch_examples.md](reference/vlsit_latch_examples.md) before the first `always_ff`, and give every register a load outside its reset branch that exists in every parameter configuration: a pulse gets a per-clock default of 0 before its conditional set, a register of an optional feature loads its reset value when the feature is off or lives in the generate branch of the feature, a sticky flag gets its specified clear (R-100; `m_cmd_pulse_example.sv` shows the three forms). Prefer direct RTL for simple one-use expressions; document every function and use it only when reuse or a clear abstraction justifies it (R-044). Name fixed protocol encodings with `LPARA_` localparams; reserve `PARA_` parameters for choices the specification makes configurable (R-045). Apply ARI-05 and R-099 to remainder behavior. Use bounded, resource-efficient logic in place of `%` or `%=`, and document why the replacement preserves the specified behavior. Fix every ERROR (R-012). Keep a list of the WARN and INFO findings for the report (R-013). Keep testbenches and assertions out of the design files (R-010).
@@ -89,9 +110,9 @@ Write every selection of three or more branches as `case` or `casez`, never as a
 Read [reference/vlsit_csr_generator.md](reference/vlsit_csr_generator.md) first. Generate from the workbook and do not hand-edit the output (R-039, R-073 to R-075). Find the generator, check the workbook and generate into the `csr` folder:
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_csr_generate.py" locate
-<python> "<skill folder>\scripts\vlsit_csr_generate.py" generate "<workbook.xlsx>" --sheet CSR|ASYNC_CSR --out "<output folder>\csr" --project "<project>" --author "<user> (user)"
-<python> "<skill folder>\scripts\vlsit_csr_generate.py" verify "<output folder>\csr"
+<python> "<skill folder>/scripts/vlsit_csr_generate.py" locate
+<python> "<skill folder>/scripts/vlsit_csr_generate.py" generate "<workbook.xlsx>" --sheet CSR|ASYNC_CSR --out "<output folder>/csr" --project "<project>" --author "<user> (user)"
+<python> "<skill folder>/scripts/vlsit_csr_generate.py" verify "<output folder>/csr"
 ```
 
 `generate` compares the workbook with the specification skill's register conventions and prints `WARN R-043`; use `--strict-names` when those conventions apply and include every warning in the report (R-043, R-086 to R-087). The generator must be version 2.4 or newer for repeated registers; the helper chooses the newest discovered version unless `--generator` or `VLSIT_CSR_GENERATOR` is set explicitly. A workbook using `Register Event Sideband` requires generator 2.5+ (embedded) or 3.0+ (canonical). A workbook using `wo` fields requires hardware-clear support: 2.7+ (embedded) or 3.2+ (canonical). Use the sheet that section 11.1 names (`CSR` for one clock, `ASYNC_CSR` when the APB clock and the register clock differ); the generated module has parameter `PARA_ASYNCHRONOUS` and, for each repeated `PARAMETERIZED` group, `PARA_<BASE>_COUNT`, which the instance sets by name (R-079). When `locate` fails, ask the designer for the generator folder (the submodule `APB-CSR-Generator` of `VLSIT_RTL_Generator_AI_Model`, or the repository `https://github.com/nguyenquanicd/APB-CSR-Generator`). The script checks workbook limits, generates in a work folder, compares generated ports with the workbook, renames `m_csr_sync` to `m_vlsit_csr_sync`, writes the adapter and creates `CSR_GENERATED.md` and `filelist_csr.f`. For asynchronous CSR, connect the adapter to the library wrapper, list sources in the required order and verify both branches (R-079 to R-081). Then instantiate the generated module once and connect every port, clock, reset, parameter and synchronized field signal as required by R-042 and R-082 to R-085. Check generated files in the `csr` folder with the rule checker and lint (R-040); use version 2.0 or newer (R-077), and remediate findings at the workbook or generator source (R-076), never by editing generated RTL (R-073).
@@ -103,8 +124,8 @@ After every answered question that chooses how a function or feature is implemen
 ### 6. Make the filelist and lint
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_lint_rtl.py" filelist "<output folder>" --out "<output folder>\filelist.f" --top <top module>
-<python> "<skill folder>\scripts\vlsit_lint_rtl.py" lint "<output folder>\filelist.f" --top <top module>
+<python> "<skill folder>/scripts/vlsit_lint_rtl.py" filelist "<output folder>" --out "<output folder>/filelist.f" --top <top module>
+<python> "<skill folder>/scripts/vlsit_lint_rtl.py" lint "<output folder>/filelist.f" --top <top module>
 ```
 
 Fix every lint error and run lint again (R-014); a latch finding is a lint error (COM-07), so give every always_comb signal a default at the top of the process. When the script exits with 3 there is no lint tool: continue, mark lint as not run, give the designer the install options it printed, and install nothing unasked (R-015). Read [reference/vlsit_lint_and_install.md](reference/vlsit_lint_and_install.md) to judge the warnings.
@@ -112,7 +133,7 @@ Fix every lint error and run lint again (R-014); a latch finding is a lint error
 Then elaborate every parameter configuration (R-101); lint and simulation see only the default build, and Design Compiler stops on a register that a configuration never loads (ELAB-395):
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_param_elab_check.py" "<output folder>\filelist.f" --top <top module> --out "<output folder>\param_elab"
+<python> "<skill folder>/scripts/vlsit_param_elab_check.py" "<output folder>/filelist.f" --top <top module> --out "<output folder>/param_elab"
 ```
 
 Add `--define VLSIT_SYNTHESIS --file "<cells>\VLSIT_CELL_*.sv"` when the RTL has a synthesis branch with library cells, and `--param NAME` for a binary parameter whose name does not end in `_EN`. Correct every finding with the forms of R-100 and run it again until `RESULT: 0 findings`. Exit code 3 means yosys with the slang plugin is missing: say so in the report as for lint (R-015).

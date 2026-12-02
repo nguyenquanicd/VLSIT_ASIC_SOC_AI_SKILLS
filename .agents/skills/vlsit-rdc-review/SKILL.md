@@ -23,6 +23,26 @@ order: [rule.md](rule.md) first, then this file, then the files in `reference/`.
 
 > **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python
+- [ ] 3. Collect the inputs (rules: R-006, R-007, SHA-256, R-008, R-009)
+- [ ] 4. Build the reset model from the RTL (rules: R-010, R-013)
+- [ ] 5. Build the constraint model from the SDC (rules: R-011)
+- [ ] 6. Reconcile the two models (rules: R-012, R-014, R-016, R-004)
+- [ ] 7. Parse the tool report (rules: R-030, R-001)
+- [ ] 8. Apply the waiver (rules: R-021, R-023)
+- [ ] 9. Group by root cause (rules: R-021)
+- [ ] 10. Classify the mechanism (rules: R-017, R-019)
+- [ ] 11. Draw one figure per mechanism (rules: R-018)
+- [ ] 12. Write the report (rules: R-026, R-028, R-023, R-025)
+- [ ] 13. Verify, clean up and report (rules: R-031, R-032)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -33,7 +53,7 @@ result by rule ID.
 ### 2. Find Python
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 On Linux or macOS run `sh "<skill folder>/scripts/vlsit_find_python.sh"`. It prints the

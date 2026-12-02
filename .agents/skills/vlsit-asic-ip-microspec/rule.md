@@ -7,6 +7,19 @@ These rules are mandatory every time this skill runs. When this file, SKILL.md a
 
 Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is never reused or renumbered, a statement that starts with MUST or MUST NOT, a Why line and a Check line. No two rules may repeat or contradict each other.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| General | R-001 .. R-005 | 5 |
+| Protocols and reference documents | R-006 .. R-009 | 4 |
+| Reference IP | R-010 .. R-012 | 3 |
+| Specification content | R-013 .. R-056 | 27 |
+| Diagrams and waveforms | R-017 .. R-024 | 10 |
+| Scripts and tools | R-021 .. R-075 | 24 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## General
 
 ### R-001 Report only verified results

@@ -18,6 +18,23 @@ Precedence: `rule.md` overrides this file, and this file overrides the reference
 4. Prerequisite (RHD-103): locate Python first with `scripts/vlsit_find_python.ps1` on Windows or `scripts/vlsit_find_python.sh` on Linux and macOS. Use the printed executable path for subsequent script calls (examples that say `python` use it as shorthand). If no Python 3 is found, propose installing it (Windows: `winget install Python.Python.3.12`) and wait for approval.
 5. At the end of every run apply the self-improvement rules RHD-090..096.
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Obtain the RTL directory and the diagram level N; ask for both... (rules: RHD-010..013)
+- [ ] 2. Hierarchy analysis down to level N: files, top, instances, parameters, generate scope (rules: RHD-030..033)
+- [ ] 3. Module functions; split modules with own logic into at most 10 functional... (rules: RHD-034)
+- [ ] 4. Signals and interfaces: meaning, direction, width, level or pulse, standard, handshake or... (rules: RHD-035)
+- [ ] 5. Group signals into interfaces, assign mnemonics, find the active side (rules: RHD-074)
+- [ ] 6. Write everything in one `vlsit_rtl_analysis.md` (rules: RHD-075..077)
+- [ ] 7. Build the spec and generate the diagram; optionally search layouts (rules: RHD-020..025)
+- [ ] 8. Validate and report: library validator, geometry check, preview when possible (rules: RHD-060..063)
+- [ ] 9. Improve: add scripts, refine reference files, log in `reference/vlsit_improvement_log.md`, ask the user... (rules: RHD-078)
+- [ ] 10. Rule audit: check the deliverables against every applicable RHD rule ID, record...
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow (strictly in this order, RHD-070)
 
 | Step | Do | Rules | Tool or reference |

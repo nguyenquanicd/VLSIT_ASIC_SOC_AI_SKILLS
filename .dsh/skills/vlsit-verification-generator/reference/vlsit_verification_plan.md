@@ -4,11 +4,28 @@
 Terminology: JavaScript Object Notation (JSON). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. Why a vplan](#1-why-a-vplan)
+- [2. Traceability graph](#2-traceability-graph)
+- [3. CSV schema](#3-csv-schema)
+- [4. Waiver convention](#4-waiver-convention)
+- [5. Example](#5-example)
+- [6. Checks performed by the script](#6-checks-performed-by-the-script)
+- [7. Review commands](#7-review-commands)
+- [8. Plan review checklist](#8-plan-review-checklist)
+- [9. Measured obligations and applicability](#9-measured-obligations-and-applicability)
+- [10. Schema v2 closure binding](#10-schema-v2-closure-binding)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are in [rule.md](../rule.md). Read this file when writing or checking a verification plan (vplan).
 
 ## 1. Why a vplan
 
 A testlist answers "what do we run?" A vplan answers "what must be true, how do we know, and what evidence proves it?" A testlist can look complete while a requirement is untested; a vplan shows the gap.
+
+For each testcase, list at least five distinct specification-linked checkpoint or assertion IDs in the readable plan and link the inventory by test ID from the vplan. Use only the approved specification and incorporated clauses when authoring both artifacts (R-103, R-286).
 
 The vplan is the single source of truth for scope, traceability, coverage commitments and evidence links. It is approved at gate G0 and updated at every later gate.
 

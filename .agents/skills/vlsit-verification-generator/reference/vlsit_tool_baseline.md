@@ -4,6 +4,18 @@
 Terminology: Bus Functional Model (BFM); Verification Intellectual Property (Verification IP) (VIP); Universal Verification Methodology (UVM). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. Why a tool baseline](#1-why-a-tool-baseline)
+- [2. What to record](#2-what-to-record)
+- [3. `tools.yaml`](#3-toolsyaml)
+- [4. Discovery](#4-discovery)
+- [5. Version pinning](#5-version-pinning)
+- [6. Missing tools](#6-missing-tools)
+- [7. Tool baseline review checklist](#7-tool-baseline-review-checklist)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are in [rule.md](../rule.md). Read this file when recording the tools that a project uses.
 
 ## 1. Why a tool baseline

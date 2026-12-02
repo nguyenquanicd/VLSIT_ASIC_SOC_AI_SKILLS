@@ -1,5 +1,17 @@
 # Content file format
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [Top level](#top-level)
+- [Section keys](#section-keys)
+- [Section entry](#section-entry)
+- [Functions](#functions)
+- [Tables](#tables)
+- [Figures](#figures)
+- [Validation rules enforced by the script](#validation-rules-enforced-by-the-script)
+<!-- VLSIT_TOC_END -->
+
 `content.json` is the reviewable intermediate between the source specification and the DOCX. The
 assistant authors it; `scripts/vlsit_content_check.py` validates it and `scripts/vlsit_docx_fill.py`
 applies it. A worked fragment is in [vlsit_content_example.json](vlsit_content_example.json).

@@ -9,6 +9,20 @@ Keywords: MUST and MUST NOT admit no waiver. SHOULD is followed by default and m
 
 Precedence: this `rule.md` overrides `SKILL.md`; `SKILL.md` overrides supporting reference files, except that V2S-010 explicitly makes `reference/VLSIT_RTL_Design_Rule.md` normative.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| A. General | V2S-001 | 1 |
+| B. Coding rule (VLSIT_RTL_Design_Rule.md) | V2S-010 .. V2S-014 | 5 |
+| C. Inputs | V2S-020 .. V2S-024 | 5 |
+| D. Baseline and plan (Gate 1) | V2S-030 .. V2S-034 | 5 |
+| E. Conversion | V2S-040 .. V2S-044 | 5 |
+| F. Validation and delivery (Gate 2) | V2S-050 .. V2S-055 | 6 |
+| G. Self-improvement | V2S-090 .. V2S-097 | 8 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## A. General
 
 - V2S-001 (MUST): Write plans, reports, manifests, script messages, and RTL functional comments in precise scientific and engineering English, and distinguish observed results from assumptions. RTL identifiers are in English. Bilingual content is allowed only in README files and documents designated as user guidelines.

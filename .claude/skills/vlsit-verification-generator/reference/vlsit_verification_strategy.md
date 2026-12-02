@@ -4,6 +4,19 @@
 Terminology: Design Under Test (DUT); Register-Transfer Level (RTL); System on Chip (SoC); SystemVerilog Assertions (SVA); Universal Verification Methodology (UVM). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. Principle: the AI produces, the tools judge, a human approves](#1-principle-the-ai-produces-the-tools-judge-a-human-approves)
+- [2. Order of work](#2-order-of-work)
+- [3. Method allocation](#3-method-allocation)
+- [4. Application by scope](#4-application-by-scope)
+- [5. A test that checks many functions](#5-a-test-that-checks-many-functions)
+- [6. Finding corner-case bugs](#6-finding-corner-case-bugs)
+- [7. Pitfalls when an AI model is used](#7-pitfalls-when-an-ai-model-is-used)
+- [8. Sources](#8-sources)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are in [rule.md](../rule.md). Read this file first in every run: it gives the principles, the order of work and how the method changes from a small logic block to a SoC. Each principle points to the rules that enforce it; this file adds no obligation of its own.
 
 ## 1. Principle: the AI produces, the tools judge, a human approves

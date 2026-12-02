@@ -20,6 +20,23 @@ Terminology: Register-Transfer Level (RTL); Intellectual Property (hardware IP) 
 6. Excel or CSV input (RSC-097): analyze it with `scripts/vlsit_analyze_excel.py` (needs `openpyxl`); report any script problem and propose an update to the script.
 7. Apply the self-improvement rules RSC-090..097 at the end of every run.
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Inputs (rules: RSC-010..015, RSC-011)
+- [ ] 2. Baseline snapshot and top-down analysis (rules: RSC-020..025, RSC-201..203, RSC-025, RSC-022)
+- [ ] 3. Register map and software sequence (rules: RSC-204, RSC-206, RSC-135)
+- [ ] 4. Block diagrams (rules: RSC-205)
+- [ ] 5. Write the report, sections 1 to 7 (rules: RSC-030, RSC-031, RSC-200, RSC-021)
+- [ ] 6. Modification analysis, section 8 (rules: RSC-220..222, RSC-032, RSC-120, RSC-130..134)
+- [ ] 7. Approval gate (rules: RSC-034..037)
+- [ ] 8. Implement the minimal change (rules: RSC-002, RSC-040..048, RSC-130..135, RSC-044, RSC-135, RSC-134)
+- [ ] 9. Verify (rules: RSC-230..233, RSC-050)
+- [ ] 10. Complete the report, improve and audit (rules: RSC-051, RSC-060..063, RSC-090..097)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Inputs (RSC-010..015)
@@ -31,9 +48,9 @@ RTL directory or directories (required), top module (ask when the scan finds sev
 Read-only. Capture the task-start snapshot before any edit, then scan:
 
 ```powershell
-<python> "scripts\vlsit_rtl_change_metrics.py" snapshot <RTL_DIR> <SNAPSHOT_DIR>
-<python> "scripts\vlsit_rtl_ip_scan.py" scan <RTL_DIR> [<RTL_DIR> ...] --top <TOP> --out scan.json
-<python> "scripts\vlsit_rtl_ip_scan.py" tables scan.json
+<python> "scripts/vlsit_rtl_change_metrics.py" snapshot <RTL_DIR> <SNAPSHOT_DIR>
+<python> "scripts/vlsit_rtl_ip_scan.py" scan <RTL_DIR> [<RTL_DIR> ...] --top <TOP> --out scan.json
+<python> "scripts/vlsit_rtl_ip_scan.py" tables scan.json
 ```
 
 Confirm each count and connection in the source. Then read the design as a system, not module by module: for each instance write what it receives from and sends to the other instances (section 4), and complete the function of every port (section 5). Build the style profile of RSC-025 from one representative module. Do not run tests, simulation, synthesis or lint, and do not edit RTL (RSC-022). Read [reference/vlsit_analysis_guide.md](reference/vlsit_analysis_guide.md) for the order and the scan limits.
@@ -43,7 +60,7 @@ Confirm each count and connection in the source. Then read the design as a syste
 Skip when the IP has no software-visible register (say so in section 6). Otherwise take the map from the supplied workbook or derive it from the RTL:
 
 ```powershell
-<python> "scripts\vlsit_rtl_ip_scan.py" csr-hints <RTL_DIR> --module <csr_module>
+<python> "scripts/vlsit_rtl_ip_scan.py" csr-hints <RTL_DIR> --module <csr_module>
 ```
 
 Confirm every offset, field, access type and reset value in the RTL, record the map as `baseline_regs.json`, and, when no workbook was supplied, fill the baseline workbook with the tool of the specification skill (`vlsit_csr_tool.py validate` then `fill`; read [reference/vlsit_csr_change_policy.md](reference/vlsit_csr_change_policy.md)). When that skill is not installed, ask the user for the tool path; do not write the workbook by hand. Write the basic software sequence from reset to normal operation in section 7.
@@ -51,7 +68,7 @@ Confirm every offset, field, access type and reset value in the RTL, record the 
 ### 4. Block diagrams (RSC-205)
 
 ```powershell
-<python> "scripts\vlsit_rtl_ip_scan.py" mermaid scan.json
+<python> "scripts/vlsit_rtl_ip_scan.py" mermaid scan.json
 ```
 
 The output holds the TOP, level 1 and level 2 diagrams in white, black and purple. Paste them into section 3 of the report. Produce the draw.io file with the skill `vlsit-rtl-hierarchy-diagram` (diagram level 3) and link it in section 3.4; when that skill is missing, ask for its path or record "not produced" with the reason.
@@ -69,7 +86,7 @@ Write section 8 in the same file: the requirement, its mapping to the RTL, at mo
 Check the report, then present the summary:
 
 ```powershell
-<python> "scripts\vlsit_ip_report_check.py" rtl_ip_report.md --scan scan.json
+<python> "scripts/vlsit_ip_report_check.py" rtl_ip_report.md --scan scan.json
 ```
 
 Ask once: "Do you approve plan version N, including the listed RTL files, the defect decisions, the proposed behavior, the tests, and the validation commands? Reply APPROVE, REVISE, or STOP." Wait. The feature request is not approval.
@@ -83,10 +100,10 @@ Edit only the approved existing files, in their own language, naming and local s
 Write the approved tests in a verification directory outside the RTL tree (read the conventions in [reference/vlsit_analysis_guide.md](reference/vlsit_analysis_guide.md)), then run:
 
 ```powershell
-<python> "scripts\vlsit_ip_verify.py" tools
-<python> "scripts\vlsit_ip_verify.py" lint-diff --baseline <SNAPSHOT_DIR> --modified <RTL_DIR> --top <TOP> --out-dir <LOG_DIR>
-<python> "scripts\vlsit_ip_verify.py" matrix --baseline <SNAPSHOT_DIR> --modified <RTL_DIR> --tests <tests.json> --out-dir <LOG_DIR>
-<python> "scripts\vlsit_rtl_change_metrics.py" compare <SNAPSHOT_DIR> <RTL_DIR>
+<python> "scripts/vlsit_ip_verify.py" tools
+<python> "scripts/vlsit_ip_verify.py" lint-diff --baseline <SNAPSHOT_DIR> --modified <RTL_DIR> --top <TOP> --out-dir <LOG_DIR>
+<python> "scripts/vlsit_ip_verify.py" matrix --baseline <SNAPSHOT_DIR> --modified <RTL_DIR> --tests <tests.json> --out-dir <LOG_DIR>
+<python> "scripts/vlsit_rtl_change_metrics.py" compare <SNAPSHOT_DIR> <RTL_DIR>
 ```
 
 A `basic` test must pass on both RTL trees and a `feature` test must fail on the baseline and pass on the modified RTL. Exit 3 means the tool is missing: report NOT RUN, never PASS.

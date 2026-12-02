@@ -7,6 +7,21 @@ These rules are mandatory every time this skill runs, and they describe what eve
 
 Each rule has a permanent ID that is never reused or renumbered. New house-format skills use a level-3 heading (`### R-001 Title`), a statement beginning with MUST or MUST NOT, a Why line and a Check line. Established domain-specific skills may retain their documented one-line ID namespace (for example, `- OCI-001 (MUST): ...`); do not mix the two formats in one rule file. No two rules may repeat or contradict each other. "validate" below means `scripts/vlsit_skillkit.py validate`.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| Layout | R-001 .. R-003 | 3 |
+| Metadata | R-004 .. R-007 | 4 |
+| Language | R-008 .. R-009 | 2 |
+| Rules file | R-010 .. R-013 | 4 |
+| SKILL.md and reference | R-014 .. R-019 | 6 |
+| Scripts | R-020 .. R-028 | 13 |
+| Interview and design | R-035 .. R-039 | 5 |
+| Process | R-029 .. R-044 | 7 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## Layout
 
 ### R-001 Four parts

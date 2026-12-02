@@ -4,6 +4,16 @@
 Terminology: Finite-State Machine (FSM); Register-Transfer Level (RTL); Scalable Vector Graphics (SVG); JavaScript Object Notation (JSON).
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [Source and coverage](#source-and-coverage)
+- [State and transition semantics](#state-and-transition-semantics)
+- [Format, outputs and claims](#format-outputs-and-claims)
+- [Shared state updates](#shared-state-updates)
+- [Geometry and readability](#geometry-and-readability)
+<!-- VLSIT_TOC_END -->
+
 These twenty drawing rules are adopted from the standalone FSM skill and apply under microspec R-068 to R-071. The approved microarchitecture specification and its selected naming rule define behavior and identifiers. Rule identifiers here use the FSM prefix to distinguish them from microspec rule identifiers.
 
 ## Source and coverage

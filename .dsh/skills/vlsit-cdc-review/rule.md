@@ -7,6 +7,18 @@ Authority: this file is the highest-priority source for the skill. Every rule is
 
 Keywords: MUST and MUST NOT admit no waiver. SHOULD is followed by default and may be deviated from only with a stated reason in the final report.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| A. Foundations | R-001 .. R-005 | 5 |
+| B. Inputs | R-006 .. R-016 | 11 |
+| C. Mechanisms | R-017 .. R-019 | 3 |
+| D. Violations | R-020 .. R-025 | 6 |
+| E. Report and delivery | R-026 .. R-037 | 12 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## A. Foundations
 
 ### R-001 Report only verified results

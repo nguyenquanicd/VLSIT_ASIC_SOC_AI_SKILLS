@@ -9,6 +9,20 @@ Keywords: MUST and MUST NOT admit no waiver. SHOULD is followed by default and m
 
 Precedence: this `rule.md` overrides `SKILL.md`; `SKILL.md` overrides supporting reference files, except that V2S-010 explicitly makes `reference/VLSIT_RTL_Design_Rule.md` normative.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| A. General | V2S-001 | 1 |
+| B. Coding rule (VLSIT_RTL_Design_Rule.md) | V2S-010 .. V2S-014 | 5 |
+| C. Inputs | V2S-020 .. V2S-024 | 5 |
+| D. Baseline and plan (Gate 1) | V2S-030 .. V2S-034 | 5 |
+| E. Conversion | V2S-040 .. V2S-044 | 5 |
+| F. Validation and delivery (Gate 2) | V2S-050 .. V2S-055 | 6 |
+| G. Self-improvement | V2S-090 .. V2S-097 | 8 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## A. General
 
 - V2S-001 (MUST): Write plans, reports, manifests, script messages, and RTL functional comments in precise scientific and engineering English, and distinguish observed results from assumptions. RTL identifiers are in English. Bilingual content is allowed only in README files and documents designated as user guidelines.
@@ -20,6 +34,7 @@ Precedence: this `rule.md` overrides `SKILL.md`; `SKILL.md` overrides supporting
 - V2S-012 (MUST): N/A requires proof that the feature is absent or the condition is inapplicable. Missing tools or evidence is NOT_RUN, never N/A or PASS.
 - V2S-013 (MUST NOT): Weaken or edit the rule file to make a conversion pass.
 - V2S-014 (MUST): When source behavior conflicts with a mandatory rule, document the conflict and ask for a compliant resolution. A user-approved behavior change is redesign, not equivalent translation, and MUST be labeled as a redesign. An unresolved conflict blocks a compliant handoff.
+- V2S-015 (MUST): Apply ARI-05 of `reference/VLSIT_RTL_Design_Rule.md` to every generated or modified SystemVerilog module: emit no `%` or `%=`, including constant expressions, and translate each VHDL `mod` or `rem` into bounded logic derived from the operand widths, signedness, divisor range and reachable input bounds, preserving the VHDL sign semantics (`mod` takes the sign of the divisor, `rem` the sign of the dividend) and documenting why the replacement is equivalent and resource efficient; a case whose bounds cannot be established is a V2S-014 conflict. Why: a generic remainder operator can infer a wide divider where narrow logic is enough, and the two VHDL operators differ for negative operands. Check: no `%` in the generated RTL (search the output), the rule matrix shows ARI-05 with evidence, and the conversion report records the bounds, the sign handling and the chosen implementation of each `mod`/`rem`.
 
 ## C. Inputs
 

@@ -4,14 +4,29 @@
 Terminology: Bus Functional Model (BFM); Verification Intellectual Property (Verification IP) (VIP); Direct Programming Interface (DPI). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. Scope before infrastructure](#1-scope-before-infrastructure)
+- [2. Small executable environment](#2-small-executable-environment)
+- [3. C, C++ and Python reference models](#3-c-c-and-python-reference-models)
+- [4. Architecture profiles](#4-architecture-profiles)
+- [5. Scenario design with controlled test count](#5-scenario-design-with-controlled-test-count)
+- [6. Execution and closure loop](#6-execution-and-closure-loop)
+- [7. Source references](#7-source-references)
+- [8. Source-bound evidence](#8-source-bound-evidence)
+<!-- VLSIT_TOC_END -->
+
 Read this guide for R-260 to R-271. Select scope from the actual DUT boundary.
 The goal is measurable verification under an explicit contract, not an assertion
 that simulation exhausts every state of a large IP.
 
 ## 1. Scope before infrastructure
 
-Collect RTL directory, top, filelist, supported configurations, specification and
-requirement inventory, exact protocol revisions, clocks/resets and available tools.
+Collect the approved specification, requirement inventory, supported configurations,
+incorporated protocol revisions and specified clocks/resets. Track available
+tools separately. Collect the RTL directory, top and filelist for build and
+integration after specification-only plan and testcase authoring (R-103).
 Ask for missing behavior that changes expected results. Review the project VIP and
 reference-model inventories, licenses and qualification evidence before reuse.
 Record which protocol layers, features and physical effects are in scope. Licensed

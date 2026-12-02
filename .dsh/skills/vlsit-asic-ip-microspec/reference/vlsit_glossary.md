@@ -1,5 +1,13 @@
 # Terminology for vlsit-asic-ip-microspec
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [Context and result vocabulary](#context-and-result-vocabulary)
+- [Protocol signal identifiers](#protocol-signal-identifiers)
+- [References](#references)
+<!-- VLSIT_TOC_END -->
+
 Read before applying this workflow. In generated prose use Full term (ABBR) at first use. Resolve ambiguous terms from the project specification or ask; preserve identifiers.
 
 | Term | Full term | Meaning and limits in this skill |

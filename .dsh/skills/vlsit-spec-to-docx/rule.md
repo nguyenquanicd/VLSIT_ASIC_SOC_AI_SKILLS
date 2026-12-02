@@ -8,6 +8,19 @@ file in `reference/` differ, this file wins, and `SKILL.md` wins over `reference
 
 Each rule has a permanent ID (R-NNN) that is never reused or renumbered.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| Input and truth | R-001 .. R-004 | 4 |
+| Document content | R-005 .. R-011 | 7 |
+| Figures and files | R-012 .. R-015 | 4 |
+| Drawing a missing figure | R-018 .. R-024 | 7 |
+| Working agreement | R-016 .. R-017 | 2 |
+| Document shape | R-025 .. R-037 | 13 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## Input and truth
 
 ### R-001 Named input only

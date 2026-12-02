@@ -4,6 +4,18 @@
 Terminology: Register-Transfer Level (RTL); Intellectual Property (hardware IP) (IP); Control and Status Register (CSR). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [JSON description](#json-description)
+- [Version register (rule R-067)](#version-register-rule-r-067)
+- [Commands](#commands)
+- [Names and descriptions (rules R-032 to R-034)](#names-and-descriptions-rules-r-032-to-r-034)
+- [Workbook format (rule R-035)](#workbook-format-rule-r-035)
+- [Module name (rule R-036)](#module-name-rule-r-036)
+- [Interrupt register set (rule R-040)](#interrupt-register-set-rule-r-040)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-016).
 
 The workbook `templates/VLSIT_CSR_Specification_Template.xlsx` has three sheets: `CSR` (synchronous), `ASYNC_CSR` (asynchronous bus-to-register domain) and `Register_Description` (register types). Each of the first two has `Table - Configuration` (A2:C8) and `Table - Register Definition` (from row 15).

@@ -9,6 +9,20 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 
 "The rule file" below means `VLSIT_RTL_Design_Rule.md` (version v2). "The specification template" means `VLSIT_ASIC_IP_Design_Specification_Template.md`. "The output folder" is the folder the user names for the deliverables.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| General | R-001 .. R-002 | 2 |
+| Inputs and questions | R-003 .. R-061 | 20 |
+| Writing and changing RTL | R-008 .. R-045 | 29 |
+| CSR block | R-039 .. R-087 | 20 |
+| Verification | R-012 .. R-089 | 8 |
+| Simulation testbench | R-022 .. R-098 | 18 |
+| Delivery | R-017 .. R-018 | 2 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## General
 
 ### R-001 Report only verified results

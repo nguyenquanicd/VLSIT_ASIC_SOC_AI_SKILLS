@@ -20,6 +20,22 @@ Precedence: `rule.md` overrides this file, and this file overrides the reference
 6. Excel or CSV input (V2S-097): analyze it with `scripts/vlsit_analyze_excel.py` (needs `openpyxl`); report any script problem and propose an update to the script.
 7. Apply the self-improvement rules V2S-090..096 at the end of every run.
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Inputs (rules: V2S-020..024)
+- [ ] 2. Baseline and plan (rules: V2S-030..033)
+- [ ] 3. Gate 1 (rules: V2S-034)
+- [ ] 4. Convert (rules: V2S-040..044)
+- [ ] 5. Validate (rules: V2S-050..052)
+- [ ] 6. Deliver (rules: V2S-053)
+- [ ] 7. Gate 2 (rules: V2S-055)
+- [ ] 8. Improve (rules: V2S-090..096)
+- [ ] 9. Rule audit
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 1. **Inputs (V2S-020..024).** VHDL directory required; discover tops, bindings, standard, generics; confirm output and tool choices.

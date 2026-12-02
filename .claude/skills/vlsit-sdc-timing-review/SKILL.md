@@ -44,6 +44,25 @@ Vietnamese (R-020).
 
 > **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python
+- [ ] 3. Take the three inputs (rules: R-006)
+- [ ] 4. Parse the constraints and the RTL (rules: R-003)
+- [ ] 5. Cross-check the static contract (rules: R-007, R-009, R-011, R-012)
+- [ ] 6. Build the clock and crossing matrix (rules: R-009, R-017)
+- [ ] 7. Audit the exceptions (rules: R-010)
+- [ ] 8. Analyse the timing report, if there is one (rules: R-014, R-015)
+- [ ] 9. Propose the patch (rules: R-016)
+- [ ] 10. Score (rules: R-019)
+- [ ] 11. Write the report and check it (rules: R-020, F-001, R-021)
+- [ ] 12. Verify against the rules and report (rules: see step 12)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -53,7 +72,7 @@ Read [rule.md](rule.md) in full. Step 12 checks the result by rule ID.
 ### 2. Find Python
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 ```sh
@@ -72,8 +91,8 @@ reports, timing reports, lint and CDC logs — and record their dates.
 ### 4. Parse the constraints and the RTL
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_sdc_parse.py" "<constraints.sdc>" --out constraints.json
-<python> "<skill folder>\scripts\vlsit_rtl_clock_inventory.py" "<rtl folder>" --filelist "<filelist.f>" --out rtl_inventory.json
+<python> "<skill folder>/scripts/vlsit_sdc_parse.py" "<constraints.sdc>" --out constraints.json
+<python> "<skill folder>/scripts/vlsit_rtl_clock_inventory.py" "<rtl folder>" --filelist "<filelist.f>" --out rtl_inventory.json
 ```
 
 The first lists every clock, generated clock, clock group, exception and I/O delay with its line,
@@ -84,7 +103,7 @@ in the report (R-003).
 ### 5. Cross-check the static contract
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_crosscheck_sdc.py" --sdc constraints.json --rtl rtl_inventory.json --out crosscheck.json
+<python> "<skill folder>/scripts/vlsit_crosscheck_sdc.py" --sdc constraints.json --rtl rtl_inventory.json --out crosscheck.json
 ```
 
 It reports: a clock or port named in the SDC that the RTL does not have; a clock or reset of the
@@ -112,7 +131,7 @@ modes are in [reference/vlsit_constraint_patterns.md](reference/vlsit_constraint
 ### 8. Analyse the timing report, if there is one
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_sta_report_scan.py" "<report file>" --out sta_report.json
+<python> "<skill folder>/scripts/vlsit_sta_report_scan.py" "<report file>" --out sta_report.json
 ```
 
 It extracts the failing paths, the slack, the endpoints and every error and warning with its
@@ -134,7 +153,7 @@ Fill `scorecard.json` against [reference/vlsit_scorecard_schema.md](reference/vl
 and render the table:
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_scorecard.py" scorecard.json --out scorecard.md
+<python> "<skill folder>/scripts/vlsit_scorecard.py" scorecard.json --out scorecard.md
 ```
 
 The areas are the constraint categories of the framework: clock definition, generated clocks,
@@ -149,7 +168,7 @@ English block, then the Vietnamese block, for every chapter (R-020), keep findin
 the proposed patch (R-021).
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_report_check.py" "REVIEW_<IP>_SDC.md" --scorecard scorecard.json --constraints constraints.json --clock-matrix matrix.csv --out findings.json
+<python> "<skill folder>/scripts/vlsit_report_check.py" "REVIEW_<IP>_SDC.md" --scorecard scorecard.json --constraints constraints.json --clock-matrix matrix.csv --out findings.json
 ```
 
 It fails on a missing chapter, an unpaired language block, a finding without a locator, severity

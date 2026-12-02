@@ -28,6 +28,25 @@ A rule is read in the slice of the selected level. `scripts/vlsit_verify_rules.p
 
 "Specification" below means the design or IP specification and its requirement IDs. "Protocol standard" means the licensed standard for a protocol on a port. "RTL" means the design source under verification. "Evidence bundle" means the run folder described in `reference/vlsit_evidence_guide.md`.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| Core rules (R-100–R-119) | R-100 .. R-119 | 20 |
+| Component rules (R-120–R-129) | R-120 .. R-129 | 10 |
+| VIP rules (R-140–R-149) | R-140 .. R-149 | 10 |
+| Block rules (R-160–R-169) | R-160 .. R-169 | 10 |
+| SoC rules (R-180–R-189) | R-180 .. R-189 | 10 |
+| Test design and reporting rules (R-250–R-259) | R-250 .. R-259 | 10 |
+| Coverage rules (R-200–R-207) | R-200 .. R-207 | 8 |
+| Regression rules (R-215–R-222) | R-215 .. R-222 | 8 |
+| AI rules (R-230–R-239) | R-230 .. R-239 | 10 |
+| Verification strategy rules (R-240–R-247) | R-240 .. R-247 | 8 |
+| Scalable verification rules (R-260–R-280) | R-260 .. R-280 | 21 |
+| Testcase quality and human-review rules (R-281–R-286) | R-281 .. R-286 | 6 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## Core rules (R-100–R-119)
 
 ### R-100 Report verified results only

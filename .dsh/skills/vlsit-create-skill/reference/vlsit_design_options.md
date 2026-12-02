@@ -1,5 +1,14 @@
 # Design options
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [When to offer options](#when-to-offer-options)
+- [How to present a decision](#how-to-present-a-decision)
+- [Handling the user's own idea](#handling-the-users-own-idea)
+- [The catalog](#the-catalog)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-036, R-037,
 R-039 for presenting options; R-020 to R-028 limit what the scripts may do). Write
 every message to the user in the language they use.

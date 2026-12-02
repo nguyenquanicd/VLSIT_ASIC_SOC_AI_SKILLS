@@ -11,6 +11,25 @@ Keywords: MUST and MUST NOT admit no waiver. SHOULD is followed by default and m
 
 Precedence: this `rule.md` overrides `SKILL.md`, and `SKILL.md` overrides the reference files when they differ.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| A. General | RSC-001 .. RSC-002 | 2 |
+| B. Inputs and clarification | RSC-010 .. RSC-015 | 6 |
+| C. Baseline analysis | RSC-020 .. RSC-025 | 6 |
+| E. Pre-existing defect report | RSC-120 .. RSC-123 | 3 |
+| F. Plan and approval gate | RSC-030 .. RSC-037 | 8 |
+| G. Implementation | RSC-040 .. RSC-048 | 6 |
+| H. CSR change policy | RSC-130 .. RSC-135 | 6 |
+| I. Validation and report | RSC-050 .. RSC-063 | 6 |
+| K. Analysis and report | RSC-200 .. RSC-206 | 7 |
+| L. Modification method | RSC-220 .. RSC-222 | 3 |
+| M. Verification of the change | RSC-230 .. RSC-233 | 4 |
+| N. Self-improvement | RSC-090 .. RSC-097 | 8 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## A. General
 
 - RSC-001 (MUST): Write the report, plans, and chat summaries in precise scientific and engineering English, and distinguish verified results, source-based reasoning, assumptions, and validation limits. Bilingual content is allowed only in README files and documents designated as user guidelines.

@@ -4,6 +4,26 @@
 Terminology: Verification Intellectual Property (Verification IP) (VIP); Intellectual Property (hardware IP) (IP); Advanced Peripheral Bus (APB). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. Combined-function tests (R-250)](#1-combined-function-tests-r-250)
+- [2. Constrained-random stimulus (R-251)](#2-constrained-random-stimulus-r-251)
+- [3. Coverage-efficient tests (R-252)](#3-coverage-efficient-tests-r-252)
+- [4. Fault-injection tests (R-253)](#4-fault-injection-tests-r-253)
+- [5. Existing VIP first (R-254)](#5-existing-vip-first-r-254)
+- [6. Protocol standard and deviations (R-255)](#6-protocol-standard-and-deviations-r-255)
+- [7. VIP creation or update report (R-256)](#7-vip-creation-or-update-report-r-256)
+- [8. Detailed exclusion report (R-257)](#8-detailed-exclusion-report-r-257)
+- [9. Force prohibition (R-258)](#9-force-prohibition-r-258)
+- [10. One verification report (R-259)](#10-one-verification-report-r-259)
+- [11. Large IP and measured closure](#11-large-ip-and-measured-closure)
+- [12. Testcase source header and software flow (R-103, R-281, R-286)](#12-testcase-source-header-and-software-flow-r-103-r-281-r-286)
+- [13. Testcase quality and defect-detection audit (R-282)](#13-testcase-quality-and-defect-detection-audit-r-282)
+- [14. Priority waveforms and per-test engineer review (R-283, R-284)](#14-priority-waveforms-and-per-test-engineer-review-r-283-r-284)
+- [15. Response to a false PASS (R-285)](#15-response-to-a-false-pass-r-285)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are in [rule.md](../rule.md). Read this file when selecting tests, designing stimulus, injecting faults, reusing or building a VIP, or writing the verification report. Rules R-250 to R-259 apply at every level.
 
 ## 1. Combined-function tests (R-250)

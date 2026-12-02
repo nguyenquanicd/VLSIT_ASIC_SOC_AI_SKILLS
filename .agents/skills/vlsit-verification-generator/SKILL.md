@@ -1,6 +1,6 @@
 ---
 name: vlsit-verification-generator
-description: Plan and execute specification-based RTL verification for components, VIPs, blocks and systems, including large IPs without dedicated VIPs using lightweight BFMs and independent C/C++ or Python models. Audit testcase quality and fault detection, produce and review priority-test waveforms, reconcile requirements and evidence, and assess measured closure. Use for IP verification, testbench planning, coverage closure or regression review.
+description: Plan and execute specification-based RTL verification for components, VIPs, blocks and systems, including large IPs without dedicated VIPs using lightweight BFMs and independent C/C++ or Python models. Audit testcase quality and fault detection, produce and review priority-test waveforms, reconcile requirements and evidence, and assess measured closure. Use when the user asks for IP verification, testbench planning, coverage closure or regression review.
 compatibility: Python 3.8 or later using the standard library only, on Windows or Linux. Windows PowerShell 5.1 (Windows) or POSIX sh (Linux, macOS) is used only to locate Python. No network access and no installation are needed. A simulator, UVM library, formal tool or coverage tool is used only when the project already provides it; a missing tool is reported as not run, and nothing is installed without the user's agreement.
 ---
 
@@ -19,6 +19,23 @@ Reply to the user in the language they use.
 
 When instructions differ, `rule.md` wins over this file, and this file wins over the files in `reference/`.
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python
+- [ ] 3. Classify the level
+- [ ] 4. Collect inputs and close gaps (rules: R-254, R-256, R-255)
+- [ ] 4b. Create and retain the simulation workspace (rules: R-277 to R-280, R-276)
+- [ ] 5. Build and check the verification plan (rules: see step 5)
+- [ ] 6. Produce the level artifacts (rules: R-241, R-254, R-256, R-286, R-281, R-282)
+- [ ] 7. Assemble the evidence bundle (rules: R-283)
+- [ ] 8. Run and close measured obligations (rules: R-243, R-278, R-283, R-282)
+- [ ] 9. Verify against the rules and report (rules: R-259, R-244, R-284, R-285, R-272 to R-280)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -32,7 +49,7 @@ Read [reference/vlsit_verification_strategy.md](reference/vlsit_verification_str
 Every script in `scripts/` is Python 3 and uses only the standard library. Locate a working Python before running any of them:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 ```sh

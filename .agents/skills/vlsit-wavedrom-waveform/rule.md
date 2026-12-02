@@ -7,6 +7,16 @@ These rules are mandatory every time this skill runs. When this file, SKILL.md a
 
 Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is never reused or renumbered, a statement that starts with MUST or MUST NOT, a Why line and a Check line. No two rules may repeat or contradict each other.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| General | R-001 .. R-002 | 2 |
+| Drawing | R-003 .. R-008 | 6 |
+| Output | R-009 .. R-011 | 3 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## General
 
 ### R-001 Report only verified results

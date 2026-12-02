@@ -1,5 +1,16 @@
 # Forbidden RTL that makes a latch, and the correct form
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. Pulse register set only under a parameter (set-only)](#1-pulse-register-set-only-under-a-parameter-set-only)
+- [2. Register of an optional feature, loaded only when the feature is on](#2-register-of-an-optional-feature-loaded-only-when-the-feature-is-on)
+- [3. Module-level register written only in one generate branch](#3-module-level-register-written-only-in-one-generate-branch)
+- [4. Sticky status that the specification clears, written without its clear](#4-sticky-status-that-the-specification-clears-written-without-its-clear)
+- [5. Combinational latch (COM-07)](#5-combinational-latch-com-07)
+- [Checklist before delivery](#checklist-before-delivery)
+<!-- VLSIT_TOC_END -->
+
 Read this file before writing any `always_ff` or `always_comb` (rules COM-07, R-100, R-101). Every forbidden form
 below was found in delivered RTL. Each one passed Verilator lint, the yosys structural check and all simulations,
 and then stopped Synopsys Design Compiler at elaboration:

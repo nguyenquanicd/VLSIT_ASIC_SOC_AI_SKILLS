@@ -10,6 +10,20 @@ Create an editable and renderable diagram from an approved finite-state-machine 
 
 Reply in the user's language. All skill instructions and generated technical labels use standard English. The [rule.md](rule.md) file overrides this `SKILL.md` and all reference files.
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Check the bundled tools
+- [ ] 3. Establish approved FSM data
+- [ ] 4. Prepare and validate the JSON
+- [ ] 5. Build or render
+- [ ] 6. Review and iterate layout
+- [ ] 7. Report scope and outputs (rules: R-001, R-020)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -21,7 +35,7 @@ Read [rule.md](rule.md) completely. Its rules are mandatory.
 Locate Python 3.8 or later:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 ```sh

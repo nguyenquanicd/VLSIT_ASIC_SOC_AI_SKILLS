@@ -36,6 +36,24 @@ The template and two worked examples ship with the skill:
 `reference/vlsit_example/` (one complete APB4-to-TL-UL run: input specification, validated content,
 filled DOCX, and run report). Read the example README before the first real run.
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python
+- [ ] 3. Take the input (rules: R-001)
+- [ ] 4. Probe the template
+- [ ] 5. Scan the source and map it
+- [ ] 6. Ask the gaps, or ask for RTL (rules: R-003, R-004)
+- [ ] 7. Write the content (rules: R-005)
+- [ ] 8. Show the plan and get approval
+- [ ] 9. Prepare the figures, or draw a missing one (rules: R-012, R-018, R-020, R-021, R-022, R-023, R-024)
+- [ ] 10. Fill, then verify (rules: R-014, R-015)
+- [ ] 11. Verify against the rules and report (rules: R-013, R-015)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -45,7 +63,7 @@ Read [rule.md](rule.md) in full before doing anything else. Step 11 checks the r
 ### 2. Find Python
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 ```sh
@@ -73,7 +91,7 @@ If the user gives only a folder with several specifications, ask which one is th
 ### 4. Probe the template
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_template_probe.py" "reference\vlsit_spec_template.docx" --out template_map.json
+<python> "<skill folder>/scripts/vlsit_template_probe.py" "reference/vlsit_spec_template.docx" --out template_map.json
 ```
 
 It prints the fourteen sections, the paragraphs styled `Guidance`, the table captions, and the
@@ -84,7 +102,7 @@ section must contain. Use the same probe on a user-supplied template when the us
 ### 5. Scan the source and map it
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_spec_scan.py" "<source.md>" --out gaps.json --folder "<input folder>"
+<python> "<skill folder>/scripts/vlsit_spec_scan.py" "<source.md>" --out gaps.json --folder "<input folder>"
 ```
 
 It extracts the heading tree, the requirement IDs, the tables, and the assets, maps each source
@@ -115,7 +133,7 @@ elements of each section and the house prose style. Start from
 Then validate it:
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_content_check.py" content.json --source "<source>_updated.md" --template template_map.json
+<python> "<skill folder>/scripts/vlsit_content_check.py" content.json --source "<source>_updated.md" --template template_map.json
 ```
 
 Fix every `ERROR` and read every `WARN`. A section that is genuinely not applicable is written
@@ -132,7 +150,7 @@ unapproved structural mistake would be copied into every later revision.
 **9a — an existing asset.** Run:
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_figure_prepare.py" "<figure image>" --out "<figures out folder>" --crop-mode auto
+<python> "<skill folder>/scripts/vlsit_figure_prepare.py" "<figure image>" --out "<figures out folder>" --crop-mode auto
 ```
 
 It copies the asset, or crops the drawing out of an image that also carries the draw.io
@@ -152,9 +170,9 @@ R-024. When the answer is no, record the section that stays without a figure.
 ### 10. Fill, then verify
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_docx_fill.py" --template "reference\vlsit_spec_template.docx" --content content.json --out "<IP>_Design_Specification.docx"
-<python> "<skill folder>\scripts\vlsit_docx_check.py" "<IP>_Design_Specification.docx" --template-map template_map.json
-<python> "<skill folder>\scripts\vlsit_docx_render.py" "<IP>_Design_Specification.docx" --out "<pages folder>"
+<python> "<skill folder>/scripts/vlsit_docx_fill.py" --template "reference/vlsit_spec_template.docx" --content content.json --out "<IP>_Design_Specification.docx"
+<python> "<skill folder>/scripts/vlsit_docx_check.py" "<IP>_Design_Specification.docx" --template-map template_map.json
+<python> "<skill folder>/scripts/vlsit_docx_render.py" "<IP>_Design_Specification.docx" --out "<pages folder>"
 ```
 
 `vlsit_docx_fill.py` refuses to overwrite an existing file without `--force` (R-014). Fix content

@@ -20,6 +20,26 @@ scientific and engineering English.
 Instructions rank in this order: [rule.md](rule.md) first, then this file, then the
 files in `reference/`.
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python
+- [ ] 3. Take the input and settle the design facts (rules: SHA-256, R-002, R-003, R-004, R-006)
+- [ ] 4. Strip the comments into temporary copies (rules: R-008)
+- [ ] 5. Scan the structure (rules: R-006)
+- [ ] 6. Build the hierarchy JSON (rules: R-010, R-004)
+- [ ] 7. Analyse top-down (rules: R-004)
+- [ ] 8. Derive the gates, the clusters and the layout (rules: R-017, R-013, R-015, R-016)
+- [ ] 9. Draw the pages (rules: R-019, R-011, R-014, R-018)
+- [ ] 10. Render the SVG (rules: R-001)
+- [ ] 11. Write the function description (rules: R-020)
+- [ ] 12. Verify (rules: R-015, R-008, R-018, R-011, R-019, R-020, R-022, R-023)
+- [ ] 13. Clean up and report (rules: R-024, SHA-256, R-004)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -30,7 +50,7 @@ and step 12 checks the result against them by ID.
 ### 2. Find Python
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 On Linux or macOS run `sh "<skill folder>/scripts/vlsit_find_python.sh"`. It prints the

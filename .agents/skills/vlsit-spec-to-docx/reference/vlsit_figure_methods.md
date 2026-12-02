@@ -4,6 +4,17 @@
 Terminology: Register-Transfer Level (RTL); JavaScript Object Notation (JSON). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. Decide whether to draw at all (R-018)](#1-decide-whether-to-draw-at-all-r-018)
+- [2. Block or function diagram (R-019, R-020, R-022)](#2-block-or-function-diagram-r-019-r-020-r-022)
+- [3. Timing waveform (R-019, R-021, R-022)](#3-timing-waveform-r-019-r-021-r-022)
+- [4. Getting a raster the document can hold (R-023)](#4-getting-a-raster-the-document-can-hold-r-023)
+- [5. A public reference figure (R-024)](#5-a-public-reference-figure-r-024)
+- [6. What to report](#6-what-to-report)
+<!-- VLSIT_TOC_END -->
+
 Read this file at step 9 when the document needs a figure and the input folder has none, or has
 only a format the DOCX cannot hold. The rules that bind this work are R-018 to R-024 in
 [rule.md](../rule.md); this file explains the method and the exact commands.

@@ -15,6 +15,20 @@ Reply to the user in the language they use.
 
 If instructions differ, follow them in this order: [rule.md](rule.md) first, then this file, then the files in `reference/`.
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python and check the bundle
+- [ ] 3. Identify the source
+- [ ] 4. Turn the source into WaveJSON (rules: R-005, R-006, R-004, R-007, R-008)
+- [ ] 5. Check and build (rules: R-002)
+- [ ] 6. Show the result and iterate (rules: R-007)
+- [ ] 7. Verify against the rules (rules: R-003, R-009)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -26,7 +40,7 @@ Read [rule.md](rule.md) completely before doing anything else. Every rule in it 
 Every script in `scripts/` is Python 3 and uses only the standard library. Locate a working Python before running any of them:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 On Linux or macOS run the twin script:
@@ -37,7 +51,7 @@ sh "<skill folder>/scripts/vlsit_find_python.sh"
 
 It prints the full path of a working Python 3 (called `<python>` below) and exits 0, or prints `NOT FOUND` and exits 3. Do not continue without Python and do not guess a path. Tell the user that Python 3 is needed and let them choose: install it themselves from python.org, or let you install it with `vlsit_find_python.ps1 -Install` (uses winget). Run the install only after they agree, then run the locator again.
 
-Then verify the bundled WaveDrom: `<python> "<skill folder>\scripts\vlsit_wavedrom_waveform.py" check` must print READY (exit 3 means a file is missing or changed; report it and stop).
+Then verify the bundled WaveDrom: `<python> "<skill folder>/scripts/vlsit_wavedrom_waveform.py" check` must print READY (exit 3 means a file is missing or changed; report it and stop).
 
 ### 3. Identify the source
 
@@ -54,8 +68,8 @@ State anything WaveDrom cannot express and the nearest drawable form (rule R-008
 ### 5. Check and build
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_wavedrom_waveform.py" lint "<file>.json"
-<python> "<skill folder>\scripts\vlsit_wavedrom_waveform.py" html "<file>.json" --title "<title>"
+<python> "<skill folder>/scripts/vlsit_wavedrom_waveform.py" lint "<file>.json"
+<python> "<skill folder>/scripts/vlsit_wavedrom_waveform.py" html "<file>.json" --title "<title>"
 ```
 
 Fix every lint error and run it again; the HTML is built beside the JSON unless `--out` is given, and an existing file is not overwritten without `--force` (rule R-002).
@@ -81,7 +95,7 @@ Read a file only when the step needs it.
 
 ## Scripts
 
-Run each script as `<python> "<skill folder>\scripts\<script>.py" <action>`.
+Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>`.
 
 | Script | Run it when |
 |---|---|

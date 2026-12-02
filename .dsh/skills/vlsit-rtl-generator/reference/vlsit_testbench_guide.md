@@ -4,6 +4,20 @@
 Terminology: Register-Transfer Level (RTL); Design Under Test (DUT); Finite-State Machine (FSM). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. What the testbench is derived from (R-023)](#1-what-the-testbench-is-derived-from-r-023)
+- [2. Parts of the testbench](#2-parts-of-the-testbench)
+- [2a. Layout](#2a-layout)
+- [3. Protocol assertions (R-024, R-025)](#3-protocol-assertions-r-024-r-025)
+- [4. How strong is the testbench](#4-how-strong-is-the-testbench)
+- [5. When a simulation check or assertion fails (R-026)](#5-when-a-simulation-check-or-assertion-fails-r-026)
+- [6. Waveform evidence of the specification plan (R-033, R-088 to R-091)](#6-waveform-evidence-of-the-specification-plan-r-033-r-088-to-r-091)
+- [7. Both branches of a design with a clock-domain crossing (R-034, R-092 to R-094)](#7-both-branches-of-a-design-with-a-clock-domain-crossing-r-034-r-092-to-r-094)
+- [8. Report](#8-report)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-010, R-022 to R-026, R-033 to R-034, R-048 and R-088 to R-098). Read this before planning or authoring the simulation testbench that accompanies RTL delivery.
 
 ## 1. What the testbench is derived from (R-023)

@@ -10,6 +10,24 @@ This skill performs evidence-led research into functions, features, architecture
 
 Reply in the language the user uses unless the user requests otherwise. Research reports and figures created by this skill are always in English. Expand every domain abbreviation at first use and explain it; maintain the local glossary for terms used repeatedly. Rules in [rule.md](rule.md) override this workflow, and this workflow overrides reference guidance.
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python (rules: R-023)
+- [ ] 3. Define the research question and workspace
+- [ ] 4. Choose the source mode and freeze the protocol (rules: R-026)
+- [ ] 5. Register user documents, then find and approve what is missing (rules: SHA-256)
+- [ ] 6. Extract claims and evaluate feature prevalence
+- [ ] 7. Analyze system relationships and integration
+- [ ] 8. Review licensing and patent evidence
+- [ ] 9. Propose improvements and illustrations
+- [ ] 10. Write and audit the report bundle
+- [ ] 11. Verify against the rules
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -75,7 +93,7 @@ Create a draw.io file and concise visual illustrations when they materially clar
 Write the English Markdown report, source manifest, locally retained eligible sources, and required figure files into the user-supplied research directory. Use the report template and glossary. Never overwrite a prior artifact without explicit approval. Record source hashes and original links; retain access notices and do not republish restricted material. Run:
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_asic_ip_feature_research.py" check "<research directory>"
+<python> "<skill folder>/scripts/vlsit_asic_ip_feature_research.py" check "<research directory>"
 ```
 
 Use `/` in the path on Linux/macOS. A complete evidence gate exits 0 and reports `READY`; unmet thresholds exit 4 and report `INCOMPLETE`; malformed or missing evidence exits 1. A `READY` result checks manifest counts, unique product-family/source identifiers, local file presence and hashes; it does not validate research quality or truth of claims. Correct all mechanical issues, then manually audit citations, feature counts, licenses, patent dates, diagram evidence and every percentage.

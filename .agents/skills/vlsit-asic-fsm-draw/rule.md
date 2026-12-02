@@ -6,6 +6,17 @@ Terminology: Finite-State Machine (FSM); Register-Transfer Level (RTL); Scalable
 
 These requirements are mandatory. `rule.md` takes precedence over `SKILL.md`; `SKILL.md` takes precedence over `reference/`.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| Source and coverage | R-001 .. R-003 | 3 |
+| State and transition semantics | R-004 .. R-011 | 8 |
+| Format, outputs and claims | R-012 .. R-019 | 8 |
+| Shared state updates | R-020 | 1 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## Source and coverage
 
 ### R-001 — Use approved behavior only

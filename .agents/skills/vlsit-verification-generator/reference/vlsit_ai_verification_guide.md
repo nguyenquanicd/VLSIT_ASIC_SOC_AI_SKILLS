@@ -4,6 +4,24 @@
 Terminology: Verification Intellectual Property (Verification IP) (VIP); Register-Transfer Level (RTL); SystemVerilog Assertions (SVA). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. What the evidence supports](#1-what-the-evidence-supports)
+- [2. Autonomy levels](#2-autonomy-levels)
+- [3. Data classification](#3-data-classification)
+- [4. Model selection and pinning](#4-model-selection-and-pinning)
+- [5. Prompting rules](#5-prompting-rules)
+- [6. Validation gates](#6-validation-gates)
+- [7. Provenance record](#7-provenance-record)
+- [8. Human review](#8-human-review)
+- [9. Security](#9-security)
+- [10. Licensing and provenance](#10-licensing-and-provenance)
+- [11. Cost and stop conditions](#11-cost-and-stop-conditions)
+- [12. Pilot metrics](#12-pilot-metrics)
+- [13. Audit questions](#13-audit-questions)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are in [rule.md](../rule.md). Read this file before using an AI model for any verification artifact.
 
 ## 1. What the evidence supports

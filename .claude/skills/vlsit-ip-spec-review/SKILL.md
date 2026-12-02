@@ -37,6 +37,24 @@ The report skeleton, the scorecard schema and the criterion for every area ship 
 
 > **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python (rules: R-008)
+- [ ] 3. Take the input (rules: R-001)
+- [ ] 4. Extract the facts
+- [ ] 5. Build the review list and confirm the scope (rules: R-006)
+- [ ] 6. Compare with the standards
+- [ ] 7. Compare with commercial practice (rules: R-004, R-015)
+- [ ] 8. Review the technical areas (rules: R-002)
+- [ ] 9. Score
+- [ ] 10. Write the report and check it (rules: R-013, F-001, F-002)
+- [ ] 11. Verify against the rules and report (rules: R-002, R-003, R-012, R-013, R-014)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -46,7 +64,7 @@ Read [rule.md](rule.md) in full before anything else. Step 11 checks the result 
 ### 2. Find Python
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 ```sh
@@ -70,7 +88,7 @@ If the folder holds several specifications, ask which one is under review.
 ### 4. Extract the facts
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_spec_inventory.py" "<spec.md>" --out inventory.json
+<python> "<skill folder>/scripts/vlsit_spec_inventory.py" "<spec.md>" --out inventory.json
 ```
 
 It reports the heading tree, the requirement IDs by area, the open items (`TBD`, `OI`, `ASM`),
@@ -119,7 +137,7 @@ Fill `scorecard.json` against [reference/vlsit_scorecard_schema.md](reference/vl
 and render the table:
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_scorecard.py" scorecard.json --out scorecard.md
+<python> "<skill folder>/scripts/vlsit_scorecard.py" scorecard.json --out scorecard.md
 ```
 
 It computes the weighted total and the verdict. A score without a one-line justification is
@@ -132,7 +150,7 @@ English block, then the Vietnamese block, for every chapter (R-013). Keep findin
 (`F-001`, `F-002`, ...) with a locator and a severity.
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_report_check.py" "REVIEW_<IP>.md" --scorecard scorecard.json --out findings.json
+<python> "<skill folder>/scripts/vlsit_report_check.py" "REVIEW_<IP>.md" --scorecard scorecard.json --out findings.json
 ```
 
 It fails on a missing chapter, an unpaired language block, a finding without a locator or a

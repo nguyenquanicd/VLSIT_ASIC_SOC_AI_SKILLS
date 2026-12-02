@@ -4,6 +4,20 @@
 Terminology: Register-Transfer Level (RTL); Intellectual Property (hardware IP) (IP); Control and Status Register (CSR); Advanced Peripheral Bus (APB). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. Baseline first](#1-baseline-first)
+- [2. JSON description schema](#2-json-description-schema)
+- [3. Address rules](#3-address-rules)
+- [4. Adding a register](#4-adding-a-register)
+- [5. Extending an existing register](#5-extending-an-existing-register)
+- [6. Version register](#6-version-register)
+- [7. CSR INFO file (optional)](#7-csr-info-file-optional)
+- [8. Change labels used by the report](#8-change-labels-used-by-the-report)
+- [9. Generator limits that force a decision](#9-generator-limits-that-force-a-decision)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are RSC-130 to RSC-135 and RSC-204 in
 [rule.md](../rule.md). This guide explains how to add registers to an existing map without breaking
 the software that already uses it.

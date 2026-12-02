@@ -4,6 +4,23 @@
 Terminology: Verification Intellectual Property (Verification IP) (VIP); Universal Verification Methodology (UVM); JavaScript Object Notation (JSON). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. One bundle per run](#1-one-bundle-per-run)
+- [2. Manifest fields](#2-manifest-fields)
+- [3. Required artifacts by level](#3-required-artifacts-by-level)
+- [4. Hashing](#4-hashing)
+- [5. Reproducibility](#5-reproducibility)
+- [6. AI provenance](#6-ai-provenance)
+- [7. Review record](#7-review-record)
+- [8. Commands](#8-commands)
+- [9. Bundle review checklist](#9-bundle-review-checklist)
+- [Artifact validation versus closure](#artifact-validation-versus-closure)
+- [Schema v2 closure](#schema-v2-closure)
+- [Retained simulation package (R-272 to R-276)](#retained-simulation-package-r-272-to-r-276)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are in [rule.md](../rule.md). Read this file when creating or checking an evidence bundle.
 
 ## 1. One bundle per run

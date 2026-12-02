@@ -17,6 +17,25 @@ Reply to the user in the language they use. The plan, the SVA and the report are
 
 If instructions differ, follow them in this order: [rule.md](rule.md) first, then this file, then the files in `reference/`.
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python
+- [ ] 3. Collect the inputs, the tool and the profile (rules: R-004, R-019, R-020, R-021)
+- [ ] 4. Extract the specification facts (rules: R-004, R-006)
+- [ ] 5. Review the specification in depth (rules: R-035, R-036, R-004, R-037)
+- [ ] 6. Standards and compliance (rules: R-007, R-008, R-011, R-009, R-010)
+- [ ] 7. Write the test plan and the SVA (rules: see step 7)
+- [ ] 8. Check the plan, the SVA and the inventory (rules: R-023, R-013)
+- [ ] 9. Get the plan approved (rules: R-028)
+- [ ] 10. Run the tool (rules: R-029, R-027, R-032, R-020)
+- [ ] 11. Report the result (rules: R-031, R-030)
+- [ ] 12. Verify against the rules
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -28,7 +47,7 @@ Read [rule.md](rule.md) completely before doing anything else. Every rule in it 
 Every script in `scripts/` is Python 3 and uses only the standard library. Locate a working Python before running any of them:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 ```sh
@@ -42,13 +61,13 @@ The first line is for Windows, the second for Linux and macOS. The locator print
 Ask, in the question format of [reference/vlsit_question_bank.md](reference/vlsit_question_bank.md) (options with explanations and an open choice, R-004): the specification file and its revision, a new output folder, the formal tool, and the development profiles the tool build supports (R-019). Look for an installed tool:
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_formal_run.py" find-tool
+<python> "<skill folder>/scripts/vlsit_formal_run.py" find-tool
 ```
 
 If a Q3AFORMAL executable is found or the user gives one, use the profile [reference/vlsit_tool_profile_q3aformal.json](reference/vlsit_tool_profile_q3aformal.json) and read [reference/vlsit_tool_profile_q3aformal.md](reference/vlsit_tool_profile_q3aformal.md). To confirm that the build accepts exactly what the profile says, run the probes into a new work folder; a mismatch is fixed in the profile before any SVA is written (R-020):
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_formal_run.py" probe --exe "<tool>" --probes "<skill folder>\reference\vlsit_tool_probes_q3aformal.json" --work "<new folder>"
+<python> "<skill folder>/scripts/vlsit_formal_run.py" probe --exe "<tool>" --probes "<skill folder>/reference/vlsit_tool_probes_q3aformal.json" --work "<new folder>"
 ```
 
 If the user has another tool, ask for its documentation and build its profile as a copy of the JSON file (R-021); validate it with `vlsit_sva_lint.py profile-check`. If the user has no tool yet, do not stop: plan and write the SVA with the Q3AFORMAL profile, and at the run step suggest the tool (step 10). Write the profile choice and the user's confirmation into the plan.
@@ -56,7 +75,7 @@ If the user has another tool, ask for its documentation and build its profile as
 ### 4. Extract the specification facts
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_formal_spec.py" extract "<spec>" --json "<output>\spec_facts.json"
+<python> "<skill folder>/scripts/vlsit_formal_spec.py" extract "<spec>" --json "<output>/spec_facts.json"
 ```
 
 It lists the ports with direction and width, clocks, resets, parameters, requirement IDs, limitation lines and the standards that the text names, each with its line. Read the specification itself to complete and correct the list; the script finds candidates. Ask about every gap or ambiguity that changes a property (R-004). Record each stated limitation as an excluded item (R-006).
@@ -66,15 +85,15 @@ It lists the ports with direction and width, clocks, resets, parameters, require
 Read [reference/vlsit_spec_review_guide.md](reference/vlsit_spec_review_guide.md). The review asks whether an exact property can be written from each sentence of the specification (R-035):
 
 ```powershell
-<python> "<skill folder>\scriptslsit_spec_review.py" scan "<spec>" --json "<output>\spec_scan.json"
-<python> "<skill folder>\scriptslsit_spec_review.py" init --scan "<output>\spec_scan.json" --out "<output>\<design>_spec_review.md" --title "<design>" --spec-name "<spec file>" --date <YYYY-MM-DD>
+<python> "<skill folder>/scriptslsit_spec_review.py" scan "<spec>" --json "<output>/spec_scan.json"
+<python> "<skill folder>/scriptslsit_spec_review.py" init --scan "<output>/spec_scan.json" --out "<output>/<design>_spec_review.md" --title "<design>" --spec-name "<spec file>" --date <YYYY-MM-DD>
 ```
 
 The scan lists candidates; read the whole specification against the checklist, add what no pattern finds, drop what does not apply, and replace every `<<FILL ...>>` with facts of this design. Each finding gives the locator, what is missing, **why it matters for the SVA** (the property it blocks or distorts), the **risk if the specification is not updated** (the wrong result that follows), the information requested, a suggested specification text, the interim handling and a severity (R-036). Check and show the report:
 
 ```powershell
-<python> "<skill folder>\scriptslsit_spec_review.py" check "<output>\<design>_spec_review.md"
-<python> "<skill folder>\scriptslsit_spec_review.py" status "<output>\<design>_spec_review.md"
+<python> "<skill folder>/scriptslsit_spec_review.py" check "<output>/<design>_spec_review.md"
+<python> "<skill folder>/scriptslsit_spec_review.py" status "<output>/<design>_spec_review.md"
 ```
 
 Give the report to the user and ask them to answer or to update the specification, with the questions in the format of the question bank (R-004). Record each answer in the finding's `Resolution` field; after the user updates the specification, run steps 4 and 5 again on the new revision. No property rests on an open Blocker (R-037); for a Major or Minor finding that stays open, record the interim assumption and go on.
@@ -84,7 +103,7 @@ Give the report to the user and ask them to answer or to update the specificatio
 Read [reference/vlsit_standards_compliance.md](reference/vlsit_standards_compliance.md). Confirm with the user which standards the design follows and their revisions (R-007), then:
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_formal_spec.py" standards "<spec>" --docs "<folder of the user's standard documents>"
+<python> "<skill folder>/scripts/vlsit_formal_spec.py" standards "<spec>" --docs "<folder of the user's standard documents>"
 ```
 
 For each standard without a document, ask the user to provide it; when the user has none, propose a download (file, source, size, licence) and download only after approval (R-008, R-011). Build the compliance matrix: every checkable rule of the standard gets a property with its clause (R-009, R-010), except the rules that a limitation of the specification excludes, recorded as `Not verified` with the locator.
@@ -98,9 +117,9 @@ If the user's profile or confirmation allows an opt-in group, put the properties
 ### 8. Check the plan, the SVA and the inventory
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_sva_lint.py" check "<sva>" --profile "<profile>" --ports "<output>\spec_facts.json" --emit "<output>\lint.json"
-<python> "<skill folder>\scripts\vlsit_formal_inventory.py" check "<inventory>" --requirements "<requirements file>" --sva-emit "<output>\lint.json"
-<python> "<skill folder>\scripts\vlsit_formal_inventory.py" check-plan "<plan>"
+<python> "<skill folder>/scripts/vlsit_sva_lint.py" check "<sva>" --profile "<profile>" --ports "<output>/spec_facts.json" --emit "<output>/lint.json"
+<python> "<skill folder>/scripts/vlsit_formal_inventory.py" check "<inventory>" --requirements "<requirements file>" --sva-emit "<output>/lint.json"
+<python> "<skill folder>/scripts/vlsit_formal_inventory.py" check-plan "<plan>"
 ```
 
 Add `--allow-profile <name>` to the lint only for an opt-in profile the user confirmed. Fix every `ERROR`; read each `WARN` (a `SMALL` warning means the property should absorb more of its behavior, R-023). The requirements file has one requirement ID per line, and `ID | Not required (confirmed by user, YYYY-MM-DD): reason` for an excluded one (R-013). To feed the existing verification flow, export the formal rows with `vlsit_formal_inventory.py to-vplan`.
@@ -110,7 +129,7 @@ Add `--allow-profile <name>` to the lint only for an opt-in profile the user con
 Present the plan, the SVA and the inventory to the user: the facts, the standards and the compliance matrix, the properties and covers, the configuration and the bounds, the open questions, and what the proof will not show. Ask for approval with options (approved, approved with changes, not approved). On approval, record it, with the approver and the date, in the plan (R-028) and in the approval file:
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_formal_run.py" approve --plan "<plan>" --approver "<name as the user gave it>" --out "<output>\approval.json"
+<python> "<skill folder>/scripts/vlsit_formal_run.py" approve --plan "<plan>" --approver "<name as the user gave it>" --out "<output>/approval.json"
 ```
 
 The approval holds for that exact plan: editing the plan afterwards makes the run refuse, and the user approves again.
@@ -120,7 +139,7 @@ The approval holds for that exact plan: editing the plan afterwards makes the ru
 Read [reference/vlsit_tool_install_q3aformal.md](reference/vlsit_tool_install_q3aformal.md). If the user gave a tool (a path or a link) use it. If the user has none, suggest Q3AFORMAL with its GitHub link and ask whether to download and install it, stating the file, source, size and licence; proceed only on a yes (R-029). Prepare the tool project (for Q3AFORMAL a `.q3a` manifest with the top module, the RTL sources, `property_source` for the SVA file and the `option profile` line of an opt-in group; the RTL file list and the binding come from the user, R-027), then run:
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_formal_run.py" run --exe "<tool>" --project "<project.q3a>" --inventory "<inventory>" --plan "<plan>" --approval "<output>\approval.json" --out-dir "<new results folder>" --engine pdr --timeout-ms 600000
+<python> "<skill folder>/scripts/vlsit_formal_run.py" run --exe "<tool>" --project "<project.q3a>" --inventory "<inventory>" --plan "<plan>" --approval "<output>/approval.json" --out-dir "<new results folder>" --engine pdr --timeout-ms 600000
 ```
 
 It refuses to run without a valid approval (exit 3). Each assert and cover row runs once; the script keeps the standard output, the raw status, the exit code, the evidence folder and the counterexample bundle. For another tool use `--tool custom --command-template ...` with the pass and fail expressions the user confirmed. Never change a property or an assumption to make a run pass (R-032). If a property is rejected by the tool, report the diagnostic and stop for the user's decision (R-020).
@@ -128,9 +147,9 @@ It refuses to run without a valid approval (exit 3). Each assert and cover row r
 ### 11. Report the result
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_formal_inventory.py" update "<inventory>" --results "<results>\results.json" --out "<new inventory>"
-<python> "<skill folder>\scripts\vlsit_formal_report.py" generate --inventory "<new inventory>" --results "<results>\results.json" --out "<report>" --title "<design>"
-<python> "<skill folder>\scripts\vlsit_formal_report.py" check "<report>" --results "<results>\results.json"
+<python> "<skill folder>/scripts/vlsit_formal_inventory.py" update "<inventory>" --results "<results>/results.json" --out "<new inventory>"
+<python> "<skill folder>/scripts/vlsit_formal_report.py" generate --inventory "<new inventory>" --results "<results>/results.json" --out "<report>" --title "<design>"
+<python> "<skill folder>/scripts/vlsit_formal_report.py" check "<report>" --results "<results>/results.json"
 ```
 
 Read [reference/vlsit_report_template.md](reference/vlsit_report_template.md). Fill every marked hole: for each failed property read the counterexample from its bundle, write the trace step by step, classify the likely cause and suggest an action (R-031); complete the compliance conclusion and the limits. State a bounded or missing result as it is (R-030).

@@ -4,6 +4,27 @@
 Terminology: Register-Transfer Level (RTL); Intellectual Property (hardware IP) (IP); Clock-Domain Crossing (CDC). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [1. Application fit](#1-application-fit)
+- [2. Features](#2-features)
+- [3. Functions and cycle behaviour](#3-functions-and-cycle-behaviour)
+- [4. Interfaces and protocol](#4-interfaces-and-protocol)
+- [5. Clock, reset and CDC](#5-clock-reset-and-cdc)
+- [6. Parameters](#6-parameters)
+- [7. Data representation](#7-data-representation)
+- [8. ASIC feasibility](#8-asic-feasibility)
+- [9. SDC and timing](#9-sdc-and-timing)
+- [10. Area and power](#10-area-and-power)
+- [11. Performance and throughput](#11-performance-and-throughput)
+- [12. Software and application ease](#12-software-and-application-ease)
+- [13. DFT](#13-dft)
+- [14. Security and RAS](#14-security-and-ras)
+- [15. Verification quality](#15-verification-quality)
+- [16. Documentation and traceability](#16-documentation-and-traceability)
+<!-- VLSIT_TOC_END -->
+
 The criterion for each review area: what a good design must state, the failure that is common in
 practice, and the evidence a reviewer must demand. Read it at step 8 and cite the area name in the
 report chapter.

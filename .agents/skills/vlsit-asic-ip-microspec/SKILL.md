@@ -15,6 +15,26 @@ Reply to the user in the language the user writes; write the specification in En
 
 If instructions differ, follow them in this order: [rule.md](rule.md) first, then this file, then the files in `reference/`.
 
+<!-- VLSIT_CHECKLIST_START -->
+## Progress checklist
+
+Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
+
+- [ ] 1. Read the rules
+- [ ] 2. Find Python and check the environment (rules: R-009)
+- [ ] 3. Fix the naming rule (rules: R-026, R-003, R-054, R-055, R-056)
+- [ ] 4. Understand the IP (rules: R-041, R-046 to R-048, R-003, R-004)
+- [ ] 5. Ground the protocols (rules: R-006, R-009, R-007, R-008)
+- [ ] 6. Research reference IP (rules: R-011, R-010, R-009)
+- [ ] 7. Discuss the specification section by section (rules: R-014, R-025, R-076, R-077, R-043, R-060 to R-066)
+- [ ] 8. Write the specification (rules: R-013, R-015, R-012, R-044, R-045)
+- [ ] 9. Registers (rules: see step 9)
+- [ ] 10. Waveform plan, block diagram and waveforms (rules: see step 10)
+- [ ] 11. Check and review (rules: R-021)
+- [ ] 12. Export the selected deliverables (rules: R-045)
+- [ ] 13. Verify against the rules (rules: R-046 to R-066, R-076, R-077)
+<!-- VLSIT_CHECKLIST_END -->
+
 ## Workflow
 
 ### 1. Read the rules
@@ -26,7 +46,7 @@ Read [rule.md](rule.md) completely before doing anything else. Every rule in it 
 Every script in `scripts/` is Python 3. Locate a working Python before running any of them:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>/scripts/vlsit_find_python.ps1"
 ```
 
 On Linux or macOS run the twin script:
@@ -37,7 +57,7 @@ sh "<skill folder>/scripts/vlsit_find_python.sh"
 
 It prints the full path of a working Python 3 (called `<python>` below) and exits 0, or prints `NOT FOUND` and exits 3. Do not continue without Python and do not guess a path. Tell the user that Python 3 is needed and let them choose: install it themselves from python.org, or let you install it with `vlsit_find_python.ps1 -Install` (uses winget). Run the install only after they agree, then run the locator again.
 
-Then run `<python> "<skill folder>\scripts\vlsit_spec_tool.py" env`. It reports openpyxl, PyMuPDF, Pandoc, Typst and the optional LaTeX diagram toolchain. DOCX export needs Pandoc; PDF export needs Pandoc and a PDF engine (Typst is the default). Install nothing without the user's yes (rule R-009); say which feature is unavailable until then.
+Then run `<python> "<skill folder>/scripts/vlsit_spec_tool.py" env`. It reports openpyxl, PyMuPDF, Pandoc, Typst and the optional LaTeX diagram toolchain. DOCX export needs Pandoc; PDF export needs Pandoc and a PDF engine (Typst is the default). Install nothing without the user's yes (rule R-009); say which feature is unavailable until then.
 
 ### 3. Fix the naming rule
 
@@ -66,7 +86,7 @@ For section 11.2, agree on initialization, interrupt and DMA applicability, and 
 ### 8. Write the specification
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_spec_tool.py" init "<IP name>" --out "VLSIT_<DESIGN_FUNCTION>_HDS.md"
+<python> "<skill folder>/scripts/vlsit_spec_tool.py" init "<IP name>" --out "VLSIT_<DESIGN_FUNCTION>_HDS.md"
 ```
 
 `init` also adds the `Signal type` column to the port table of 6.2 and the waveform plan table to 10.3. Fill every section (rule R-013) with REQ-IDs, a verification method and a traceability row for each requirement (rule R-015). Do not copy reference code (rule R-012). A complete worked example is in [example/apb_tlul_bridge/](example/apb_tlul_bridge/README.md).
@@ -78,9 +98,9 @@ Keep this Markdown file as the authoritative specification. Write inline equatio
 If the IP has software-visible registers, the register RTL will be built by APB-CSR-Generator from the workbook (the RTL skill runs it), so plan the registers for what that generator can build. Read [reference/vlsit_csr_generator.md](reference/vlsit_csr_generator.md) first. Ask the question-bank items (Registers, R-030): for each function, identify `rw`, `wo`, `rwi`, `ro` and `w1c` fields, reset values, software sequences, IP major/minor version and whether the register clock differs from APB. Describe the answer in JSON, validate it, fill the workbook and print module ports for the specification; section 11 records the workbook, the generator's behavior (R-031), and any unsupported behavior with the user's decision (R-049 to R-050). When registers exist, reserve offset `0x0` for the read-only `<prefix>_version` register with `major[31:16]` and `minor[15:0]`; record the user's version or default to 1.0 (R-067). Details in [reference/vlsit_csr_workbook.md](reference/vlsit_csr_workbook.md).
 
 ```powershell
-<python> "<skill folder>\scripts\vlsit_csr_tool.py" validate regs.json
-<python> "<skill folder>\scripts\vlsit_csr_tool.py" fill regs.json --out "<IP>_CSR.xlsx" --auto-reserved
-<python> "<skill folder>\scripts\vlsit_csr_tool.py" ports regs.json
+<python> "<skill folder>/scripts/vlsit_csr_tool.py" validate regs.json
+<python> "<skill folder>/scripts/vlsit_csr_tool.py" fill regs.json --out "<IP>_CSR.xlsx" --auto-reserved
+<python> "<skill folder>/scripts/vlsit_csr_tool.py" ports regs.json
 ```
 
 Use the module name required by the selected project naming rule (R-026, R-054 to R-056) in the JSON. Ask for the design prefix of register names (question bank 25) and follow R-032 to R-034, R-037 and R-051 for naming and field descriptions: `<prefix>_<function>` registers, fields of at most 20 characters, a one-line register description and a field description with `Usage: `, a hexadecimal `Values:` block, `Unit: ` and `Limits: `; `validate` checks these. Fill sections 11.1, 11.3 and 11.4 from the `ports` output and generator reference; ask the user about `i_protect_en`, `i_slverr_en`, field connections and each applicable generator limit (R-031, R-049 and R-050). Then write the 11.2 Mermaid programming/use flowchart and six-column step table under R-043 and R-060 to R-066; then give each sequence its own numbered subsection under 11.2 with scope, limitations and a step table for each applicable sequence (R-076, R-077). If there is no software-visible CSR, explain N/A and document the actual usage interface.
@@ -108,7 +128,7 @@ Check the result against every rule ID in [rule.md](rule.md), using script outpu
 
 ## Reference
 
-See the [Digital Signature IP software sequence example](reference/examples/digital_signature_software_sequences.md) for the 11.2 subsection layout, register actions and how to document unresolved integration limits.
+See the [Digital Signature IP software sequence example](reference/examples/vlsit_digital_signature_software_sequences.md) for the 11.2 subsection layout, register actions and how to document unresolved integration limits.
 
 Read a file only when the step needs it.
 
@@ -124,6 +144,7 @@ Read a file only when the step needs it.
 | [reference/vlsit_csr_generator.md](reference/vlsit_csr_generator.md) | Step 9: what APB-CSR-Generator builds, its limits, field types, APB behavior, what section 11 must state |
 | [reference/vlsit_diagrams_and_waveforms.md](reference/vlsit_diagrams_and_waveforms.md) | Step 10: block/FSM figure sources, inline figure data and waveform formats |
 | [reference/drawio/vlsit_fsm_diagram_rules.md](reference/drawio/vlsit_fsm_diagram_rules.md) | Step 10: FSM shape, label and layout requirements (R-068 to R-071) |
+| [reference/drawio/vlsit_diagram_rules.md](reference/drawio/vlsit_diagram_rules.md) | Step 10 with draw.io: the block-diagram drawing rules that R-020 makes mandatory |
 | [reference/drawio/README.md](reference/drawio/README.md) | Step 10 with draw.io: the library and the reference diagram |
 | [reference/templates/VLSIT_ASIC_IP_Design_Specification_Template.md](reference/templates/VLSIT_ASIC_IP_Design_Specification_Template.md) | Step 8: the template (copied by `vlsit_spec_tool.py init`) |
 | [reference/templates/VLSIT_RTL_Design_Rule.md](reference/templates/VLSIT_RTL_Design_Rule.md) | Steps 3, 7 and 8: naming and coding rules the specification must follow (R-026 and R-054 to R-056) |
@@ -134,7 +155,7 @@ Read a file only when the step needs it.
 
 ## Scripts
 
-Run each script as `<python> "<skill folder>\scripts\<script>.py" <action>`.
+Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>`.
 
 | Script | Run it when |
 |---|---|

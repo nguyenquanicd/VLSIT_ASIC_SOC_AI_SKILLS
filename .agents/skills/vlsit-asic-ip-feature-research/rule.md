@@ -2,6 +2,17 @@
 
 These rules are mandatory. If this file, `SKILL.md` and a reference file differ, this file wins; `SKILL.md` wins over reference guidance. Each rule is one checkable requirement with a permanent identifier, a Why line and a Check line. No rule may contradict or duplicate another.
 
+<!-- VLSIT_RULE_MAP_START -->
+**Rule map** (generated; the rules below are the authority)
+
+| Section | Rules | Count |
+|---|---|---:|
+| Research scope and evidence | R-001 .. R-009 | 9 |
+| Feature, prevalence and system analysis | R-010 .. R-015 | 6 |
+| Rights, visualizations and deliverables | R-016 .. R-025 | 10 |
+| Source acquisition mode | R-026 | 1 |
+<!-- VLSIT_RULE_MAP_END -->
+
 ## Research scope and evidence
 
 ### R-001 Define the research scope
