@@ -323,6 +323,196 @@ def check_comb_defaults(code, name, f):
 
 RESET_COND = re.compile(r"\s*(?:!|~)\s*i_rst_n\w*\s*$|\s*i_rst_n\w*\s*==\s*1'b0\s*$")
 
+NB_ASSIGN = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[[^;]*?\])*\s*<=(.*?);\s*$", re.S)
+PARAM_TOKEN = re.compile(r"\b(?:L?PARA_\w+)\b")
+ONE_CONST = re.compile(r"^\s*(?:1'b1|1'h1|'1|1)\s*$")
+ZERO_CONST = re.compile(r"^\s*(?:1'b0|1'h0|'0|0|\d+'[bdh]0+)\s*$")
+
+
+def ff_walk(text, conds, out):
+    """Collect (register, right-hand side, [enclosing conditions]) of every non-blocking assignment
+    in a sequential statement list. Conditions of if / else branches are kept as text."""
+    pos, n = 0, len(text)
+    while pos < n:
+        while pos < n and text[pos].isspace():
+            pos += 1
+        if pos >= n:
+            break
+        stop = stmt_end(text, pos)
+        stmt = text[pos:stop]
+        m_if = re.match(r"(?:unique0?\s+|priority\s+)?if\b", stmt)
+        if m_if:
+            k = m_if.end()
+            prev = []
+            while True:
+                p = stmt.find("(", k)
+                q = match_paren(stmt, p) if p >= 0 else -1
+                if q < 0:
+                    break
+                cond = stmt[p + 1:q]
+                e = stmt_end(stmt, q + 1)
+                ff_walk(stmt[q + 1:e], conds + prev + [cond], out)
+                prev = prev + ["!(" + cond + ")"]
+                m_else = re.match(r"\s*else\b", stmt[e:])
+                if not m_else:
+                    break
+                k2 = e + m_else.end()
+                m_eif = re.match(r"\s*(?:unique0?\s+|priority\s+)?if\b", stmt[k2:])
+                if m_eif:
+                    k = k2 + m_eif.end()
+                    continue
+                ff_walk(stmt[k2:stmt_end(stmt, k2)], conds + prev, out)
+                break
+        elif re.match(r"(?:unique0?\s+|priority\s+)?case[zx]?\b", stmt):
+            p = stmt.find("(")
+            q = match_paren(stmt, p) if p >= 0 else -1
+            k = q + 1 if q >= 0 else len(stmt)
+            while k < len(stmt):
+                while k < len(stmt) and stmt[k].isspace():
+                    k += 1
+                if stmt.startswith("endcase", k) or k >= len(stmt):
+                    break
+                depth, c = 0, k
+                while c < len(stmt):
+                    ch = stmt[c]
+                    if ch in "([{":
+                        depth += 1
+                    elif ch in ")]}":
+                        depth -= 1
+                    elif ch == ":" and depth == 0 and stmt[c + 1:c + 2] != ":" and stmt[c - 1:c] != ":":
+                        break
+                    c += 1
+                if c >= len(stmt):
+                    break
+                e = stmt_end(stmt, c + 1)
+                ff_walk(stmt[c + 1:e], conds + ["case"], out)
+                k = max(e, c + 1)
+        elif re.match(r"begin\b", stmt):
+            inner = re.sub(r"^begin\s*(:\s*\w+)?", "", stmt, count=1)
+            inner = re.sub(r"\bend\s*$", "", inner)
+            ff_walk(inner, conds, out)
+        elif re.match(r"for\b", stmt):
+            p = stmt.find("(")
+            q = match_paren(stmt, p) if p >= 0 else -1
+            if q >= 0:
+                ff_walk(stmt[q + 1:], conds + ["for"], out)
+        else:
+            m = NB_ASSIGN.match(stmt)
+            if m:
+                out.append((m.group(1), m.group(2), conds))
+        pos = max(stop, pos + 1)
+
+
+def param_only(text):
+    """True when an expression holds parameters and literals only (an elaboration-time constant)."""
+    t = PARAM_TOKEN.sub(" ", text)
+    t = re.sub(r"\d+'[sS]?[bodhBODH][0-9a-fA-F_xXzZ?]+|'[01xXzZ]|\b\d+\b|\$clog2|\$bits|\b(?:int|unsigned|logic)\b", " ", t)
+    return PARAM_TOKEN.search(text) is not None and re.search(r"[A-Za-z_]", t) is None
+
+
+def split_and(text):
+    parts, depth, cur, i = [], 0, [], 0
+    while i < len(text):
+        ch = text[i]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        if depth == 0 and text.startswith("&&", i):
+            parts.append("".join(cur)); cur = []; i += 2; continue
+        cur.append(ch); i += 1
+    parts.append("".join(cur))
+    return parts
+
+
+def strip_parens(t):
+    t = t.strip()
+    while t.startswith("(") and match_paren(t, 0) == len(t) - 1:
+        t = t[1:-1].strip()
+    return t
+
+
+def param_guards(cond):
+    """Elaboration-time constant parts of a branch condition (normalized text), for example
+    'PARA_X==32'd1' from '(PARA_X == 32'd1) && i_cmd', or '!(PARA_X==32'd1)' for its else branch."""
+    neg = cond.startswith("!(") and match_paren(cond, 1) == len(cond) - 1
+    inner = strip_parens(cond[2:-1]) if neg else cond
+    if neg:
+        return ["!(" + re.sub(r"\s+", "", strip_parens(inner)) + ")"] if param_only(inner) else []
+    return [re.sub(r"\s+", "", strip_parens(p)) for p in split_and(inner) if param_only(p)]
+
+
+def complementary(guards):
+    """True when one load is guarded by a constant condition and another load by its negation, so
+    that every build has a load (for example '== 1' in one branch and '!= 1' in another)."""
+    flat = {g for gs in guards for g in gs}
+    for g in flat:
+        if "!(" + g + ")" in flat or g.replace("!=", "==") in flat and "!=" in g or \
+           g.replace("==", "!=") in flat and "==" in g:
+            return True
+    return False
+
+
+def check_ff_load(code, name, f):
+    """R-100: every register that a sequential process resets must have a load path outside the reset
+    branch that exists in every parameter configuration. A register whose only loads are guarded by a
+    PARA_/LPARA_ condition keeps its reset value in the builds where the condition is false: Design
+    Compiler infers a latch (ELAB-395 / ELAB-978 'always_ff contains a latch') and yosys turns it into
+    an undriven constant without a message. A register that is only ever set to 1 outside reset is a
+    set-only register: as a pulse it sticks at 1 after the first event."""
+    f.mark("R-100")
+    for m in re.finditer(r"\balways_ff\b", code):
+        at = re.match(r"\s*@\s*\(", code[m.end():])
+        if not at:
+            continue
+        q = match_paren(code, m.end() + at.end() - 1)
+        if q < 0:
+            continue
+        body = code[q + 1:stmt_end(code, q + 1)].strip()
+        if body.startswith("begin"):
+            body = re.sub(r"^begin\s*(:\s*\w+)?", "", body, count=1)
+            body = re.sub(r"\bend\s*$", "", body)
+        mi = re.match(r"\s*if\s*\(", body)
+        if not mi:
+            continue
+        p = mi.end() - 1
+        qq = match_paren(body, p)
+        if qq < 0 or not RESET_COND.match(body[p + 1:qq]):
+            continue
+        r_end = stmt_end(body, qq + 1)
+        reset_out, act_out = [], []
+        ff_walk(body[qq + 1:r_end], [], reset_out)
+        m_else = re.match(r"\s*else\b", body[r_end:])
+        if m_else:
+            ff_walk(body[r_end + m_else.end():], [], act_out)
+        reset_regs = {r for r, _, _ in reset_out}
+        loads = {}
+        for reg, rhs, conds in act_out:
+            loads.setdefault(reg, []).append((rhs, conds))
+        line = line_of(code, m.start())
+        for reg in sorted(reset_regs):
+            lst = loads.get(reg, [])
+            if not lst:
+                f.add("ERROR", "R-100", name, line,
+                      "'%s' is assigned only in the reset branch: a register without a load path is a latch for "
+                      "Design Compiler (ELAB-395); load it in every clock or remove it (R-100)" % reg)
+                continue
+            guards = [[g for c in conds for g in param_guards(c)] for _, conds in lst]
+            if all(guards) and not complementary(guards):
+                params = sorted({t for gs in guards for g in gs for t in PARAM_TOKEN.findall(g)})
+                f.add("ERROR", "R-100", name, line,
+                      "'%s' is loaded only under a parameter condition (%s): in the build where it is false the "
+                      "register keeps its reset value and is inferred as a latch (DC ELAB-395); add a load that "
+                      "exists in every build (a per-clock default or the reset value when the feature is off) or "
+                      "move the register into the generate branch of the feature (R-100)" % (reg, ", ".join(params)))
+                continue
+            if all(ONE_CONST.match(rhs) for rhs, _ in lst):
+                f.add("WARN", "R-100", name, line,
+                      "'%s' is set to 1 outside reset but never cleared: a set-only register. A pulse needs a "
+                      "per-clock default of 0 before the conditional set; a sticky flag needs the clear condition "
+                      "of the specification; only a flag that the specification clears by reset alone may stay, "
+                      "with that clause named in the report (R-100, R-013)" % reg)
+
 
 def check_if_chains(code, name, f):
     """R-019: inside a process or a function, an if / else-if chain has at most two conditions.
@@ -1115,6 +1305,7 @@ def check_file(path, f):
     # --- if / else-if chains (R-019)
     check_if_chains(code, name, f)
     check_comb_defaults(code, name, f)
+    check_ff_load(code, name, f)
     check_redundant(code, name, f)
     check_fsm_ff(code, name, f)
     check_dimensions(code, name, f)
