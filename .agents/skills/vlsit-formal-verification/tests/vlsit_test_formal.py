@@ -74,6 +74,26 @@ class LintTests(unittest.TestCase):
         text = "// disable iff here\nas_a: assert property (%s $root.t.i_a && $root.t.i_b |=> $root.t.o_c && $root.t.o_d); /* not */" % CLK
         self.assertEqual(findings(text), [])
 
+    def test_several_clocks_need_the_event_mask_profile(self):
+        text = ("as_a: assert property (@(posedge clk) i_a && i_b |=> o_c && o_d);\n"
+                "as_b: assert property (@(posedge clk2) i_e && i_f |=> o_g && o_h);\n")
+        self.assertIn(("ERROR", "CLOCK"), findings(text))
+        self.assertNotIn(("ERROR", "CLOCK"), findings(text, allow=["Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"]))
+
+    def test_disable_iff_only_inside_a_module_with_event_mask(self):
+        inline = "as_a: assert property (@(posedge clk) disable iff (!rst_n) i_a && i_b |=> o_c && o_d);"
+        self.assertIn(("ERROR", "OPT-IN"), findings(inline))
+        self.assertEqual(findings(inline, allow=["Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"]), [])
+        rooted = "as_a: assert property (%s disable iff (!$root.t.rst_n) $root.t.i_a |=> $root.t.o_c);" % CLK
+        self.assertIn(("ERROR", "FORBIDDEN"), findings(rooted, allow=["Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"]))
+
+    def test_negedge_needs_the_four_state_profile_and_no_mixture(self):
+        neg = "as_a: assert property (@(negedge clk) i_a && i_b |=> o_c && o_d);"
+        self.assertIn(("ERROR", "OPT-IN"), findings(neg))
+        self.assertEqual(findings(neg, allow=["Q3A-FOUR-STATE-DEVELOPMENT"]), [])
+        mixed = neg + "\nas_b: assert property (@(posedge clk) i_a && i_b |=> o_c && o_d);"
+        self.assertIn(("ERROR", "CLOCK"), findings(mixed, allow=["Q3A-FOUR-STATE-DEVELOPMENT", "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"]))
+
     def test_probe_cases_name_known_rules(self):
         profile = LINT.load_profile(PROFILE)
         known = {r["id"] for g in ("allowed", "forbidden", "opt_in") for r in profile[g]} | {"UNLISTED"}

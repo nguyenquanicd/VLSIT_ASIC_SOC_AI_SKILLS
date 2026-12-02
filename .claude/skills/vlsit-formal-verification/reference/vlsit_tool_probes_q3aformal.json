@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "tool": "Q3AFORMAL",
- "purpose": "One probe per profile rule. mode prove: standalone SVA file through the prove command (BMC, 4 frames); mode four-state: inline property through dev-prove-four-state; mode liveness: inline property through dev-check-liveness. expect accept means the tool exits 0 or 1; reject means exit 2.",
+ "purpose": "One probe per profile rule. mode prove: standalone SVA file through prove (BMC, 4 frames); mode four-state: inline property through dev-prove-four-state; mode liveness: inline property through dev-check-liveness; mode events: standalone file, or inline when \"inline\" is true, through dev-check-events (4 frames). \"edge\": \"negedge\" builds the design on falling edges. expect accept means the tool exits 0 or 1; reject means exit 2.",
  "design": "module dut with inputs clk, clk2, rst_n, req, data[3:0], st[1:0] and outputs ack, cnt[3:0]",
  "cases": [
   {
@@ -443,6 +443,56 @@
    "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
    "mode": "four-state",
    "property": "as_a: assert property (@(posedge clk) req |-> !$isunknown(ack));"
+  },
+  {
+   "rule": "O-11",
+   "name": "second clock in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk2) req |=> 1'b1);"
+  },
+  {
+   "rule": "O-11",
+   "name": "second clock with the Event Mask profile",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk2) req |=> 1'b1);"
+  },
+  {
+   "rule": "O-12",
+   "name": "disable iff in a module with the Event Mask profile",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "inline": true,
+   "property": "as_a: assert property (@(posedge clk) disable iff (!rst_n) req |=> ack);"
+  },
+  {
+   "rule": "O-12",
+   "name": "disable iff in a $root file with the Event Mask profile",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) disable iff (!rst_n) req |=> ack);"
+  },
+  {
+   "rule": "O-13",
+   "name": "negedge with the Event Mask profile",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(negedge clk) req |=> 1'b1);"
+  },
+  {
+   "rule": "O-13",
+   "name": "common negedge with the four-state profile",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "edge": "negedge",
+   "property": "as_a: assert property (@(negedge clk) req |=> ack);"
   }
  ]
 }

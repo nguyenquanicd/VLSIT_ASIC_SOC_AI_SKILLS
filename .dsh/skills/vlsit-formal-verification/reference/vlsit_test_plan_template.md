@@ -29,7 +29,7 @@ questions. No property rests on an open Blocker (R-037).
 A standard rule that a limitation excludes: `Not verified: limitation <locator>`.
 
 ## 5. Formal configuration
-| Config | Parameter values | Reset policy | Why this size |
+| Config | Parameter values | Reset policy (manifest `reset ... cycles N`, `initial`, or property conditions) | Why this size |
 Small enough to prove, large enough to show the behavior (for example the slot count, the data width, the ID width).
 
 ## 6. Environment assumptions

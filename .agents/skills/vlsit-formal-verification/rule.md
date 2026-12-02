@@ -132,7 +132,7 @@ MUST write the SVA only with keywords that the active tool profile (`reference/v
 - Check: `scripts/vlsit_sva_lint.py check <sva> --profile <profile>` reports PASS.
 
 ### R-018 Forbidden keywords are never used
-MUST NOT use a keyword or construct that the active profile lists as forbidden, such as `disable iff`, goto or nonconsecutive repetition, unbounded repetition, a second clock, local variables or an unlisted system function.
+MUST NOT use a keyword or construct that the active profile lists as forbidden, such as `accept_on` or `reject_on`, goto or nonconsecutive repetition, unbounded repetition, local variables or an unlisted system function, and no opt-in construct (such as `disable iff`, a second clock or a falling edge) outside the profile that admits it.
 - Why: the tool rejects these constructs, and a workaround that reinterprets them changes the meaning of the property.
 - Check: the lint reports no `FORBIDDEN` finding.
 
@@ -152,9 +152,9 @@ MUST build a keyword profile for a tool other than Q3AFORMAL from that tool's do
 - Check: manual - the profile file names the tool, its version, its documentation source and the user's confirmation.
 
 ### R-022 Reset behavior is written as explicit conditions
-MUST write the reset behavior of a property as explicit conditions on the reset signal in the antecedent or the consequent when the profile forbids `disable iff`.
+MUST write the reset behavior of a property as explicit conditions on the reset signal in the antecedent or the consequent, or start the proof after a declared reset sequence (manifest `reset ... cycles N`), whenever the confirmed profile does not admit `disable iff` for that property.
 - Why: dropping `disable iff` without replacing it makes a property fail during reset, and reinterpreting it silently changes the semantics.
-- Check: manual - each property that spans a reset names the reset condition and the sampled reset values of the profile.
+- Check: manual - each property that spans a reset names the reset condition, or the plan names the manifest reset sequence it relies on, and the sampled reset values of the profile.
 
 ### R-023 Integrate each behavior into one long property
 MUST write one property per specified behavior that chains all of its conditions (the trigger, every timing step and every checked effect) in the longest single sequence or implication that the profile accepts, instead of a separate small property for each signal.
@@ -167,9 +167,9 @@ MUST record the reason for splitting a behavior into several properties, which i
 - Check: manual - every group of properties that share a requirement has a split reason in the inventory.
 
 ### R-025 One explicit clock per property
-MUST give every property one explicit positive-edge clock and no other clock event.
-- Why: the profile samples on one clock, and an implicit or second clock has no defined meaning.
-- Check: the lint reports no property without `@(posedge <clock>)` and no second clock expression.
+MUST give every property exactly one explicit clock event, on a rising edge and on the same clock for every property, unless the user confirmed the profile that admits a common falling edge (four-state) or one clock per property across several clocks (Event Mask), and never mix rising and falling edges.
+- Why: each profile samples on a fixed clock model, and an implicit, second or mixed-edge clock has no defined meaning in it.
+- Check: the lint reports no property without a clock event, no property with two clock events, no mixture of edges, and several clocks only with `--allow-profile Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT`.
 
 ### R-026 Traceable labels
 MUST label every property with a unique name that has the prefix `as_` (assert), `am_` (assume) or `c_` (cover), give it a plan ID, and record its requirement and clause in the property inventory.

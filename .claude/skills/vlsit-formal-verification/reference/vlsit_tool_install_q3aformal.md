@@ -14,6 +14,14 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-028, R
 
 It looks in the environment variable `Q3AFORMAL_EXE`, on `PATH`, in `%LOCALAPPDATA%\Q3AFORMAL` and in `~/.local/opt/q3aformal`. If the user installed the tool elsewhere, take the path of `prototype/bin/q3aformal-sourcecheck` (`.exe` on Windows) from the user and pass it with `--exe`. Print the build with `q3aformal-sourcecheck --version`; the `build_configuration` field shows which development profiles the build enables (`-DQ3A_ENABLE_DEVELOPMENT_SAMPLED_VALUES`, `..._FOUR_STATE`, `..._LIVENESS`, `..._EVENT_MASK`, `..._MEMORY`).
 
+## Builds and profiles
+
+A packaged release (R17 Preview) and a source build (R151, base commit 445cd66 with local changes, no tag) exist. The released baseline profile needs no build flag. Each development profile needs its build switch, given to `prototype/source/source_manager/build.ps1` with a separate `-Output` path:
+
+`-EnableDevelopmentMemory -EnableDevelopmentEventMask -EnableDevelopmentSampledValues -EnableDevelopmentLiveness -EnableDevelopmentFourState`
+
+`--version` lists the enabled switches in `build_configuration` and, for a source build, `source_commit` and `source_dirty`. Record them in the plan (R-019) and in the report.
+
 ## When no tool is installed: suggest and ask
 
 Say that Q3AFORMAL is an open-source formal tool for SystemVerilog RTL, link `https://github.com/nguyenquanicd/Q3AFORMAL` (release page `.../releases/tag/r17-preview`), and ask whether the user wants to install it. State, as the repository README gives them (check them at download time):

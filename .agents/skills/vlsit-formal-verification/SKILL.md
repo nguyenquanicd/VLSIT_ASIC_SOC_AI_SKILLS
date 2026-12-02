@@ -142,7 +142,7 @@ Read [reference/vlsit_tool_install_q3aformal.md](reference/vlsit_tool_install_q3
 <python> "<skill folder>/scripts/vlsit_formal_run.py" run --exe "<tool>" --project "<project.q3a>" --inventory "<inventory>" --plan "<plan>" --approval "<output>/approval.json" --out-dir "<new results folder>" --engine pdr --timeout-ms 600000
 ```
 
-It refuses to run without a valid approval (exit 3). Each assert and cover row runs once; the script keeps the standard output, the raw status, the exit code, the evidence folder and the counterexample bundle. For another tool use `--tool custom --command-template ...` with the pass and fail expressions the user confirmed. Never change a property or an assumption to make a run pass (R-032). If a property is rejected by the tool, report the diagnostic and stop for the user's decision (R-020).
+It refuses to run without a valid approval (exit 3). Each assert and cover row runs once; the script keeps the standard output, the raw status, the exit code, the evidence folder and the counterexample bundle. Set the inventory column `mode` to `prove`, `four-state`, `liveness` or `events` (Event Mask: `--engine bmc` runs `dev-check-events`, `--engine pdr` runs `dev-prove-events`). For another tool use `--tool custom --command-template ...` with the pass and fail expressions the user confirmed. Never change a property or an assumption to make a run pass (R-032). If a property is rejected by the tool, report the diagnostic and stop for the user's decision (R-020).
 
 ### 11. Report the result
 

@@ -14,7 +14,8 @@ Actions:
   run        run every assert and cover row of the inventory; refuses to run without a valid approval
   tools      print the built-in command templates and the download pointer of Q3AFORMAL
 
-Built-in tool: Q3AFORMAL (commands prove, dev-prove-four-state, dev-check-liveness). Another tool is run
+Built-in tool: Q3AFORMAL (commands prove, dev-prove-four-state, dev-check-liveness, and the Event Mask commands
+dev-check-events / dev-prove-events of the R151 development build). Another tool is run
 with --tool custom and --command-template; its statuses are then only TOOL_PASS, TOOL_FAIL or INCONCLUSIVE
 by the regular expressions the user confirmed. Standard library only (Python 3.8 or later).
 Exit codes: 0 success, 1 findings (a mismatch, a failed property is NOT an error of this script), 2 bad input,
@@ -42,7 +43,9 @@ CLASSES = {
     "BOUNDED_COVER_MISS": "COVER_NOT_FOUND", "NOT_FOUND_WITHIN_BOUND": "COVER_NOT_FOUND",
     "TIMEOUT": "INCONCLUSIVE", "RESOURCE_LIMIT": "INCONCLUSIVE", "UNKNOWN": "INCONCLUSIVE", "CANCELLED": "INCONCLUSIVE",
     "UNSUPPORTED": "ERROR", "SETUP_ERROR": "ERROR", "ELABORATION_ERROR": "ERROR",
-    "INCONSISTENT_MODEL_OR_ASSUMPTIONS": "ERROR",
+    "INCONSISTENT_MODEL_OR_ASSUMPTIONS": "ERROR", "REJECTED": "ERROR",
+    "BOUNDED_COMPLETE": "BOUNDED_PASS", "BOUNDED_INCOMPLETE": "INCONCLUSIVE", "INCONCLUSIVE": "INCONCLUSIVE",
+    "UNPROVEN": "INCONCLUSIVE",
 }
 SIGNALS = ("clk2", "clk", "rst_n", "req", "ack", "data", "cnt", "st")
 DUT = """module dut (
@@ -98,6 +101,8 @@ def action_tools(_args):
     print("  prove PROJECT [--parameter N V] --timeout-ms T --engine pdr|bmc --property P (--evidence-dir DIR | --frames N)")
     print("  dev-prove-four-state PROJECT --property P --evidence-dir DIR --steps N     (profile Q3A-FOUR-STATE-DEVELOPMENT)")
     print("  dev-check-liveness PROJECT --property P --justice SIGNAL --evidence FILE   (profile Q3A-LIVENESS-DEVELOPMENT)")
+    print("  dev-check-events PROJECT --property P --output-dir DIR --frames N           (profile Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT, bounded)")
+    print("  dev-prove-events PROJECT --property P --output-dir DIR                      (same profile, unbounded proof)")
     print("  properties PROJECT | verify-pdr PROJECT --property P --evidence-dir DIR | --verify-bundle DIR")
     print("Another tool: --tool custom --command-template \"{exe} check {project} {property}\" with --pass-regex and --fail-regex.")
     return 0
@@ -137,12 +142,14 @@ def standalone(text):
 def write_probe_project(folder, case):
     folder.mkdir(parents=True, exist_ok=True)
     lines = ["Q3AFORMAL_PROJECT 2", "top dut", 'source systemverilog "dut.sv"']
-    if case["mode"] == "prove":
-        (folder / "dut.sv").write_text(DUT + "endmodule\n", encoding="utf-8")
+    dut = DUT.replace("posedge clk)", "negedge clk)") if case.get("edge") == "negedge" else DUT
+    standalone_file = case["mode"] == "prove" or (case["mode"] == "events" and not case.get("inline"))
+    if standalone_file:
+        (folder / "dut.sv").write_text(dut + "endmodule\n", encoding="utf-8")
         (folder / "sva.sv").write_text(standalone(case["property"]) + "\n", encoding="utf-8")
         lines.append('property_source systemverilog "sva.sv"')
     else:
-        (folder / "dut.sv").write_text(DUT + "  " + case["property"] + "\nendmodule\n", encoding="utf-8")
+        (folder / "dut.sv").write_text(dut + "  " + case["property"] + "\nendmodule\n", encoding="utf-8")
     if case.get("profile"):
         lines.append("option profile " + case["profile"])
     (folder / "p.q3a").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -154,6 +161,8 @@ def probe_command(exe, case):
         return [exe, "dev-prove-four-state", "p.q3a", "--property", label, "--evidence-dir", "ev", "--steps", "6"]
     if case["mode"] == "liveness":
         return [exe, "dev-check-liveness", "p.q3a", "--property", label, "--justice", "ack", "--evidence", "r.q3live"]
+    if case["mode"] == "events":
+        return [exe, "dev-check-events", "p.q3a", "--property", label, "--output-dir", "ev", "--frames", "4"]
     return [exe, "prove", "p.q3a", "--engine", "bmc", "--property", label, "--frames", "4"]
 
 
@@ -240,6 +249,10 @@ def build_command(args, row, evidence, work):
     if mode == "four-state":
         return base + ["dev-prove-four-state", args.project, "--property", prop, "--evidence-dir", str(evidence),
                        "--steps", bound, "--save-witness"]
+    if mode == "events":
+        if engine == "pdr":
+            return base + ["dev-prove-events", args.project, "--property", prop, "--output-dir", str(evidence)]
+        return base + ["dev-check-events", args.project, "--property", prop, "--output-dir", str(evidence), "--frames", bound]
     if mode == "liveness":
         command = base + ["dev-check-liveness", args.project, "--property", prop, "--evidence", str(evidence) + ".q3live"]
         for name in [s for s in re.split(r"[;,]", row.get("justice", "")) if s.strip()]:

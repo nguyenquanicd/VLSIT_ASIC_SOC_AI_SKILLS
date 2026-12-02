@@ -35,7 +35,7 @@ The lint warns `SMALL` when an assertion refers to fewer than four signals (`--m
 
 ## Reset
 
-`disable iff` is forbidden in the profile. Gate with explicit conditions: `i_rst_n &&` at the start of the antecedent and `!i_rst_n ||` before the effects that a reset may cancel (R-022). A property that checks the reset behavior itself starts with `!i_rst_n`.
+`disable iff` is forbidden in the released profile; the Event Mask profile accepts it only inside a module (O-12). A manifest `reset ... cycles N` sequence takes care of the start-up reset. Otherwise gate with explicit conditions: `i_rst_n &&` at the start of the antecedent and `!i_rst_n ||` before the effects that a reset may cancel (R-022). A property that checks the reset behavior itself starts with `!i_rst_n`.
 
 ## Assumptions
 

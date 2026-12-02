@@ -32,7 +32,8 @@ KEYWORDS = {
 }
 STATEMENT = re.compile(r"(?:(?P<label>[A-Za-z_]\w*)\s*:\s*)?\b(?P<kind>assert|assume|cover)\s+property\s*\(")
 DECL = re.compile(r"\b(?P<what>property|sequence)\s+(?P<name>[A-Za-z_]\w*)\s*(?:\([^)]*\))?\s*;")
-CLOCK = re.compile(r"@\s*\(\s*posedge\s+([A-Za-z_$][\w.$]*)\s*\)")
+CLOCK = re.compile(r"@\s*\(\s*(posedge|negedge)\s+([A-Za-z_$][\w.$]*)\s*\)")
+EVENT_MASK = "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
 SYSFUNC = re.compile(r"\$[A-Za-z_]\w*")
 IDENT = re.compile(r"(?<![\w$'.])[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*")
 OPERATORS = ("|->", "|=>")
@@ -152,7 +153,7 @@ def lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings
     for rule in profile.get("opt_in", []):
         if rule["_re"].search(masked) and rule["profile"] not in allowed_profiles:
             add("ERROR", "OPT-IN", "%s %s needs the profile %s (build flag %s) and the user's confirmation (R-019)" %
-                (rule["id"], rule["keyword"], rule["profile"], rule["build_flag"]))
+                (rule["id"], rule["keyword"], rule["profile"], rule["build_flag"] + (", " + rule["min_build"] if rule.get("min_build") else "")))
     known = set(profile.get("allowed_system_functions", [])) | set(profile.get("opt_in_system_functions", {}))
     for name in sorted(set(SYSFUNC.findall(masked)) - known):
         add("ERROR", "UNLISTED", "the system function %s is in no group of the profile (R-020)" % name)
@@ -161,7 +162,7 @@ def lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings
             add("WARN", "REVIEW", "%s %s: %s" % (rule["id"], rule["keyword"], rule["reason"]))
     clocks = []
     for match in CLOCK.finditer(body):
-        clock = match.group(1).split(".")[-1]
+        clock = match.group(1) + " " + match.group(2).split(".")[-1]
         if clock not in clocks:
             clocks.append(clock)
     item["clocks"] = clocks
@@ -171,6 +172,9 @@ def lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings
             add("ERROR", "CLOCK", "no @(posedge <clock>) event; every property has one explicit clock (R-025)")
         elif len(clocks) > 1:
             add("ERROR", "CLOCK", "more than one clock %s; one clock per property (R-025)" % ", ".join(clocks))
+    if re.search(r"\bdisable\s+iff\b", masked) and "$root" in body:
+        add("ERROR", "FORBIDDEN", "O-12 disable iff is accepted only for a property inside a module, not in a standalone $root "
+            "property file (tool-verified); move the property into a bound checker module or write the reset as conditions (R-022)")
     names = signals_of(body)
     item["signals"] = sorted(names)
     if kind == "assert" and not named_reference and min_terms and len(names) < min_terms:
@@ -210,10 +214,16 @@ def lint_files(paths, profile, allowed_profiles, min_terms, outputs):
             items.append(item)
             for clock in item.get("clocks", []):
                 clock_names.setdefault(clock, (str(path), item["line"]))
-    if len(clock_names) > 1:
+    edges = {name.split()[0] for name in clock_names}
+    if len(edges) > 1:
+        first = sorted(clock_names.items(), key=lambda pair: pair[1])
+        findings.append(("ERROR", "CLOCK", (first[0][1][0], first[0][1][1], "(files)"),
+                         "the files mix rising and falling clock edges (%s); every profile rejects a mixture (R-025)" %
+                         ", ".join(name for name, _ in first)))
+    elif len(clock_names) > 1 and EVENT_MASK not in allowed_profiles:
         first = sorted(clock_names.items(), key=lambda pair: pair[1])
         findings.append(("ERROR", "CLOCK", (first[1][1][0], first[1][1][1], "(files)"),
-                         "the files use %d different clocks (%s); the profile has one clock" %
+                         "the files use %d different clocks (%s); several clocks need the Event Mask profile (O-11, R-019, R-025)" %
                          (len(clock_names), ", ".join(name for name, _ in first))))
     seen = {}
     for item in items:
