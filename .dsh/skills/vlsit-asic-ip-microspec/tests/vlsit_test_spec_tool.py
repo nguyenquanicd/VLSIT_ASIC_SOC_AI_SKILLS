@@ -87,6 +87,19 @@ class ContentChecks(unittest.TestCase):
             self.assertEqual(len(e), 1)
             self.assertIn("11.3", e[0])
 
+    def test_remainder_operator_in_rtl_code_is_flagged(self):
+        e = []
+        T.check_remainder("```systemverilog\nassign w_idx = r_cnt % 3;\n```\n", e)
+        self.assertEqual(len(e), 1)
+        self.assertIn("R-078", e[0])
+
+    def test_remainder_check_ignores_prose_comments_and_format_strings(self):
+        e = []
+        text = ("A 50 % duty cycle.\n```systemverilog\n// r_cnt % 4 in words\n"
+                "assign w_idx = r_cnt[1:0];\ninitial $display(\"%d\", w_idx);\n```\n```python\nx = a % b\n```\n")
+        T.check_remainder(text, e)
+        self.assertEqual(e, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -15,7 +15,7 @@ Precedence: this `rule.md` overrides `SKILL.md`; `SKILL.md` overrides supporting
 | Section | Rules | Count |
 |---|---|---:|
 | A. General | V2S-001 | 1 |
-| B. Coding rule (VLSIT_RTL_Design_Rule.md) | V2S-010 .. V2S-014 | 5 |
+| B. Coding rule (VLSIT_RTL_Design_Rule.md) | V2S-010 .. V2S-015 | 6 |
 | C. Inputs | V2S-020 .. V2S-024 | 5 |
 | D. Baseline and plan (Gate 1) | V2S-030 .. V2S-034 | 5 |
 | E. Conversion | V2S-040 .. V2S-044 | 5 |

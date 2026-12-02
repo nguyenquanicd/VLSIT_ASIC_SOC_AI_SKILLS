@@ -32,7 +32,11 @@ Chuyển đầy đủ thiết kế RTL VHDL sang SystemVerilog dễ đọc, tổ
 
 [reference/VLSIT_RTL_Design_Rule.md](reference/VLSIT_RTL_Design_Rule.md) nằm trong thư mục này và agent bắt buộc đọc đầy đủ. Khi cài, chép toàn bộ thư mục skill. Không dùng bản tóm tắt thay file này.
 
-Bundled snapshot: VLSIT Default RTL Rules v2, from spec_template/VLSIT_RTL_Design_Rule.md in the [source repository](https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model). SHA-256: 883873472725EB36A0DA749871ACF18A0D40F20BA069BCFBCB1D6FB39B18B0B8.
+The rule file includes ARI-05 (no `%` or `%=` in synthesizable RTL); V2S-015 applies it to every VHDL `mod` and `rem`, keeping their sign semantics.
+
+Bundled snapshot: VLSIT Default RTL Rules v2, from spec_template/VLSIT_RTL_Design_Rule.md in the [source repository](https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model). SHA-256: DBE31C71120F8DE4948EDE1E63A33211FD5BB678B12750F8FF65C9A998F993ED.
+
+File rule có ARI-05 (không dùng `%` hay `%=` trong RTL tổng hợp); V2S-015 áp dụng cho mọi `mod` và `rem` của VHDL, giữ đúng quy tắc dấu của chúng.
 
 Bản đi kèm: VLSIT Default RTL Rules v2, từ spec_template/VLSIT_RTL_Design_Rule.md của [repository nguồn](https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model). Hash SHA-256 ở trên dùng để nhận diện bản rule chính xác; nội dung tiếng Anh được giữ nguyên.
 

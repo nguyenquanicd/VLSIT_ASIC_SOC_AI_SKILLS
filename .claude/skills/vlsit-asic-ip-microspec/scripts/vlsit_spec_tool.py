@@ -223,6 +223,15 @@ SPELLED = {"address": "addr", "next": "nxt", "counter": "cnt", "enable": "en", "
 PROTOCOL_TAGS = ("apb", "axi", "axil", "ahb", "tl", "tlul", "spi", "i2c", "uart", "jtag")
 
 
+def check_remainder(text, errors):
+    """Rule R-078 (ARI-05): no remainder operator in an RTL code block of the specification."""
+    for block in re.findall(r"```(?:systemverilog|verilog|sv)\b(.*?)```", text, re.S | re.I):
+        if re.search(r"%=?", re.sub(r"\$\w+\s*\(\s*\"[^\"]*\"", "", re.sub(r"//[^\n]*", "", block))):
+            errors.append("an RTL code block uses the remainder operator %; specify bounded logic instead "
+                          "(ARI-05, rule R-078)")
+            break
+
+
 def check_port_names(sec6, errors):
     """R-026 with the default naming rule: direction prefix, i_clk_<domain>, i_rst_n_<domain>, at most 30
     characters, lowercase snake_case, NAM-08 abbreviations. Names fixed by a protocol (NAM-02) are exempt
@@ -572,6 +581,7 @@ def findings_for(text, base=None, naming="default"):
     for req in sorted(used - set(defined)):
         errors.append("%s is used but not defined in section 3" % req)
     check_signal_table(sec.get(6, ""), errors)
+    check_remainder(text, errors)
     if naming == "default":
         check_port_names(sec.get(6, ""), errors)
     if not re.search(r"naming rule", sec.get(2, ""), re.I):

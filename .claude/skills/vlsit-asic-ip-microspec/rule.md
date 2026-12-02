@@ -17,7 +17,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | Reference IP | R-010 .. R-012 | 3 |
 | Specification content | R-013 .. R-056 | 27 |
 | Diagrams and waveforms | R-017 .. R-024 | 10 |
-| Scripts and tools | R-021 .. R-075 | 24 |
+| Scripts and tools | R-021 .. R-075 | 25 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## General
