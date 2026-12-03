@@ -46,6 +46,7 @@
 | FSM | Finite-State Machine | State-and-transition control model; state coverage alone is not behavior verification. | Máy trạng thái hữu hạn; coverage trạng thái chưa đủ kiểm hành vi. |
 | GNU | GNU's Not Unix | Project/name expansion appearing in license/tool terminology; consult the actual license and tool version. | Tên dự án GNU; quyền sử dụng theo license thực tế. |
 | GPIO | General-Purpose Input/Output | Configurable digital I/O; specify direction, mux, reset and electrical scope. | I/O số đa dụng; cần nêu hướng, mux, reset và phạm vi điện. |
+| HAL | HDL Analysis and Lint | Cadence lint product name used by the lint review skill; keep it as the product name. | Tên tool lint của Cadence; giữ nguyên là tên sản phẩm. |
 | HAS | Hardware Architecture Specification | Architecture/integration specification used by the SoC review skill. | Đặc tả kiến trúc phần cứng dùng cho review tích hợp SoC. |
 | HDL | Hardware Description Language | Language for hardware structure/behavior, such as Verilog, SystemVerilog or VHDL. | Ngôn ngữ mô tả cấu trúc/hành vi phần cứng. |
 | HTML | Hypertext Markup Language | Document/web-viewer format used for offline outputs. | Ngôn ngữ đánh dấu dùng cho trang/tài liệu HTML. |
@@ -64,6 +65,7 @@
 | JTAG | Joint Test Action Group | Common name for IEEE 1149.x test-access mechanisms; the project must state the actual standard/interface. | Tên thường dùng cho giao diện test IEEE 1149.x; cần nêu chuẩn cụ thể. |
 | LBIST | Logic Built-In Self-Test | On-chip self-test for logic; distinct from functional regression tests. | Tự kiểm tra logic tích hợp; khác regression chức năng. |
 | LEC | Logical Equivalence Checking | Compare designs under recorded mappings/assumptions; scope and constraints determine the claim. | Kiểm tương đương logic dưới mapping và giả định cụ thể. |
+| Lint | Static rule check of RTL source | Finds coding, structure and synthesis-risk issues without simulation; a clean run does not prove function. Not an abbreviation. | Kiểm tra tĩnh RTL theo rule; lint sạch không chứng minh chức năng đúng. |
 | LIN | Local Interconnect Network | Serial network protocol family; specify the supported version/role. | Họ giao thức mạng nối tiếp LIN; cần nêu phiên bản và vai trò. |
 | LSB | Least Significant Bit | Least significant bit or end of a bit range; specify actual indices. | Bit có trọng số thấp nhất; phải nêu chỉ số bit cụ thể. |
 | MBIST | Memory Built-In Self-Test | On-chip self-test for memories; define its fault model and tested modes. | Tự kiểm tra bộ nhớ tích hợp trên chip; cần nêu mô hình lỗi và mode. |

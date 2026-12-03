@@ -1,0 +1,7 @@
+QuestaSim-64 vlog 2021.1 Compiler 2021.01 Jan 19 2021
+-- Compiling module demo
+** Warning: rtl/demo.sv(13): (vlog-2600) [RDGN] - Redundant digits in numeric literal.
+** Warning (suppressible): rtl/demo.sv(20): (vlog-2244) Variable 'r' is implicitly static.
+** Error: rtl/demo.sv(21): (vlog-2730) Undefined variable: 'q'.
+** Note: (vlog-2286) Using implicit +incdir+rtl from `include "defs.svh"
+Errors: 1, Warnings: 2

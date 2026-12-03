@@ -1,0 +1,10 @@
+#########################################################
+# Report Name : moresimple
+#########################################################
+MsgID       Rule Name      Alias   Severity  File                  Line  Wt    Message
+======================================================================================
+[0]         W164a          W164a   Warning   ./rtl/demo.sv         13    2     LHS: 'r' width 8 is less than RHS: '(a + 1)' width 9 in assignment
+[1]         W415a          W415a   Warning   ./rtl/demo.sv         15    5     Signal 'y' is being assigned multiple times in same always block
+[2]         LatchInferred  None    Warning   ./rtl/demo.sv         14    10    Latch inferred for signal 'y' in module 'demo'
+[3]         W498           None    Error     ./rtl/demo.sv         20    10    Bit-select 'r[8]' is out of range [7:0]
+[4]         W240           None    Info      ./rtl/demo.sv         10    1     Input 'unused_sig' declared but not read

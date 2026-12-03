@@ -1,0 +1,17 @@
+Lint violations report
+
+Tag           : W164a
+Description   : LHS: 'r' width 8 is less than RHS: '(a + 1)' width 9 in assignment
+Violation     : Lint:1
+Module        : demo
+FileName      : ./rtl/demo.sv
+LineNumber    : 13
+Severity      : Warning
+
+Tag           : LatchInferred
+Description   : Latch inferred for signal 'y'
+Violation     : Lint:2
+Module        : demo
+FileName      : ./rtl/demo.sv
+LineNumber    : 14
+Severity      : Error

@@ -1,0 +1,55 @@
+{
+  "_note": "Command templates used by vlsit_lint_run.py build-cmd only when the user gives a tool but no command. {top}, {filelist}, {files}, {outdir} and {tcl} are filled in. Commercial templates follow the vendor documentation and were not run here; the built command is always shown to the user for approval before it runs (rule R-008).",
+  "tools": {
+    "verilator": {
+      "exes": ["verilator", "verilator_bin", "verilator_bin.exe"],
+      "version": ["--version"],
+      "parser": "verilator",
+      "command": "{exe} --lint-only -Wall --top-module {top} -f {filelist}",
+      "reports": ["run.log"],
+      "evidence": "Verilator manual"
+    },
+    "verible": {
+      "exes": ["verible-verilog-lint", "verible-verilog-lint.exe"],
+      "version": ["--version"],
+      "parser": "verible",
+      "command": "{exe} --check_syntax=true {files}",
+      "reports": ["run.log"],
+      "evidence": "Verible documentation"
+    },
+    "questa": {
+      "exes": ["vlog", "vlog.exe"],
+      "version": ["-version"],
+      "parser": "questa",
+      "command": "{vlib} work && {exe} -lint -sv -work work -f {filelist}",
+      "reports": ["run.log"],
+      "evidence": "Questa vlog -lint documentation; for Questa Lint (qverify) give the full command of your flow"
+    },
+    "spyglass": {
+      "exes": ["sg_shell"],
+      "version": ["-version"],
+      "parser": "spyglass",
+      "command": "{exe} -tcl {tcl}",
+      "tcl": ["new_project lint_{top} -projectwdir {outdir} -force", "read_file -type sourcelist {filelist}", "set_option top {top}", "set_option enableSV09 yes", "current_goal lint/lint_rtl", "run_goal", "write_report moresimple > {outdir}/moresimple.rpt", "exit -force"],
+      "reports": ["moresimple.rpt"],
+      "evidence": "SpyGlass Lint documentation; not run here"
+    },
+    "vcspyglass": {
+      "exes": ["vc_static_shell"],
+      "version": ["-version"],
+      "parser": "vcspyglass",
+      "command": "{exe} -f {tcl}",
+      "tcl": ["set_app_var enable_lint true", "configure_lint_setup -goal lint_rtl", "analyze -format sverilog -vcs \"-f {filelist}\"", "elaborate {top}", "check_lint", "report_lint -verbose -file {outdir}/lint_report.txt", "quit"],
+      "reports": ["lint_report.txt"],
+      "evidence": "VC SpyGlass documentation; not run here"
+    },
+    "hal": {
+      "exes": ["xrun", "hal"],
+      "version": ["-version"],
+      "parser": "hal",
+      "command": "{exe} -hal -sv -f {filelist} -top {top} -l {outdir}/hal.log",
+      "reports": ["hal.log"],
+      "evidence": "Cadence HAL documentation; not run here"
+    }
+  }
+}

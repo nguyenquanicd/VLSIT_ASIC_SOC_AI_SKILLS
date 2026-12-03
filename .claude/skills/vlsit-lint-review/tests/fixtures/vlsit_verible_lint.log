@@ -1,0 +1,3 @@
+rtl/demo.sv:10:9: Signal name does not conform to the naming convention. [Style: signal-conventions] [signal-name-style]
+rtl/demo.sv:15:5: Explicitly define a default case for every case statement. [Style: case-statements] [case-missing-default]
+rtl/demo.sv:22:1: syntax error at token "endmodule"
