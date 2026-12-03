@@ -4,22 +4,26 @@
  "baseline_profile": "Q3A-P0-R0.9.1",
  "verified_against": {
   "source": "Q3AFORMAL repository documents listed in each row (R17 Preview and R151 source-build documentation)",
-  "repository_commit": "0523031",
-  "date": "2026-12-02",
+  "repository_commit": "e66405a",
+  "date": "2026-12-03",
   "tested_with_the_tool": true,
   "tool_builds": {
    "R151 development, all profiles": "411196afdbc2d04f3ca1358d0a0d5ff4bccb0563242e978988455a51e8f7af61 (q3aformal-sourcecheck-r151-compact.exe, base commit 445cd66, source_dirty)",
    "R151 baseline": "f1802c3688d78211b57d7ed3eeee47622f4ff0a6c023b4256e339745039a772b (q3aformal-sourcecheck-r151-baseline.exe)",
-   "R17 Preview, all profiles": "a0637da928eb9021da245e9102e860af14f998cacf06afb4d7950e284c5cf7a0"
+   "R17 Preview, all profiles": "a0637da928eb9021da245e9102e860af14f998cacf06afb4d7950e284c5cf7a0",
+   "latest source build (incremental BMC)": "d479a763f713e895b04a32821a26c3b8e213e89aa994dd0ef45455e096d428c2 (build/incremental-bmc-final, source_commit e66405a, source_dirty)"
   },
-  "note": "Each row comes from the published documents and was confirmed by the probes of vlsit_tool_probes_q3aformal.json on the R151 development build (and the earlier rows also on R17); run vlsit_formal_run.py probe for another build."
+  "note": "Each row comes from the published documents and was confirmed by the probes of vlsit_tool_probes_q3aformal.json on the R151 development build (and the earlier rows also on R17); run vlsit_formal_run.py probe for another build.",
+  "correction": "2026-12-03: unary reductions, arithmetic shifts and size casts were listed as allowed from the conformance matrix; the probes show that the baseline profile rejects them and that they need Q3A-P0-R0.10. They moved to the opt-in group."
  },
  "user_confirmed": "pending",
  "allowed_system_functions": [
   "$past",
   "$bits",
   "$root",
-  "$clog2"
+  "$clog2",
+  "$signed",
+  "$unsigned"
  ],
  "opt_in_system_functions": {
   "$rose": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
@@ -97,15 +101,15 @@
   {
    "id": "A-09",
    "keyword": "Packed logic expressions",
-   "meaning": "Unary + - ! ~, binary + - (packed), & | ^ ~^ && ||, == != < <= > >=, ?:, concatenation, constant bit and part select, constant-distance << >> >>>, the seven reduction operators, size casts (including $bits(signal)'(value)), parameters and localparams. Multiplication, division, remainder and case equality are NOT in this group (see O-07 to O-09).",
-   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-010 to RTL-017, RTL-032, RTL-034, RTL-035; tool-verified",
+   "meaning": "Unary + - ! ~, binary + - (packed), & | ^ ~^ && ||, == != < <= > >=, ?:, concatenation, constant bit and part select, constant-distance << >>, parameters and localparams. Unary reductions, >>> <<<, size casts, * / % **, === !== are NOT in this group: they need Q3A-P0-R0.10 or a development profile (O-07 to O-09, O-14 to O-16).",
+   "source": "Q3AFORMAL conformance-matrix.csv RTL-010 to RTL-017; probe of the source build e66405a (incremental-bmc), 2026-12-03",
    "example": "{a, b} == $past({a, b})"
   },
   {
    "id": "A-10",
-   "keyword": "$clog2 of a constant",
-   "meaning": "Accepted in a property expression when its argument is a constant (tool-verified).",
-   "source": "probe of the installed build, 2026-11-29",
+   "keyword": "$clog2 of a constant, $signed, $unsigned",
+   "meaning": "Accepted in a property expression of the baseline profile (tool-verified).",
+   "source": "probe of the source build e66405a (incremental-bmc), 2026-12-03",
    "example": "$clog2(PARA_DEPTH)"
   }
  ],
@@ -231,9 +235,9 @@
   },
   {
    "id": "F-18",
-   "keyword": "real numbers and exponentiation",
-   "regex": "\\b\\d+\\.\\d+\\b|\\*\\*",
-   "reason": "Real values and exponentiation are rejected.",
+   "keyword": "real numbers",
+   "regex": "\\b\\d+\\.\\d+\\b",
+   "reason": "Real values are rejected in every profile; integral ** is opt-in (O-14).",
    "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-018"
   }
  ],
@@ -302,31 +306,43 @@
    "id": "O-07",
    "keyword": "division and remainder",
    "regex": "(?<![/*])/(?![/*])|%",
-   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
-   "build_flag": "-EnableDevelopmentFourState",
-   "command": "dev-prove-four-state",
-   "meaning": "Division and remainder are rejected in the released profile.",
-   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-011, RTL-018; Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md"
+   "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "none for Q3A-P0-R0.10; -EnableDevelopmentFourState for the four-state profile",
+   "command": "prove (Q3A-P0-R0.10) or dev-prove-four-state",
+   "meaning": "Division and remainder are rejected in the released profile. Q3A-P0-R0.10 accepts / and % in two-state proofs with prove; a zero divisor gives an unconstrained result.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-011, RTL-018; Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md; Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-018, RTL-031, RTL-041, RTL-042 (commit e66405a); probe of the source build e66405a (incremental-bmc), 2026-12-03",
+   "profiles": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT"
+   ]
   },
   {
    "id": "O-08",
    "keyword": "multiplication *",
    "regex": "(?<![\\[*(])\\*(?![*])",
-   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
-   "build_flag": "-EnableDevelopmentFourState",
-   "command": "dev-prove-four-state",
-   "meaning": "The released build rejects * in a property expression (tool-verified); the four-state profile accepts it.",
-   "source": "probe of the installed build, 2026-11-29; Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md"
+   "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "none for Q3A-P0-R0.10; -EnableDevelopmentFourState for the four-state profile",
+   "command": "prove (Q3A-P0-R0.10) or dev-prove-four-state",
+   "meaning": "The released build rejects * in a property expression (tool-verified); the four-state profile accepts it. Q3A-P0-R0.10 accepts * with prove.",
+   "source": "probe of the installed build, 2026-11-29; Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md; Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-018, RTL-031, RTL-041, RTL-042 (commit e66405a); probe of the source build e66405a (incremental-bmc), 2026-12-03",
+   "profiles": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT"
+   ]
   },
   {
    "id": "O-09",
    "keyword": "case equality === and !==",
    "regex": "===|!==",
-   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
-   "build_flag": "-EnableDevelopmentFourState",
-   "command": "dev-prove-four-state",
-   "meaning": "The released build rejects === and !== (tool-verified); the four-state profile accepts them.",
-   "source": "probe of the installed build, 2026-11-29; Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md"
+   "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "none for Q3A-P0-R0.10; -EnableDevelopmentFourState for the four-state profile",
+   "command": "prove (Q3A-P0-R0.10) or dev-prove-four-state",
+   "meaning": "The released build rejects === and !== (tool-verified); the four-state profile accepts them. Q3A-P0-R0.10 accepts them as two-state comparisons.",
+   "source": "probe of the installed build, 2026-11-29; Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md; Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-018, RTL-031, RTL-041, RTL-042 (commit e66405a); probe of the source build e66405a (incremental-bmc), 2026-12-03",
+   "profiles": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT"
+   ]
   },
   {
    "id": "O-10",
@@ -369,6 +385,62 @@
    "meaning": "The four-state profile accepts one common posedge or negedge for all RTL processes and properties and rejects a mixture of edges. Needs the R151 development build or later.",
    "source": "Q3AFORMAL q3aformal/USER_GUIDE.md (R151), multi-clock and Event Mask sections; probe of the R151 development build, 2026-12-02",
    "min_build": "R151 (the R17 Preview build rejects it; probe 2026-12-02)"
+  },
+  {
+   "id": "O-14",
+   "keyword": "integral power **",
+   "regex": "\\*\\*",
+   "profiles": [
+    "Q3A-P0-R0.10"
+   ],
+   "profile": "Q3A-P0-R0.10",
+   "build_flag": "none",
+   "command": "prove",
+   "meaning": "Integral exponentiation in two-state proofs; zero to a negative exponent gives an unconstrained result.",
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-018, RTL-031, RTL-041, RTL-042 (commit e66405a); probe of the source build e66405a (incremental-bmc), 2026-12-03"
+  },
+  {
+   "id": "O-15",
+   "keyword": "arithmetic shifts >>> and <<<",
+   "regex": ">>>|<<<",
+   "profiles": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT"
+   ],
+   "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "none for Q3A-P0-R0.10",
+   "command": "prove (Q3A-P0-R0.10) or dev-prove-four-state",
+   "meaning": "The baseline profile rejects them in a property (tool-verified).",
+   "source": "Q3AFORMAL conformance-matrix.csv RTL-034; probe of the source build e66405a (incremental-bmc), 2026-12-03"
+  },
+  {
+   "id": "O-16",
+   "keyword": "unary reduction operators &v ~&v |v ~|v ^v ~^v",
+   "regex": "(?:[(,!?:]|&&|\\|\\||==|!=|<=|>=|^)\\s*(?:~&|~\\||~\\^|\\^~|&(?!&)|\\|(?!\\|)|\\^)\\s*[A-Za-z_$(]",
+   "profiles": [
+    "Q3A-P0-R0.10",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+    "Q3A-FOUR-STATE-DEVELOPMENT"
+   ],
+   "profile": "Q3A-P0-R0.10 or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT or Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "none for Q3A-P0-R0.10",
+   "command": "prove (Q3A-P0-R0.10), dev-*-events or dev-prove-four-state",
+   "meaning": "The baseline diagnostic says the reduction requires Q3A-P0-R0.10, the event-mask synthesis or the four-state profile (tool-verified).",
+   "source": "Q3AFORMAL conformance-matrix.csv RTL-032; probe of the source build e66405a (incremental-bmc), 2026-12-03"
+  },
+  {
+   "id": "O-17",
+   "keyword": "size casts N'(expr) and $bits(signal)'(expr)",
+   "regex": "\\b\\d+'\\s*\\(|\\)\\s*'\\s*\\(",
+   "profiles": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT"
+   ],
+   "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "none for Q3A-P0-R0.10",
+   "command": "prove (Q3A-P0-R0.10) or dev-prove-four-state",
+   "meaning": "A $bits(signal)'(expr) cast needs module or package scope: write it inside a module, not in a standalone $root file (tool-verified).",
+   "source": "Q3AFORMAL conformance-matrix.csv RTL-035; probe of the source build e66405a (incremental-bmc), 2026-12-03"
   }
  ],
  "review": [
@@ -386,11 +458,12 @@
   }
  ],
  "commands": {
-  "baseline": "prove (engines bmc, induction, pdr), prove-batch, verify-pdr, properties [--json]",
+  "baseline": "prove (engines bmc, induction, pdr), prove-batch, verify-pdr, properties [--json], bmc-sweep (latest source build only)",
   "Q3A-SAMPLED-VALUE-DEVELOPMENT": "prove",
   "Q3A-FOUR-STATE-DEVELOPMENT": "dev-prove-four-state, dev-verify-four-state",
   "Q3A-LIVENESS-DEVELOPMENT": "dev-check-liveness, dev-verify-liveness",
-  "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "dev-check-events (bounded, --frames), dev-prove-events (unbounded, --output-dir), dev-verify-events, dev-verify-event-proof"
+  "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "dev-check-events (bounded, --frames), dev-prove-events (unbounded, --output-dir), dev-verify-events, dev-verify-event-proof",
+  "Q3A-P0-R0.10": "prove, bmc-sweep (same commands as the baseline; only the manifest line option profile Q3A-P0-R0.10 changes)"
  },
  "manifest_directives": [
   {

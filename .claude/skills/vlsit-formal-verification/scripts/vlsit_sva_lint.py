@@ -151,7 +151,8 @@ def lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings
         if rule["_re"].search(scanned):
             add("ERROR", "FORBIDDEN", "%s %s: %s" % (rule["id"], rule["keyword"], rule["reason"]))
     for rule in profile.get("opt_in", []):
-        if rule["_re"].search(masked) and rule["profile"] not in allowed_profiles:
+        accepted_by = rule.get("profiles") or [rule["profile"]]
+        if rule["_re"].search(masked) and not set(accepted_by) & set(allowed_profiles):
             add("ERROR", "OPT-IN", "%s %s needs the profile %s (build flag %s) and the user's confirmation (R-019)" %
                 (rule["id"], rule["keyword"], rule["profile"], rule["build_flag"] + (", " + rule["min_build"] if rule.get("min_build") else "")))
     known = set(profile.get("allowed_system_functions", [])) | set(profile.get("opt_in_system_functions", {}))
@@ -172,6 +173,9 @@ def lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings
             add("ERROR", "CLOCK", "no @(posedge <clock>) event; every property has one explicit clock (R-025)")
         elif len(clocks) > 1:
             add("ERROR", "CLOCK", "more than one clock %s; one clock per property (R-025)" % ", ".join(clocks))
+    if re.search(r"\$bits\s*\([^)]*\)\s*'\s*\(", masked) and "$root" in body:
+        add("ERROR", "FORBIDDEN", "O-17 a $bits(signal)'(expr) cast needs module scope; write the property inside a module, "
+            "not in a standalone $root property file (tool-verified)")
     if re.search(r"\bdisable\s+iff\b", masked) and "$root" in body:
         add("ERROR", "FORBIDDEN", "O-12 disable iff is accepted only for a property inside a module, not in a standalone $root "
             "property file (tool-verified); move the property into a bound checker module or write the reset as conditions (R-022)")

@@ -94,6 +94,21 @@ class LintTests(unittest.TestCase):
         mixed = neg + "\nas_b: assert property (@(posedge clk) i_a && i_b |=> o_c && o_d);"
         self.assertIn(("ERROR", "CLOCK"), findings(mixed, allow=["Q3A-FOUR-STATE-DEVELOPMENT", "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"]))
 
+    def test_r010_operators_need_the_r010_profile(self):
+        for body in ("i_a && (&i_data) |=> o_c && o_d", "i_a && i_b |=> (o_c * 2) == o_d",
+                     "i_a && i_b |=> ($signed(o_c) >>> 1) == o_d", "i_a && i_b |=> 4'(o_c + 1) == o_d"):
+            text = "as_a: assert property (@(posedge clk) %s);" % body
+            self.assertIn(("ERROR", "OPT-IN"), findings(text), body)
+            self.assertEqual(findings(text, allow=["Q3A-P0-R0.10"]), [], body)
+
+    def test_binary_and_is_not_a_reduction(self):
+        text = "as_a: assert property (@(posedge clk) i_a & i_b && i_c |=> (o_c ^ o_d) == o_e);"
+        self.assertEqual(findings(text), [])
+
+    def test_bits_cast_needs_module_scope(self):
+        text = "as_a: assert property (%s $root.t.i_a |=> $root.t.o_c == $bits($root.t.o_c)'($root.t.i_d));" % CLK
+        self.assertIn(("ERROR", "FORBIDDEN"), findings(text, allow=["Q3A-P0-R0.10"]))
+
     def test_probe_cases_name_known_rules(self):
         profile = LINT.load_profile(PROFILE)
         known = {r["id"] for g in ("allowed", "forbidden", "opt_in") for r in profile[g]} | {"UNLISTED"}

@@ -4,6 +4,19 @@
 Terminology: SystemVerilog Assertions (SVA); Register-Transfer Level (RTL); Bounded Model Checking (BMC); Property Directed Reachability (PDR). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [Where the profile comes from](#where-the-profile-comes-from)
+- [The three groups](#the-three-groups)
+- [The opt-in profile Q3A-P0-R0.10](#the-opt-in-profile-q3a-p0-r010)
+- [Incremental bounded model checking (bmc-sweep)](#incremental-bounded-model-checking-bmc-sweep)
+- [Startup reset fix and frame counting](#startup-reset-fix-and-frame-counting)
+- [Manifest directives that replace property workarounds](#manifest-directives-that-replace-property-workarounds)
+- [Reset without `disable iff`](#reset-without-disable-iff)
+- [Results and statuses of the tool](#results-and-statuses-of-the-tool)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-017 to R-022). The machine-readable profile is [vlsit_tool_profile_q3aformal.json](vlsit_tool_profile_q3aformal.json); `scripts/vlsit_sva_lint.py` reads it. This page explains it.
 
 ## Where the profile comes from
@@ -11,12 +24,12 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-017 to
 | Item | Value |
 |---|---|
 | Tool | Q3AFORMAL, `https://github.com/nguyenquanicd/Q3AFORMAL` (Apache License 2.0) |
-| Documents | `q3aformal/prototype/corpus/conformance-matrix.csv`, `q3aformal/specs/003-phase1-block-mvp/plan.md`, `q3aformal/specs/005-phase3-profile-expansion/*`, `q3aformal/USER_GUIDE.md` (repository commit 0523031: R151 source build and R17 Preview) |
-| Released baseline profile | `Q3A-P0-R0.9.1`: two-valued data, one positive-edge clock, finite sequences |
-| Tested with the tool | Yes: 61 probes (`reference/vlsit_tool_probes_q3aformal.json`) run through the R151 development build `411196af...7af61` (base commit 445cd66, all development profiles) on 2026-12-02, all 61 matched; the first 55 also matched the R17 Preview build `a0637da9...cf7a0` on 2026-11-29. |
+| Documents | `q3aformal/prototype/corpus/conformance-matrix.csv`, `q3aformal/specs/003-phase1-block-mvp/plan.md`, `q3aformal/specs/005-phase3-profile-expansion/*`, `q3aformal/USER_GUIDE.md`, `q3aformal/docs/Q3AFORMAL_REVIEW_AND_OPTIMIZATION.md` (repository commit e66405a; R17 Preview, R151 and the latest source build) |
+| Released baseline profile | `Q3A-P0-R0.9.1`: two-valued data, one positive-edge clock, finite sequences. `option profile Q3A-P0-R0.10` is an opt-in two-state product profile that adds arithmetic and bit-vector operators with the same commands (`prove`, `bmc-sweep`) and no build flag |
+| Tested with the tool | Yes: 72 probes (`reference/vlsit_tool_probes_q3aformal.json`) matched on the latest source build `d479a763...428c2` (commit e66405a plus local changes, all development profiles) on 2026-12-03. The R151 development build matched the first 61; the R17 Preview build matched 59 of those (it lacks O-11 and O-13). Q3A-P0-R0.10 was also accepted by R17 and R151 |
 | User confirmed | `pending`: the user confirms the profile once per project (R-019) |
 
-Run the probes again for another build or version with `scripts/vlsit_formal_run.py probe` (workflow step 3); a mismatch means the profile row or the build is wrong, and the profile is corrected before any SVA is written (R-020).
+Run the probes again for another build or version with `scripts/vlsit_formal_run.py probe` (workflow step 3), and always before relying on a row marked from the documents only; a mismatch means the profile row or the build is wrong, and the profile is corrected before any SVA is written (R-020).
 
 ## The three groups
 
@@ -32,8 +45,8 @@ Run the probes again for another build or version with `scripts/vlsit_formal_run
 | A-06 | `$past(e)`, `$past(e, N)` | N a positive constant; no gating or clock argument |
 | A-07 | named property without formal arguments | Explicit clock, referenced by its bare name |
 | A-08 | `bind` of an input-only monitor, `$root.<top>.<signal>` | Standalone SVA files |
-| A-09 | packed logic expressions | `+ - & \| ^ ~ ! && \|\| == != < <= > >= ?:`, concatenation, constant selects, constant-distance shifts, reductions, size casts |
-| A-10 | `$clog2(constant)` | Tool-verified |
+| A-09 | packed logic expressions | `+ - & \| ^ ~ ! && \|\| == != < <= > >= ?:`, concatenation, constant selects, constant-distance `<<` `>>`, parameters. **Not** reductions, `>>>`, `<<<`, casts, `* / % **`, `=== !==` (opt-in, see below; corrected 2026-12-03 after the probes) |
+| A-10 | `$clog2(constant)`, `$signed`, `$unsigned` | Tool-verified |
 
 ### OPT-IN (development profiles; R-019)
 
@@ -45,13 +58,17 @@ Run the probes again for another build or version with `scripts/vlsit_formal_run
 | O-04 | named `sequence` | `Q3A-FOUR-STATE-DEVELOPMENT` | same | `dev-prove-four-state` |
 | O-05 | `s_eventually` after `\|->` or `\|=>` | `Q3A-LIVENESS-DEVELOPMENT` | `-EnableDevelopmentLiveness` | `dev-check-liveness` |
 | O-06 | `'x`, `'z` literals, `==?`, `!=?` | `Q3A-FOUR-STATE-DEVELOPMENT` | same | `dev-prove-four-state` |
-| O-07 | `/`, `%` | `Q3A-FOUR-STATE-DEVELOPMENT` | same | `dev-prove-four-state` |
-| O-08 | `*` | `Q3A-FOUR-STATE-DEVELOPMENT` | same | `dev-prove-four-state` |
-| O-09 | `===`, `!==` | `Q3A-FOUR-STATE-DEVELOPMENT` | same | `dev-prove-four-state` |
+| O-07 | `/`, `%` | `Q3A-P0-R0.10` or `Q3A-FOUR-STATE-DEVELOPMENT` | none for R0.10 | `prove` or `dev-prove-four-state` |
+| O-08 | `*` | `Q3A-P0-R0.10` or `Q3A-FOUR-STATE-DEVELOPMENT` | none for R0.10 | `prove` or `dev-prove-four-state` |
+| O-09 | `===`, `!==` | `Q3A-P0-R0.10` (two-state) or `Q3A-FOUR-STATE-DEVELOPMENT` | none for R0.10 | `prove` or `dev-prove-four-state` |
 | O-10 | `$isunknown` | `Q3A-FOUR-STATE-DEVELOPMENT` | same | `dev-prove-four-state` |
 | O-11 | several clocks, one clock per property | `Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT` | `-EnableDevelopmentEventMask` | `dev-check-events`, `dev-prove-events` |
 | O-12 | `disable iff`, only for a property inside a module (inline or a bound checker module) | `Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT` | same | `dev-check-events`, `dev-prove-events` |
 | O-13 | `negedge` as the one common edge of the design and the properties | `Q3A-FOUR-STATE-DEVELOPMENT` | `-EnableDevelopmentFourState` | `dev-prove-four-state` |
+| O-14 | `**` (integral power) | `Q3A-P0-R0.10` | none | `prove` |
+| O-15 | `>>>`, `<<<` | `Q3A-P0-R0.10` or `Q3A-FOUR-STATE-DEVELOPMENT` | none for R0.10 | `prove` or `dev-prove-four-state` |
+| O-16 | unary reductions `&v ~&v \|v ~\|v ^v ~^v` | `Q3A-P0-R0.10`, Event Mask or four-state | none for R0.10 | `prove`, `dev-*-events` or `dev-prove-four-state` |
+| O-17 | size casts `N'(e)`, `$bits(s)'(e)` (the `$bits` form only inside a module) | `Q3A-P0-R0.10` or `Q3A-FOUR-STATE-DEVELOPMENT` | none for R0.10 | `prove` or `dev-prove-four-state` |
 
 O-11 and O-13 need the R151 development build: the R17 Preview build rejected both probes on 2026-12-02 (59 of the 61 probes matched on R17). Run the probes on the user's build before planning with them (R-019, R-020).
 
@@ -66,6 +83,18 @@ The four-state, liveness and Event Mask profiles are checked by their own comman
 ### UNLISTED (R-020)
 
 Any other keyword, operator or system function, for example `$sampled`, `$isunknown` without the four-state profile, `$countbits` or `$stable` with a gated argument. It is forbidden until the tool's documentation or a probe confirms it and the user approves the promotion; the promotion adds a row to the profile with its source and date.
+
+## The opt-in profile Q3A-P0-R0.10
+
+`Q3A-P0-R0.10` is a two-state product profile, not a development build: the line `option profile Q3A-P0-R0.10` in a version 2 manifest is enough, and the same commands (`prove`, `verify-pdr`, `bmc-sweep`) run it. It adds multiplication, division and remainder (a zero divisor gives an unconstrained result), integral power, two-state case equality, arithmetic shifts, unary reductions and size casts. A `$bits(signal)'(expr)` cast needs module or package scope, so it cannot appear in a standalone `$root` property file. Prefer it to the four-state profile when a property only needs these operators: it keeps PDR proofs and the baseline result statuses. The RTL rule ARI-05 of the VLSIT RTL rules still forbids `%` in synthesizable RTL; the SVA of this skill may use `%` only under this profile, as a checker expression.
+
+## Incremental bounded model checking (bmc-sweep)
+
+`bmc-sweep PROJECT --property NAME --frames N [--bundle-dir DIR] [--timeout-ms N] [--memory-mib N]` checks one assertion or cover at every depth from 0 to N transitions, reusing the encoded frames, in `Q3A-P0-R0.9.1` or `Q3A-P0-R0.10`. It prints one JSON object per line; the last line is the result. Exit 0 means a replayed `BOUNDED_FAIL` or `COVERED`; exit 1 a bounded-only result (`BOUNDED_PASS`, `BOUNDED_COVER_MISS`) or an interrupted run. Temporal assumptions need `prove --engine bmc` instead. Only the latest source build has this command (it is not yet in a tagged release); `vlsit_formal_run.py run --engine sweep` uses it.
+
+## Startup reset fix and frame counting
+
+`--frames N` means N transitions and N+1 sampled frames. A fix after R151 (commit ffdbaef) corrected startup-reset witnesses (manifest `reset ... cycles N`) and the verification of bounded bundles; regenerate startup-reset bundles produced by R151 or earlier with a build that contains it. `--version` of current source builds also reports `pdr_invariant_schema` (3) next to `proof_artifact_schema` (2); record both in the report.
 
 ## Manifest directives that replace property workarounds
 

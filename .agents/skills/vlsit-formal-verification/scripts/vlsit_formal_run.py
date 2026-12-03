@@ -103,7 +103,9 @@ def action_tools(_args):
     print("  dev-check-liveness PROJECT --property P --justice SIGNAL --evidence FILE   (profile Q3A-LIVENESS-DEVELOPMENT)")
     print("  dev-check-events PROJECT --property P --output-dir DIR --frames N           (profile Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT, bounded)")
     print("  dev-prove-events PROJECT --property P --output-dir DIR                      (same profile, unbounded proof)")
+    print("  bmc-sweep PROJECT --property P --frames N [--bundle-dir DIR]                (incremental BMC, latest source build)")
     print("  properties PROJECT | verify-pdr PROJECT --property P --evidence-dir DIR | --verify-bundle DIR")
+    print("Profiles: baseline Q3A-P0-R0.9.1; option profile Q3A-P0-R0.10 adds * / % ** === !== >>> <<< reductions and size casts")
     print("Another tool: --tool custom --command-template \"{exe} check {project} {property}\" with --pass-regex and --fail-regex.")
     return 0
 
@@ -117,8 +119,16 @@ def run_tool(command, cwd, timeout):
     return done.returncode, done.stdout, done.stderr, time.time() - started
 
 
-def parse_json(text):
-    for start in [m.start() for m in re.finditer(r"(?m)^\{", text)]:
+def parse_json(text, last=False):
+    starts = [m.start() for m in re.finditer(r"(?m)^\{", text)]
+    if last:
+        for start in reversed(starts):
+            line = text[start:].split("\n", 1)[0]
+            try:
+                return json.loads(line)
+            except ValueError:
+                continue
+    for start in starts:
         try:
             return json.loads(text[start:])
         except ValueError:
@@ -258,6 +268,10 @@ def build_command(args, row, evidence, work):
         for name in [s for s in re.split(r"[;,]", row.get("justice", "")) if s.strip()]:
             command += ["--justice", name.strip()]
         return command
+    if engine == "sweep":
+        command = base + ["bmc-sweep", args.project, "--property", prop, "--frames", bound,
+                          "--timeout-ms", str(args.timeout_ms), "--bundle-dir", str(work / "bundles" / prop)]
+        return command
     command = base + ["prove", args.project]
     for name, value in args.parameter:
         command += ["--parameter", name, value]
@@ -314,7 +328,8 @@ def action_run(args):
         code, stdout, stderr, elapsed = run_tool(command, project_dir, args.timeout_ms / 1000.0 + 120)
         (out / ("%s.out.txt" % prop)).write_text(stdout, encoding="utf-8")
         (out / ("%s.err.txt" % prop)).write_text(stderr, encoding="utf-8")
-        data = parse_json(stdout) or {}
+        engine = (row.get("engine") or args.engine).strip().lower()
+        data = parse_json(stdout, last=(engine == "sweep")) or {}
         raw = data.get("status", "")
         if args.tool == "custom":
             status = custom_class(stdout + stderr, code, args)
@@ -366,7 +381,8 @@ def main():
     run.add_argument("--approval", required=True)
     run.add_argument("--out-dir", required=True)
     run.add_argument("--tool", choices=("q3aformal", "custom"), default="q3aformal")
-    run.add_argument("--engine", choices=("pdr", "bmc"), default="pdr")
+    run.add_argument("--engine", choices=("pdr", "bmc", "sweep"), default="pdr",
+                     help="pdr: unbounded proof; bmc: one bounded check; sweep: bmc-sweep, every depth up to --frames (latest source build)")
     run.add_argument("--frames", type=int, default=20, help="bound for bmc and the default steps")
     run.add_argument("--timeout-ms", type=int, default=600000)
     run.add_argument("--parameter", nargs=2, action="append", default=[], metavar=("NAME", "VALUE"))

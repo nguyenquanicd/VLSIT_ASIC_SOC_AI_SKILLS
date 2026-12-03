@@ -493,6 +493,94 @@
    "mode": "four-state",
    "edge": "negedge",
    "property": "as_a: assert property (@(negedge clk) req |=> ack);"
+  },
+  {
+   "rule": "O-15",
+   "name": "arithmetic right shift in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> ($signed(data) >>> 1) == ($signed(data) >>> 1));"
+  },
+  {
+   "rule": "O-15",
+   "name": "arithmetic right shift with Q3A-P0-R0.10",
+   "expect": "accept",
+   "profile": "Q3A-P0-R0.10",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> ($signed(data) >>> 1) == ($signed(data) >>> 1));"
+  },
+  {
+   "rule": "O-16",
+   "name": "and-reduction in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> (&data) == (&data));"
+  },
+  {
+   "rule": "O-16",
+   "name": "and-reduction with Q3A-P0-R0.10",
+   "expect": "accept",
+   "profile": "Q3A-P0-R0.10",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> (&data) == (&data));"
+  },
+  {
+   "rule": "O-17",
+   "name": "size cast in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> 4'(data + 4'd1) == 4'(data + 4'd1));"
+  },
+  {
+   "rule": "O-17",
+   "name": "size cast with Q3A-P0-R0.10",
+   "expect": "accept",
+   "profile": "Q3A-P0-R0.10",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> 4'(data + 4'd1) == 4'(data + 4'd1));"
+  },
+  {
+   "rule": "O-14",
+   "name": "power with Q3A-P0-R0.10",
+   "expect": "accept",
+   "profile": "Q3A-P0-R0.10",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> (4'd2 ** 2) == 4'd4);"
+  },
+  {
+   "rule": "O-08",
+   "name": "multiplication with Q3A-P0-R0.10",
+   "expect": "accept",
+   "profile": "Q3A-P0-R0.10",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> (data * 4'd2) == (data << 1));"
+  },
+  {
+   "rule": "O-07",
+   "name": "division and remainder with Q3A-P0-R0.10",
+   "expect": "accept",
+   "profile": "Q3A-P0-R0.10",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> (data / 4'd2) == (data >> 1) && (data % 4'd4) == {2'b00, data[1:0]});"
+  },
+  {
+   "rule": "O-09",
+   "name": "case equality with Q3A-P0-R0.10",
+   "expect": "accept",
+   "profile": "Q3A-P0-R0.10",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> (ack === ack) && !(ack !== ack));"
+  },
+  {
+   "rule": "A-10",
+   "name": "$signed and $unsigned",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> $signed(data) == $signed($unsigned(data)));"
   }
  ]
 }
