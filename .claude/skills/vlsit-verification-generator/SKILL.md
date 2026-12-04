@@ -30,7 +30,8 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 4. Collect inputs and close gaps (rules: R-254, R-256, R-255)
 - [ ] 4b. Create and retain the simulation workspace (rules: R-277 to R-280, R-276)
 - [ ] 5. Build and check the verification plan (rules: see step 5)
-- [ ] 6. Produce the level artifacts (rules: R-241, R-254, R-256, R-286, R-281, R-282)
+- [ ] 5b. Write the design verification specification (rules: R-248, R-249, R-287)
+- [ ] 6. Produce the level artifacts (rules: R-248, R-287, R-241, R-254, R-256, R-286, R-281, R-282)
 - [ ] 7. Assemble the evidence bundle (rules: R-283)
 - [ ] 8. Run and close measured obligations (rules: R-243, R-278, R-283, R-282)
 - [ ] 9. Verify against the rules and report (rules: R-259, R-244, R-284, R-285, R-272 to R-280)
@@ -80,13 +81,21 @@ Read [reference/vlsit_sim_workspace.md](reference/vlsit_sim_workspace.md) before
 
 Use the approved specification and its incorporated clauses only. Do not inspect DUT RTL or use any RTL-derived artifact when drafting or revising the plan or writing testcases. Obtain missing interface facts or expected behavior from the specification owner. Collect RTL build inputs separately for integration and execution after authoring (R-103, R-232).
 
-Write the plan in two files that stay consistent (R-245): the readable plan document from `reference/templates/vlsit_verification_plan.md.tpl` (scope, features and methods, failure-mode list, environment architecture with its block diagram and component and checker tables, test plan, formal plan, coverage model, closure criteria, risks) and the machine-readable vplan from `reference/templates/vlsit_vplan.csv.tpl`. Write the failure-mode list per feature first (R-242), then allocate a method to every obligation (R-240). Every vplan row links a requirement or protocol clause to a scenario, a test, a checker or assertion, a coverage bin and an evidence item. Fill `test_type`, `method`, `failure_mode` and, for a combined test, `combines`, so R-240, R-242 and R-250 to R-253 are visible in the plan. Generate the functional verification matrix with `vlsit_verify_plan.py matrix` (which functions each test combines, which functions only have single-function tests) and plan the test that combines the most functions first (R-246). Describe every combined test with its functions and the interaction it checks in the `combines` and `interaction` columns (R-247). Put the matrix in the plan document (sections 3.1 and 6.1a) and in the verification report. Plan combined tests that exercise several functions together, constrained-random tests bounded by the specification and protocol, coverage-efficient tests that add unique bins, and fault-injection tests for every safety mechanism and error path. Run:
+Write the plan in two files that stay consistent (R-245): the readable plan document from `reference/templates/vlsit_verification_plan.md.tpl` (scope, features and methods, failure-mode list, a summary of the selected environment linked to the design verification specification of step 5b, the always-on checkers, test plan, formal plan, coverage model, closure criteria, risks) and the machine-readable vplan from `reference/templates/vlsit_vplan.csv.tpl`. Write the failure-mode list per feature first (R-242), then allocate a method to every obligation (R-240). Every vplan row links a requirement or protocol clause to a scenario, a test, a checker or assertion, a coverage bin and an evidence item. Fill `test_type`, `method`, `failure_mode` and, for a combined test, `combines`, so R-240, R-242 and R-250 to R-253 are visible in the plan. Generate the functional verification matrix with `vlsit_verify_plan.py matrix` (which functions each test combines, which functions only have single-function tests) and plan the test that combines the most functions first (R-246). Describe every combined test with its functions and the interaction it checks in the `combines` and `interaction` columns (R-247). Put the matrix in the plan document (sections 3.1 and 6.1a) and in the verification report. Plan combined tests that exercise several functions together, constrained-random tests bounded by the specification and protocol, coverage-efficient tests that add unique bins, and fault-injection tests for every safety mechanism and error path. Run:
 
 ```sh
 <python> "<skill folder>/scripts/vlsit_verify_plan.py" check <vplan.csv> --spec-index <requirements.txt>
 ```
 
 Before G0, list at least five distinct specification-linked functional checkpoint or assertion IDs per planned testcase (R-286). Before G0, rank the planned tests by risk and name the ten tests that must produce one waveform each, or every test when fewer than ten are planned (R-283). Fix every `ERROR` before continuing. Gate G0 is the approval of this plan. The plan check covers schema, status vocabulary, traceability edges, evidence references and waiver fields.
+
+### 5b. Write the design verification specification
+
+Before any environment code, write `sim/docs/00_plan/dv_spec.md` from `reference/templates/vlsit_dv_spec.md.tpl` (R-248). Start from the goals that drive the environment: interfaces and protocols, the reference model and its coupling, vertical reuse (block environment inside the SoC environment) and horizontal reuse (other IPs, projects), configurations, the number of planned tests, the available tools and licenses, the schedule and the team's experience. Ask the user for any goal the specification and the project do not state.
+
+Propose at least two environment options that fit those goals, for example a UVM layered environment, a lightweight SystemVerilog BFM environment, a Python (cocotb) testbench or a formal-heavy flow with a thin simulation harness. Give each one a block diagram, its methodology, what it reuses and how a new testcase is written; compare them in the table of section 3.2; recommend at most one with the reason; offer an open choice; and let the user choose. Record the choice and the user's reason verbatim before building anything (R-249).
+
+Then specify the selected environment: the layered block diagram with its editable source, the layers and the components with their reuse class, the configuration, the methodology, the reuse design, and how to write a testcase (scenario API, template, a worked combined test from the functional verification matrix, checklist). Design it so that a new testcase only selects a configuration and composes library scenarios in a test file derived from the base test (R-287). Update section 5 of the plan document to summarize the selected option. Gate G1 is the approval of this specification.
 
 ### 6. Produce the level artifacts
 
@@ -99,7 +108,7 @@ Follow the selected profile in `reference/vlsit_level_profiles.md`:
 | Block | Block vplan, topology review, reference-model notes | Environment, virtual sequences, scoreboard, assertions, regression |
 | SoC | Use-case plan, memory map, boot flow, firmware ABI | System environment, CPU and firmware, system scoreboard, use-case tests |
 
-Build and qualify the oracles (reference model, scoreboards, assertions) with known answers and injected faults before writing the stimulus campaign, and keep every applicable checker enabled in every test (R-241). Use an existing qualified VIP instead of writing a new one when it supports the required protocol, role and configuration (R-254). When no VIP fits, report the gap and the proposed scope to the user before creating or updating one (R-256).
+Build the environment exactly as the approved design verification specification describes it (R-248); when a test needs an environment change, record the reason in its section 6 and put the change in the reusable layer, never in the test (R-287). Build and qualify the oracles (reference model, scoreboards, assertions) with known answers and injected faults before writing the stimulus campaign, and keep every applicable checker enabled in every test (R-241). Use an existing qualified VIP instead of writing a new one when it supports the required protocol, role and configuration (R-254). When no VIP fits, report the gap and the proposed scope to the user before creating or updating one (R-256).
 
 For no-VIP projects, build one harness with BFM, passive monitor, independent predictor/scoreboard, assertions and coverage. Start with batch vectors from C/C++ or Python; select transaction streaming or existing simulator bindings only when feedback requires them. Follow the architecture profiles and model qualification in reference/vlsit_large_ip_verification.md. Missing generic UVM templates do not block a non-UVM local harness. Full VIP release still requires the applicable qualification rules.
 
@@ -141,7 +150,8 @@ Read a file only when the step needs it.
 | File | Read it when |
 |---|---|
 | [reference/vlsit_verification_strategy.md](reference/vlsit_verification_strategy.md) | Every run: principles, order of work, method allocation, logic/IP/SoC application, dense tests, corner-case techniques, AI pitfalls |
-| `reference/templates/vlsit_verification_plan.md.tpl` | Writing the readable plan document with the environment architecture and the test plan |
+| `reference/templates/vlsit_verification_plan.md.tpl` | Writing the readable plan document with the environment summary and the test plan |
+| `reference/templates/vlsit_dv_spec.md.tpl` | Step 5b: writing the design verification specification - environment options and the user's choice, block diagram, methodology, reuse design and how to write a testcase |
 | [reference/vlsit_sim_workspace.md](reference/vlsit_sim_workspace.md) | Standalone simulation structure, RAM/disk budgets, waveform capture, retained inputs, exact commands/environment and replay handoff |
 | [reference/vlsit_large_ip_verification.md](reference/vlsit_large_ip_verification.md) | Large IP/no-VIP workflow, C/C++/Python models and efficient scenario selection |
 | [reference/vlsit_closure_contract.md](reference/vlsit_closure_contract.md) | Normalized results, contract schemas, integrity limits and closure checks |

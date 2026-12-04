@@ -55,22 +55,22 @@ Ask for each feature how it can fail. Every row maps to a vplan obligation or to
 
 ## 5. Environment architecture
 
-### 5.1 Block diagram
+### 5.1 Selected environment
 
-Draw the environment as text (Mermaid or a fenced text diagram): the DUT, every driver or BFM, every passive monitor, the reference model, the scoreboards, the assertion modules, the coverage collectors and the sequencer or test controller, with the direction of each connection.
+The environment is specified in the design verification specification `sim/docs/00_plan/dv_spec.md` (R-248), which holds the options, the user's choice (R-249), the block diagram, the components, the methodology, the reuse design and how to write a testcase (R-287). Summarize it here and keep both documents consistent.
 
-```text
-<test / sequence> -> <driver or BFM> -> <DUT interface> -> DUT -> <DUT interface> -> <monitor>
-                                                                                      |
-<reference model> <- <input monitor>                       <scoreboard> <- ----------+
-<assertions bound to DUT interfaces>     <coverage collectors fed by the monitors>
-```
+| Item | Value |
+|---|---|
+| Selected option | <option name, from dv_spec section 3.4> |
+| Methodology in one line | <UVM layered / SV BFM / cocotb / formal-heavy / user's own idea> |
+| Reused assets | <VIPs, models, agents and versions> |
+| G1 approval | <name, date> |
 
-### 5.2 Components
+### 5.2 Component qualification
 
-| Component | Kind | Responsibility (one, R-108) | Interface / transaction | Source: reused (name, version) or new | Independence from the RTL | Qualification evidence |
-|---|---|---|---|---|---|---|
-| <name> | <driver / BFM / monitor / model / scoreboard / assertion module / coverage / sequencer> | <one sentence> | <port or transaction type> | <reused VIP x.y / new / generated> | <derived from REQ-... / interface facts only> | <self-test, known answers, injected faults> |
+| Component | Independence from the RTL | Qualification evidence |
+|---|---|---|
+| <name from dv_spec section 4.3> | <derived from REQ-... / interface facts only> | <self-test, known answers, injected faults> |
 
 ### 5.3 Checkers (always on, R-241)
 

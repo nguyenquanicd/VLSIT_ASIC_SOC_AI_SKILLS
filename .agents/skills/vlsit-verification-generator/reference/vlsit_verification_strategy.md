@@ -49,7 +49,7 @@ Each step names its output; a step starts only when the previous output exists.
 | 3 | Write the failure-mode list per feature | Failure-mode table in the plan document | — |
 | 4 | Allocate a method to every obligation | `method` column of the vplan | — |
 | 5 | Write the plan document and the vplan; run the plan check | `verification_plan.md`, `vplan.csv` | G0 |
-| 6 | Design the environment architecture; reuse VIPs first | Environment section of the plan document | G1 |
+| 6 | Write the design verification specification: environment options, the user's choice, block diagram, methodology, reuse design, how to write a testcase (R-248, R-249, R-287); reuse VIPs first | `dv_spec.md`, environment summary in the plan document | G1 |
 | 7 | Build and qualify the oracles: model, scoreboard, assertions | Qualification records with known answers and injected faults | G2 or G3 |
 | 8 | Run formal on the formal obligations: proofs, covers, unreachability | Proof results, cover traces, unreachable bins for exclusion review | — |
 | 9 | Build the stimulus: smoke, widest combined tests first (R-246, R-247), directed, constrained random, fault injection | Tests, testlist, generators, functional verification matrix | — |

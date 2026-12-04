@@ -79,7 +79,7 @@ Do not ask a question whose answer is already in the specification or the protoc
 | Gate | Decision | Evidence | Approver |
 |---|---|---|---|
 | G0 | Plan approved | vplan check passes; targets and exclusions agreed | Verification lead |
-| G1 | Architecture approved | Topology, VIP choices, clocks, resets, memory map | Verification lead and design lead |
+| G1 | Architecture approved | Design verification specification: environment options and the user's choice, block diagram, methodology, reuse design and testcase method; topology, VIP choices, clocks, resets, memory map | Verification lead and design lead |
 | G2 | Component or VIP qualified | Self-test, compliance, mutation, coverage, manifest | Verification lead |
 | G3 | Block plan and model approved | Block vplan, reference model, coverage model | Verification lead |
 | G4 | SoC use cases approved | Use-case plan, firmware, memory map, coverage model | System lead |

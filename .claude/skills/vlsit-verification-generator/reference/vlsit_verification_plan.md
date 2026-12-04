@@ -48,7 +48,7 @@ Every edge is checkable:
 
 ## 3. CSV schema
 
-The machine-readable plan is a UTF-8 CSV file with a header row. The readable plan document `templates/vlsit_verification_plan.md.tpl` (R-245) carries the strategy, the environment architecture, the test plan, the failure-mode list and the closure criteria, and must stay consistent with this file. Columns:
+The machine-readable plan is a UTF-8 CSV file with a header row. The readable plan document `templates/vlsit_verification_plan.md.tpl` (R-245) carries the strategy, a summary of the selected environment (specified in the design verification specification, R-248), the test plan, the failure-mode list and the closure criteria, and must stay consistent with this file. Columns:
 
 | Column | Meaning | Required | Allowed values or format |
 |---|---|---|---|

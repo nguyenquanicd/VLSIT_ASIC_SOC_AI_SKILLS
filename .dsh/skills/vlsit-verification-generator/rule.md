@@ -17,8 +17,8 @@ The rules are grouped by verification level and by cross-cutting concern. The ru
 | Block | R-160–R-169 | A verification block, and every block inside a SoC |
 | SoC | R-180–R-189 | A SoC or system verification environment |
 | Test design and reporting | R-250–R-259 | Every run that selects, designs or reports tests |
-| Testcase quality and human review | R-281–R-286 | Every run that creates, executes, assesses or reports testcases |
-| Verification strategy | R-240–R-245 | Every run that plans, implements, runs, reviews or reports verification |
+| Testcase quality and human review | R-281–R-287 | Every run that creates, executes, assesses or reports testcases |
+| Verification strategy | R-240–R-249 | Every run that plans, implements, runs, reviews or reports verification |
 | Scalable verification | R-260–R-280 | Every run, with profile-specific applicability |
 | Coverage | R-200–R-207 | Every run that plans, measures or closes coverage |
 | Regression | R-215–R-222 | Every run that selects, executes or reports regression tests |
@@ -42,9 +42,9 @@ A rule is read in the slice of the selected level. `scripts/vlsit_verify_rules.p
 | Coverage rules (R-200–R-207) | R-200 .. R-207 | 8 |
 | Regression rules (R-215–R-222) | R-215 .. R-222 | 8 |
 | AI rules (R-230–R-239) | R-230 .. R-239 | 10 |
-| Verification strategy rules (R-240–R-247) | R-240 .. R-247 | 8 |
+| Verification strategy rules (R-240–R-249) | R-240 .. R-249 | 10 |
 | Scalable verification rules (R-260–R-280) | R-260 .. R-280 | 21 |
-| Testcase quality and human-review rules (R-281–R-286) | R-281 .. R-286 | 6 |
+| Testcase quality and human-review rules (R-281–R-287) | R-281 .. R-287 | 7 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## Core rules (R-100–R-119)
@@ -545,7 +545,7 @@ MUST apply data classification, model-version pinning, license review and prompt
 - Why: unclassified data, a silently upgraded model and an injected instruction can each invalidate the result or leak the design.
 - Check: the AI governance checklist is part of the run record and names the data class, model version, license decision and prompt-injection review.
 
-## Verification strategy rules (R-240–R-247)
+## Verification strategy rules (R-240–R-249)
 
 These rules fix the order and the method of the work. The principles behind them and the ordered workflow are explained in `reference/vlsit_verification_strategy.md`.
 
@@ -575,7 +575,7 @@ MUST give every test result and every failure-analysis row of the verification r
 - Check: manual - no review cell is empty; a review by an AI agent is labelled as advisory and never replaces the human approval of R-113 and R-230; an open `disagree` or `needs-info` blocks the gate that uses the row.
 
 ### R-245 Verification plan document
-MUST write the verification plan document from `reference/templates/vlsit_verification_plan.md.tpl` beside the machine-readable vplan, with the scope, the feature-to-requirement map, the method allocation, the environment architecture, the test plan, the coverage model, the failure-mode list, the functional verification matrix (R-246), the closure criteria and the risks, and keep the two consistent.
+MUST write the verification plan document from `reference/templates/vlsit_verification_plan.md.tpl` beside the machine-readable vplan, with the scope, the feature-to-requirement map, the method allocation, a summary of the selected environment that links to the design verification specification (R-248), the always-on checkers, the test plan, the coverage model, the failure-mode list, the functional verification matrix (R-246), the closure criteria and the risks, and keep the two consistent.
 - Why: the CSV holds the traceability that scripts check, but a reviewer approves strategy, architecture and closure criteria only from a readable document.
 - Check: manual - every test and obligation in the document exists in the vplan and the reverse, and gate G0 records the approval of both.
 
@@ -589,6 +589,16 @@ MUST record a functional verification matrix, generated from the vplan with `scr
 MUST describe every combined test with the exact functions it combines and the interaction it checks: the vplan row names every function in `combines` and states the interaction in `interaction` (which functions run together, the shared resource, timing or state that couples them, and the failure the combination can expose), and the test-plan row, the testlist entry and the report row repeat the same function list.
 - Why: a combined test whose functions are not named cannot be reviewed for completeness or debugged, because a failure cannot be traced to one function or to their interaction.
 - Check: `scripts/vlsit_verify_plan.py check` reports an `ERROR` for a combined row with an empty `interaction` and a `WARN` for a vplan without the column; manual - the function list is identical in the vplan, the test plan, the testlist and the report.
+
+### R-248 Design verification specification
+MUST write a design verification specification from `reference/templates/vlsit_dv_spec.md.tpl` after G0 and before any environment code, and obtain its approval at gate G1; it specifies the selected environment with a layered block diagram kept as an editable source, the layers and components with their reuse class, the configuration, the methodology (stimulus layering, directed, random and fault-injection mix, reference-model coupling, formal share, reset handling, end of test, error-injection hooks), the reuse design and the method for writing a testcase with the scenario API, a template and a worked combined-test example.
+- Why: the verification plan says what to verify, but reviewers and the engineers who write tests need one document that says how the environment is built and how to extend it, before code makes the structure expensive to change.
+- Check: manual - `sim/docs/00_plan/dv_spec.md` has every section of the template filled, the block diagram source exists, the G1 record in `signoff.md` names the approver, and the plan document section 5 summarizes the same selected option.
+
+### R-249 Environment options and the user's choice
+MUST propose in the design verification specification at least two environment options that fit the verification goals, each with a block diagram, its methodology, what it reuses and how a new testcase is written, compare them in one table on reuse across tests, vertical and horizontal reuse, effort per new testcase, environment build effort, simulation speed, random and coverage support, model integration, debug, tools and licenses, learning curve, main risk and fit for the DUT, recommend at most one with the reason, offer an open choice, and record the user's choice and reason verbatim before building the environment.
+- Why: the environment is the costliest verification decision to reverse, and the right choice depends on the team, the tools and the reuse targets that only the user knows.
+- Check: manual - section 3 of the design verification specification has two or more options, a filled comparison table, at most one recommendation and a recorded choice dated before the first environment file.
 
 ## Scalable verification rules (R-260–R-280)
 
@@ -698,7 +708,7 @@ MUST preserve the exact contents of retained RTL, testbench, environment, logs, 
 - Why: space savings must not erase the replay basis or audit history.
 - Check: compressed artifacts have original/archive hashes and a successful round-trip result; manifests/catalogs validate and all original bytes remain recoverable.
 
-## Testcase quality and human-review rules (R-281–R-286)
+## Testcase quality and human-review rules (R-281–R-287)
 
 ### R-281 Testcase source header and software flow
 MUST put a completed, structured header at the beginning of every testcase source. It identifies the test ID and priority; purpose; requirement and feature IDs; DUT configuration and preconditions; the ordered software-visible flow or a justified `N/A`; stimulus; named checkpoints with trigger and expected result; checker/oracle; targeted failure mode; seed and exact replay command; and the waveform ID or reason it is outside the required waveform set. Describe software initialization, configuration writes, start, polling/interrupt/data handling and shutdown when applicable. A protocol-level testcase without software interaction records `N/A` with a reason and describes its full transaction sequence instead. Do not leave placeholders in an executable testcase.
@@ -729,3 +739,8 @@ MUST treat any demonstrated false PASS, vacuous PASS, fabricated evidence or mis
 MUST plan and implement at least five distinct executable functional checks per testcase, in any combination of checkpoints with an active checker and assertions. For each check, document a stable ID, specification requirement or clause, trigger, expected observation, checker or assertion ID, deadline or timeout, and explicit failure condition in the source header. Different observations of the same requirement may count when they check distinct specification-defined behaviors or phases. Count a checkpoint and its backing assertion once. Exclude repeated hits, duplicate predicates, printed markers, and checks without a specification reference. If fewer than five meaningful checks can be derived, record the gap and revise the scenario or ask the specification owner before accepting the case.
 - Why: a testcase should check multiple concrete observations, including intermediate behavior when the specification defines it.
 - Check: reconcile the five or more unique planned IDs with the source and recorded outcome per ID. A test cannot receive PASS or coverage credit when a required check did not run, was vacuous, or lacked evidence. Record early termination as the actual non-passing result and show any checks not reached.
+
+### R-287 Reusable environment and fast testcase authoring
+MUST build the environment so that a new testcase is a test-layer file derived from the base test that only selects a configuration and composes scenarios of the scenario library, with no edit of the environment layer; a test that needs an environment change records the reason in the design verification specification, and the change is made in the reusable scenario, configuration or component layer, never inside the test.
+- Why: an environment that must be edited for each test slows every new test, spreads copies of the same logic and lets one test weaken a checker that every other test relies on.
+- Check: manual - the environment files are unchanged across the testlist (compare their hashes in the run records), every test source derives from the base test and uses the scenario API, and every environment change is listed in section 6 of the design verification specification.
