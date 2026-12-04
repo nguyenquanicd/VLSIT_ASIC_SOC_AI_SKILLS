@@ -50,7 +50,7 @@ FORMATS = {
                  "SpyGlass Lint moresimple/simple report: [ID] Rule Alias Severity File Line Weight Message"),
     "vcspyglass": ("tool documentation (report_lint -verbose key/value blocks); no licensed run here",
                    "VC SpyGlass Lint report blocks with Tag, Severity, FileName, LineNumber, Description"),
-    "verilator": ("Verilator manual message format; not run here",
+    "verilator": ("real run of Verilator 5.053 (OSS CAD Suite, Windows) on 2026-12-04",
                   "Verilator --lint-only: %Warning-CODE: file:line:col: message"),
     "verible": ("verible-verilog-lint documented output; not run here",
                 "Verible lint: file:line:col: message [Style: ...] [rule-name]"),

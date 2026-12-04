@@ -1,0 +1,24 @@
+%Warning-WIDTHTRUNC: rtl\demo.sv:16:15: Operator ASSIGN expects 4 bits on the Assign RHS, but Assign RHS's VARREF 'r' generates 8 bits.
+                                      : ... note: In instance 'demo'
+   16 |       4'd0: y = r;
+      |               ^
+                     ... For warning description see https://verilator.org/warn/WIDTHTRUNC?v=5.053
+                     ... Use "/* verilator lint_off WIDTHTRUNC */" and lint_on around source to disable this message.
+%Warning-SELRANGE: rtl\demo.sv:20:15: Selection index out of range: 8:8 outside 7:0
+                                    : ... note: In instance 'demo'
+   20 |   assign z = r[8];
+      |               ^
+                   ... For warning description see https://verilator.org/warn/SELRANGE?v=5.053
+                   ... Use "/* verilator lint_off SELRANGE */" and lint_on around source to disable this message.
+%Warning-CASEINCOMPLETE: rtl\demo.sv:15:5: Case values incompletely covered (example pattern 0x2)
+   15 |     case (sel)
+      |     ^~~~
+                         ... For warning description see https://verilator.org/warn/CASEINCOMPLETE?v=5.053
+                         ... Use "/* verilator lint_off CASEINCOMPLETE */" and lint_on around source to disable this message.
+%Warning-LATCH: rtl\demo.sv:14:3: Latch inferred for signal 'y' (not all control paths of combinational always assign a value)
+                                : ... Suggest use of always_latch for intentional latches
+   14 |   always_comb begin
+      |   ^~~~~~~~~~~
+                ... For warning description see https://verilator.org/warn/LATCH?v=5.053
+                ... Use "/* verilator lint_off LATCH */" and lint_on around source to disable this message.
+%Error: Exiting due to 4 warning(s)

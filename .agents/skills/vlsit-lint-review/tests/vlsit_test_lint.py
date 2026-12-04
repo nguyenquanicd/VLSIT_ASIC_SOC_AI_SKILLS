@@ -103,7 +103,7 @@ def main():
 
         def parsers():
             want = {"vlsit_spyglass_moresimple.rpt": ("spyglass", 5), "vlsit_vcspyglass_report.txt": ("vcspyglass", 2),
-                    "vlsit_verible_lint.log": ("verible", 3), "vlsit_questa_vlog.log": ("questa", 4), "vlsit_hal.log": ("hal", 3)}
+                    "vlsit_verible_lint.log": ("verible", 3), "vlsit_verilator_real.log": ("verilator", 4), "vlsit_questa_vlog.log": ("questa", 4), "vlsit_hal.log": ("hal", 3)}
             for f, (tool, count) in want.items():
                 _c, o = run("vlsit_lint_parse.py", "parse", FIX / f, "--tool", "auto", expect=0)
                 assert o.startswith("OK: %s parser, total %d " % (tool, count)), "%s: %s" % (f, o)

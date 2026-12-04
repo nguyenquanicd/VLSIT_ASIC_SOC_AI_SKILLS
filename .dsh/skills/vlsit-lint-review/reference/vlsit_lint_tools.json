@@ -7,7 +7,7 @@
       "parser": "verilator",
       "command": "{exe} --lint-only -Wall --top-module {top} -f {filelist}",
       "reports": ["run.log"],
-      "evidence": "Verilator manual"
+      "evidence": "Verilator manual; run with Verilator 5.053 (OSS CAD Suite, Windows) on 2026-12-04"
     },
     "verible": {
       "exes": ["verible-verilog-lint", "verible-verilog-lint.exe"],

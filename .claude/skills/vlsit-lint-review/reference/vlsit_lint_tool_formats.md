@@ -4,13 +4,13 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-007 to
 
 ## Supported formats
 
-`vlsit_lint_parse.py formats` prints the same list with the evidence each parser was built from. No licensed tool was available when the parsers were written: every parser was built from the documented message format and tested on fixtures in `tests/fixtures/`. Confirm the first report of a new tool version against its own summary (R-021).
+`vlsit_lint_parse.py formats` prints the same list with the evidence each parser was built from. The Verilator parser was tested on a real run of Verilator 5.053 (fixture `tests/fixtures/vlsit_verilator_real.log`, including its note, source and help continuation lines). No licensed commercial tool was available: the other parsers were built from the documented message format and tested on fixtures in `tests/fixtures/`. Confirm the first report of a new tool version against its own summary (R-021).
 
 | `--tool` | Tool | Line or block parsed | Severity source |
 |---|---|---|---|
 | `spyglass` | SpyGlass Lint `moresimple.rpt` | `[ID] Rule Alias Severity File Line Weight Message` | column |
 | `vcspyglass` | VC SpyGlass `report_lint -verbose` | blocks of `Tag :`, `Severity :`, `FileName :`, `LineNumber :`, `Description :` | `Severity` key |
-| `verilator` | Verilator `--lint-only` log | `%Warning-CODE: file:line:col: message`, `%Error: file:line:col: message` | prefix |
+| `verilator` | Verilator `--lint-only` log (tested on 5.053) | `%Warning-CODE: file:line:col: message`, `%Error: file:line:col: message` | prefix |
 | `verible` | `verible-verilog-lint` output | `file:line:col: message [Style: ...] [rule-name]`; a syntax error has no rule | always warning; syntax error is error |
 | `questa` | Questa `vlog -lint`, `vopt`, Questa Lint text | `** Warning: file(line): (code) message` | prefix; Note is info |
 | `hal` | Cadence HAL / Superlint log | `SEVERITY (RULE): file line: message` | prefix |
