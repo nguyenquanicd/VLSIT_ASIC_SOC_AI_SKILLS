@@ -27,7 +27,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 5. Ground the protocols (rules: R-006, R-009, R-007, R-008)
 - [ ] 6. Research reference IP (rules: R-011, R-010, R-009)
 - [ ] 7. Discuss the specification section by section (rules: R-014, R-025, R-076, R-077, R-043, R-060 to R-066)
-- [ ] 8. Write the specification (rules: R-013, R-078, R-015, R-012, R-044, R-045)
+- [ ] 8. Write the specification (rules: R-013, R-078, R-079, R-080, R-015, R-012, R-044, R-045)
 - [ ] 9. Registers (rules: see step 9)
 - [ ] 10. Waveform plan, block diagram and waveforms (rules: see step 10)
 - [ ] 11. Check and review (rules: R-021)
@@ -89,7 +89,7 @@ For section 11.2, agree on initialization, interrupt and DMA applicability, and 
 <python> "<skill folder>/scripts/vlsit_spec_tool.py" init "<IP name>" --out "VLSIT_<DESIGN_FUNCTION>_HDS.md"
 ```
 
-`init` also adds the `Signal type` column to the port table of 6.2 and the waveform plan table to 10.3. Fill every section (rule R-013) with REQ-IDs; specify every remainder or wrap-around behavior by its bounds, signedness and bounded implementation, never as `%` (R-078, ARI-05); and add a verification method and a traceability row for each requirement (rule R-015). Do not copy reference code (rule R-012). A complete worked example is in [example/apb_tlul_bridge/](example/apb_tlul_bridge/README.md).
+`init` also adds the `Signal type` column to the port table of 6.2 and the waveform plan table to 10.3. Fill every section (rule R-013) with REQ-IDs; specify every remainder or wrap-around behavior by its bounds, signedness and bounded implementation, never as `%` (R-078, ARI-05); ask for the target frequency and the maximum combinational logic depth of every clock domain, telling the user why (the depth sizes the architecture before RTL so that no large combinational block misses the frequency), record them in 13.1 and check every deep path of the architecture against them in 13.2, putting each added pipeline stage into the cycle tables of section 10 (R-079, R-080); and add a verification method and a traceability row for each requirement (rule R-015). Do not copy reference code (rule R-012). A complete worked example is in [example/apb_tlul_bridge/](example/apb_tlul_bridge/README.md).
 
 Keep this Markdown file as the authoritative specification. Write inline equations as TeX `$...$`, display equations as `$$...$$`, and link figures with relative Markdown image paths under `figures/`. Use [reference/vlsit_document_formats.md](reference/vlsit_document_formats.md) for syntax examples and export behavior (rules R-044 and R-045).
 

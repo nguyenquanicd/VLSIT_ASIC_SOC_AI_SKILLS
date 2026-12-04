@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ---------------------------------------------------------------------------
 # File     : vlsit_test_spec_tool.py
-# Function : unit tests for the content checks of vlsit_spec_tool.py check (R-005, R-013, R-015, R-031)
+# Function : unit tests for the content checks of vlsit_spec_tool.py check (R-005, R-013, R-015, R-031, R-079, R-080)
 # Author   : VLSI Technology
 # GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 # ---------------------------------------------------------------------------
@@ -99,6 +99,35 @@ class ContentChecks(unittest.TestCase):
                 "assign w_idx = r_cnt[1:0];\ninitial $display(\"%d\", w_idx);\n```\n```python\nx = a % b\n```\n")
         T.check_remainder(text, e)
         self.assertEqual(e, [])
+
+    def _timing_spec(self, s131, s132):
+        return ("## 7. Clock, reset, and power\n### 7.1 Clock domains\n| Domain | Clock port |\n|---|---|\n"
+                "| CLK-CORE | i_clk_core |\n| CLK-APB | i_clk_apb |\n"
+                "## 13. Performance, power, and area\n### 13.1 Frequency and combinational logic depth targets\n%s\n"
+                "### 13.2 Deep combinational paths and architecture decisions\n%s\n## 14. RTL implementation contract\n"
+                % (s131, s132))
+
+    def test_timing_targets_missing_clock_and_decision(self):
+        s131 = ("| Target ID | Clock domain | f | h | u | depth | io | tech | src |\n|---|---|---|---|---|---|---|---|---|\n"
+                "| FREQ-001 | CLK-CORE | 500 MHz (2.0 ns) | Hard | 1.7 ns | 60 FO4 | 30 % | lib X, 25 ps FO4 | User answer 2026-12-05 |")
+        s132 = ("| Path ID | Block | Path | Depth | Target | Decision | Impact | Req |\n|---|---|---|---|---|---|---|---|\n"
+                "| DP-001 | Adder | a -> b | 90 FO4 (64-bit ripple) | FREQ-001 |  | none | REQ-PERF-001 |")
+        e = []
+        T.check_timing_targets(self._timing_spec(s131, s132), e)
+        self.assertTrue(any("CLK-APB" in x and "R-079" in x for x in e), e)
+        self.assertTrue(any("DP-001" in x and "decision" in x for x in e), e)
+
+    def test_timing_targets_complete_and_missing_sections(self):
+        s131 = ("| Target ID | Clock domain | f | h | u | depth | io | tech | src |\n|---|---|---|---|---|---|---|---|---|\n"
+                "| FREQ-001 | CLK-CORE, CLK-APB | 200 MHz (5.0 ns) | Goal | 4.7 ns | 40 FO4 | 30 % | technology-independent FO4 | ASM-003 |")
+        s132 = ("| Path ID | Block | Path | Depth | Target | Decision | Impact | Req |\n|---|---|---|---|---|---|---|---|\n"
+                "| DP-001 | Counter | cnt -> cnt | 12 FO4 (16-bit increment) | FREQ-001 | Meets target | None | REQ-PERF-001 |")
+        e = []
+        T.check_timing_targets(self._timing_spec(s131, s132), e)
+        self.assertEqual(e, [])
+        e = []
+        T.check_timing_targets("## 7. Clock, reset, and power\n## 13. Performance, power, and area\nText.\n", e)
+        self.assertEqual(len(e), 2, e)
 
 
 if __name__ == "__main__":

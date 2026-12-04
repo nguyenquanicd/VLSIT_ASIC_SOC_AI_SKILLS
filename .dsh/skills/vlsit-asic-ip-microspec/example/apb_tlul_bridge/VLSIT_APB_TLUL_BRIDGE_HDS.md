@@ -876,6 +876,23 @@ If no response ever arrives, the bridge stays in DRAIN and later APB transfers w
 | PERF-001 | Access-phase latency | 3 cycles typical, 2 cycles minimum | Device accepts in the presented cycle and responds one cycle later (or in the same cycle) | Simulation TEST-009, TEST-011 | Hard (REQ-PERF-001) |
 | PERF-002 | Initiation interval | 4 cycles typical, 3 minimum | Same | Simulation TEST-014 | Hard (REQ-PERF-002) |
 
+### 13.1 Frequency and combinational logic depth targets
+
+The integrator sets the clock frequency (OI-004) and the library (TBD-002), so the target is given as a technology-independent depth: the bridge must not limit the frequency of the APB and TL-UL buses it connects. One FO4 is the delay of an inverter driving four copies of itself, about one level of 2-input gates.
+
+| Target ID | Clock domain | Target frequency (period) | Hard / goal | Usable logic time per stage | Maximum combinational depth per register-to-register stage | Input and output logic budget | Technology basis | Source |
+|---|---|---|---|---|---|---|---|---|
+| FREQ-001 | CLK-APB | Set by the integrator (OI-004); the depth target reaches about 1 / (40 x FO4 delay), for example 500 MHz with a 50 ps FO4 delay | Goal | Period minus about 10 FO4 of clock-to-Q, setup and uncertainty | 30 FO4 | At most 10 FO4 from an input port to the first register and 8 FO4 from the last register to an output port; the rest of the period belongs to the SoC fabric | Technology-independent FO4; no library chosen (TBD-002) | ASM-003 |
+
+### 13.2 Deep combinational paths and architecture decisions
+
+| Path ID | Block / function | Start register -> end register | Estimated depth (method) | Target | Decision | Latency or interface impact | Requirement |
+|---|---|---|---|---|---|---|---|
+| DP-001 | Bridge FSM, timeout | reg_tmo_cnt -> reg_tmo_cnt and reg_fsm_bridge_current_state | About 14 FO4 (16-bit prefix increment in parallel with a 16-bit compare to the constant PARA_TIMEOUT_CNT, then the next-state selection; structural estimate) | FREQ-001 | Meets target; the compare uses the constant, not a second counter | None | REQ-ERR-004 |
+| DP-002 | A-channel generator | reg_strb, reg_wr -> o_tl_a_opcode, o_tl_a_size, o_tl_a_mask | About 6 FO4 (4-bit strobe decode; structural estimate) | FREQ-001 output budget | Meets target; the decode stays combinational because the captured request is stable from SEND until the A-channel handshake | None | REQ-FUNC-002 |
+| DP-003 | Request capture | i_apb_psel, i_apb_penable, i_apb_pwrite, i_apb_pstrb -> reg_addr, reg_wdata, reg_strb, reg_wr and the FSM | About 8 FO4 (state decode, unsupported-strobe check and the capture enable buffered to 69 payload registers; structural estimate) | FREQ-001 input budget | Meets target | None | REQ-IF-002 |
+| DP-004 | Response register | i_tl_d_valid, i_tl_d_error, i_tl_d_data -> reg_rdata, reg_err and the FSM | About 5 FO4 (WAIT decode and the load enable of 33 registers; structural estimate) | FREQ-001 input budget | Meets target; o_apb_pready, o_apb_prdata and o_apb_pslverr come from registers, so no TL-UL input reaches an APB output in the same cycle | None | REQ-ERR-001 |
+
 No timing closure is claimed from RTL synthesis. The SDC and analysis flow are described in section 17.
 
 ## 14. RTL implementation contract
@@ -1062,6 +1079,7 @@ The IP owns the clock definition at its port only as a constraint template; the 
 |---|---|---|---|---|
 | ASM-001 | Assumption | The TL-UL device returns exactly one response per request and obeys REF-006 | Without it the bridge can hang (see OI-005) | Open; integration check |
 | ASM-002 | Assumption | The APB manager keeps address and control stable from setup to the end of the access phase | The capture in IDLE relies on it | Open; APB checker |
+| ASM-003 | Assumption | Each register-to-register stage of CLK-APB stays within 30 FO4, with at most 10 FO4 of input logic and 8 FO4 of output logic, until the integrator gives the clock frequency and library (section 13.1) | The bridge then reaches about 1 / (40 x FO4 delay) without limiting the buses it connects; a deeper path must be pipelined or justified in section 13.2 | Open; confirm with OI-004 and TBD-002 |
 | DEC-001 | Decision | Only contiguous power-of-two write strobes are issued; PSTRB = 4'b0000 completes locally; other patterns return PSLVERR | OpenTitan hosts may use masks 4'b0110, 4'b0111 and 4'b1110 (REF-002), but REF-006 requires 2^a_size = number of mask bits | Confirmed (example); revisit with OI-001 |
 | DEC-002 | Decision | a_user is driven to the all-zero default, d_user and d_sink are ignored, bus integrity is not generated or checked | Section 18 | Confirmed (example) |
 | DEC-003 | Decision | PPROT is accepted and ignored | No privilege or instruction-fetch information reaches TL-UL | Confirmed (example) |

@@ -29,6 +29,7 @@ Read before applying this workflow. In generated prose use Full term (ABBR) at f
 | DOCX | Word Open XML document format | File-format extension, not a hardware protocol abbreviation. |
 | DV | Design Verification | Hardware verification activity in this repository; define scope and evidence. |
 | ECC | Error-Correcting Code | Coding for detection/correction of specified error patterns; not a blanket fault-tolerance guarantee. |
+| FO4 | Fan-out-of-4 inverter delay | Delay of an inverter driving four copies of itself, about one level of 2-input gates; used for technology-independent combinational depth targets (section 13.1, R-079). The library and corner set the delay in picoseconds. |
 | FIFO | First In, First Out | Ordered queue/storage behavior; state depth, overflow and underflow rules. |
 | FPGA | Field-Programmable Gate Array | Programmable hardware fabric; FPGA validation alone does not establish ASIC tapeout readiness. |
 | FSM | Finite-State Machine | State-and-transition control model; state coverage alone is not behavior verification. |

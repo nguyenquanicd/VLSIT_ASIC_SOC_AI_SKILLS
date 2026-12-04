@@ -423,6 +423,22 @@ Separate hard requirements from estimates/goals. Record configuration, process/l
 | PPA-003 | Dynamic/leakage power | <...> | <activity and corner> | <tool/method> | <...> |
 | PERF-001 | Latency / throughput | <...> | <traffic> | Simulation / analysis | <...> |
 
+### 13.1 Frequency and combinational logic depth targets
+
+Set, for every clock domain of section 7.1, the target frequency and the maximum depth of combinational logic allowed between two registers. The depth target is what lets the architecture be sized before RTL is written: a wide adder, a comparator chain, a priority encoder or a mux tree can be functionally correct and still never meet the frequency, and finding that after synthesis forces a pipeline change that ripples into RTL, verification, latency and software. Express the depth in FO4 delays (the delay of an inverter driving four copies of itself, about one level of 2-input gates); the usable logic time is the period minus clock-to-Q, setup and clock uncertainty. When no library is chosen, give the depth in FO4 and state the frequency it reaches once the FO4 delay of the library corner is known.
+
+| Target ID | Clock domain | Target frequency (period) | Hard / goal | Usable logic time per stage | Maximum combinational depth per register-to-register stage | Input and output logic budget | Technology basis | Source |
+|---|---|---|---|---|---|---|---|---|
+| FREQ-001 | <CLK-CORE> | <frequency (period)> | <hard / goal> | <period - clk-to-Q - setup - uncertainty> | <N FO4> | <share of the period for logic before the first and after the last register> | <library, corner and FO4 delay, or technology-independent FO4> | <user answer YYYY-MM-DD / ASM-...> |
+
+### 13.2 Deep combinational paths and architecture decisions
+
+List every deep combinational path the architecture creates (wide arithmetic, comparators, priority encoders, mux trees, address decoders, CRC or ECC trees, conditions chained across blocks), estimate its depth against the target of 13.1, and record the decision for each path over the target. A pipeline register changes the latency in section 10; a multicycle path needs its exception in 17.1.3.
+
+| Path ID | Block / function | Start register -> end register | Estimated depth (method) | Target | Decision | Latency or interface impact | Requirement |
+|---|---|---|---|---|---|---|---|
+| DP-001 | <block> | <reg_a -> reg_b> | <N FO4 (structure and width)> | <FREQ-001> | <meets target / pipeline stage / precompute / split / faster structure / multicycle EXC-...> | <none / +1 cycle in section 10> | <REQ-...> |
+
 Do not claim timing closure from RTL synthesis alone. Link the SDC and analysis flow for clocks, I/O delays, uncertainty, exceptions, and corners.
 
 ## 14. RTL implementation contract

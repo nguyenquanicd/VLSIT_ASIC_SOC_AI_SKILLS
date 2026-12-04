@@ -17,7 +17,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | Reference IP | R-010 .. R-012 | 3 |
 | Specification content | R-013 .. R-056 | 27 |
 | Diagrams and waveforms | R-017 .. R-024 | 10 |
-| Scripts and tools | R-021 .. R-075 | 25 |
+| Scripts and tools | R-021 .. R-075 | 27 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## General
@@ -342,6 +342,16 @@ MUST write each `Description` cell in the section 11.2 step table to explain why
 MUST specify every remainder, modulo or wrap-around behavior of the design by its operand widths, signedness, divisor range and reachable input bounds, together with the bounded implementation that ARI-05 of `reference/templates/VLSIT_RTL_Design_Rule.md` allows, and write no `%` or `%=` in any RTL or pseudo-RTL code of the specification.
 - Why: the RTL is written from the specification, and a remainder left as a generic operator infers a wide divider where narrow logic is enough.
 - Check: `scripts/vlsit_spec_tool.py check` reports `%` in a `systemverilog`, `verilog` or `sv` code block; manual - each remainder or wrap behavior in sections 6, 10 and 14 states its bounds, signedness and implementation.
+
+### R-079 Frequency and logic-depth targets
+MUST ask the user, explaining why the targets are needed, for the target frequency of every clock domain and the maximum combinational logic depth per register-to-register stage with its input and output logic budget, and record them in section 13.1 with hard or goal, the technology basis and the source; when the user cannot give a value, propose one derived from the frequency (usable logic time divided by the FO4 delay of a named library, or a technology-independent FO4 depth) and record it as an assumption in section 20.
+- Why: the depth target lets the architecture be sized before RTL; without it the design can hold a wide adder, comparator chain or mux tree that is functionally correct but cannot meet the frequency, and fixing that after synthesis costs pipeline changes in RTL, verification, latency and software.
+- Check: `scripts/vlsit_spec_tool.py check` reports a missing section 13.1, a clock domain of section 7.1 without a row and an empty frequency or depth cell; manual - the question to the user stated the reason.
+
+### R-080 Deep paths checked against the depth target
+MUST list in section 13.2 every deep combinational path that the architecture creates, with its estimated depth and the method, compare it with its target of section 13.1, and record a decision for every path over the target (pipeline register, precompute, split, faster structure, or a multicycle path with its exception in section 17.1.3), reflecting any added latency in section 10.
+- Why: a target that is never compared with the architecture does not prevent a large combinational block, and the decision taken in the specification is the one the RTL author implements.
+- Check: `scripts/vlsit_spec_tool.py check` reports a missing section 13.2 and a path row without a target or a decision; manual - the paths cover the arithmetic, comparison, selection and decode logic of section 5 and 10, and every added pipeline stage appears in the cycle tables of section 10.
 
 ### R-076 Required software sequences and operating modes
 MUST document separate sequences in section 11.2 for initialization, interrupt service, Direct Memory Access (DMA), and at least five distinct supported operating modes. Initialization covers prerequisites, basic configuration, enable and readiness. Interrupt service covers routing or masking, enabling, identifying the cause, servicing, and acknowledging or clearing the source. DMA covers configuration ownership, transfer setup and ordering, trigger, completion and error recovery. Include the applicable operations defined by the approved design. Give every mode its own table and identify how software selects it, runs it, detects completion, and exits or changes mode when applicable.

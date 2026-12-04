@@ -30,7 +30,9 @@ Checks  : all 22 sections present in order with the template titles; leftover te
           Vietnamese letters outside code blocks (R-005); empty "###" subsections and template instruction
           lines left in sections other than 2, 14 and 22 (R-013); every TEST, SVA or COV ID used is defined in
           section 15 and every REQ row of section 19 names one (R-015); when a CSR workbook sits beside the
-          specification, 11.1, 11.3 and 11.4 are filled (R-031). Not checked: 6.1 interfaces against 6.2 ports.
+          specification, 11.1, 11.3 and 11.4 are filled (R-031); section 13.1 gives a frequency and a depth
+          target for every clock domain of 7.1 (R-079) and every path of 13.2 has a target and a decision
+          (R-080). Not checked: 6.1 interfaces against 6.2 ports.
 Exit    : 0 success, 1 findings or error, 3 prerequisite missing.
 Standard library only; text is read and written as UTF-8.
 Examples:
@@ -479,7 +481,7 @@ def check_verification_ids(sec, errors):
 
 
 GENERIC_APP_RE = re.compile(r"(used in (many|various|several)|many (other )?(systems|applications|products|designs)|various (systems|applications|products)|"
-                            r"general[- ]purpose|any (system|application)|and so on|etc)", re.I)
+                            r"general[- ]purpose|any (system|application)|and so on|\betc\b)", re.I)
 
 
 def check_applications(text, errors):
@@ -511,6 +513,48 @@ def check_applications(text, errors):
             errors.append("section 1.4: %s application is generic or too short; name a concrete system and an example product (rule R-041)" % f)
         if not re.search(r"\d", r[3]):
             errors.append("section 1.4: %s typical values hold no number (rule R-041)" % f)
+
+
+def check_timing_targets(text, errors):
+    """R-079, R-080: section 13.1 gives a frequency and a combinational depth target for every clock domain of 7.1,
+    and section 13.2 compares every deep path with a target and records a decision."""
+    clocks = re.findall(r"^\|\s*(CLK-[A-Za-z0-9_]+)\s*\|", subsection(text, "7.1"), re.M)
+    s131, s132 = subsection(text, "13.1"), subsection(text, "13.2")
+    if not s131.strip():
+        errors.append("section 13.1 (frequency and combinational logic depth targets) is missing (rule R-079)")
+    elif not NR_RE.search(s131):
+        _head, rows = table_rows(s131)
+        rows = [r for r in rows if r and re.fullmatch(r"FREQ-\d+", r[0])]
+        if not rows:
+            errors.append("section 13.1 has no FREQ-NNN target row (rule R-079)")
+        covered = " ".join(r[1] for r in rows if len(r) > 1)
+        for clk in clocks:
+            if not re.search(r"\b%s\b" % re.escape(clk), covered):
+                errors.append("section 13.1: clock domain %s of section 7.1 has no frequency and depth target (rule R-079)" % clk)
+        for r in rows:
+            if len(r) < 9:
+                errors.append("section 13.1: %s needs 9 cells (rule R-079)" % r[0])
+                continue
+            for idx, name in ((2, "target frequency"), (5, "maximum combinational depth"), (7, "technology basis"), (8, "source")):
+                cell = r[idx]
+                if not cell or cell.startswith("<") or re.fullmatch(r"TBD(-\d+)?", cell):
+                    errors.append("section 13.1: %s has an empty or placeholder %s cell (rule R-079)" % (r[0], name))
+            if not re.search(r"\d", r[5]):
+                errors.append("section 13.1: %s depth target holds no number (rule R-079)" % r[0])
+    if not s132.strip():
+        errors.append("section 13.2 (deep combinational paths and architecture decisions) is missing (rule R-080)")
+    elif not NR_RE.search(s132):
+        _head, rows = table_rows(s132)
+        rows = [r for r in rows if r and re.fullmatch(r"DP-\d+", r[0])]
+        if not rows:
+            errors.append("section 13.2 lists no DP-NNN path (rule R-080)")
+        for r in rows:
+            if len(r) < 8:
+                errors.append("section 13.2: %s needs 8 cells (rule R-080)" % r[0])
+                continue
+            for idx, name in ((3, "estimated depth"), (4, "target"), (5, "decision")):
+                if not r[idx] or r[idx].startswith("<"):
+                    errors.append("section 13.2: %s has an empty or placeholder %s cell (rule R-080)" % (r[0], name))
 
 
 def check_csr_sections(text, base, errors):
@@ -596,6 +640,7 @@ def findings_for(text, base=None, naming="default"):
     check_verification_ids(sec, errors)
     check_csr_sections(text, base, errors)
     check_applications(text, errors)
+    check_timing_targets(text, errors)
     tbd_secs = [n for n, _, s, e in secs if n != 20 and re.search(r"\bTBD\b", strip_code("\n".join(lines[s + 1:e])))]
     if tbd_secs and "TBD" not in s20:
         errors.append("TBD used in section(s) %s but section 20 records none" % tbd_secs)

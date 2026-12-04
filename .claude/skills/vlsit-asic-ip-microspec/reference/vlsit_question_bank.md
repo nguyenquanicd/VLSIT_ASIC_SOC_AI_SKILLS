@@ -42,6 +42,7 @@ C. Other: write your own idea.
 9. Which protocol checkers and coverage? (A: vendor checker plus formal proofs; B: simulation only.)
 10. Which DFT methods apply? (Scan always; MBIST and LBIST only with memories or logic BIST.)
 11. Who owns timing constraints? (A: IP delivers an SDC; B: integrator writes all constraints.)
+12. What are the target frequency of each clock domain and the maximum combinational logic depth per register-to-register stage (rules R-079, R-080)? Explain the reason to the user first: the depth target sizes the architecture before RTL, so that a wide adder, comparator chain, priority encoder or mux tree is pipelined or restructured in the specification instead of failing timing after synthesis, when a new pipeline stage changes RTL, verification, latency and software. (A: the user gives the frequency and the library corner with its FO4 delay, and the depth follows from the usable logic time, recommended; B: the user gives the frequency only, and the skill proposes a technology-independent FO4 depth recorded as an assumption in section 20; C: the user gives a depth budget directly, for example 20 FO4 per stage for a high-frequency block or 40 FO4 for a low-power block; D: other. Example: 500 MHz is a 2.0 ns period; with 0.3 ns of clock-to-Q, setup and uncertainty and a 25 ps FO4 delay, about 68 FO4 of logic fit in one stage, so a 64-bit ripple adder does not fit and needs a prefix adder or a pipeline stage.)
 
 ## Naming rule (ask first, rule R-026)
 

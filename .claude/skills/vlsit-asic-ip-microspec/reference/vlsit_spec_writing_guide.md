@@ -22,7 +22,7 @@ The specification source is Markdown. Write inline equations in TeX as `$...$` a
 | 10 Functional behavior | States, operations, the waveform plan confirmed by the user (R-024), cycle tables, throughput, memories | What happens cycle by cycle, with backpressure? Which waveforms are the minimum? |
 | 11 Registers | Pointer to the CSR workbook, generator and clocks (11.1), programming/use flowchart and step table (11.2, R-043, R-060 to R-066), connection of the fields to the design (11.3), APB access behavior of the CSR (11.4, R-031, R-049 to R-050) | Which settings, actions, state and events? What is the mandatory sequence, and which optional paths can software select? (fill the workbook; question bank, Registers) |
 | 12 Errors | Error table, precedence, recovery, waveforms | What are the errors and how does the system recover? |
-| 13 PPA | Hard requirements and goals with conditions | Frequency, area, power targets and corners? |
+| 13 PPA | Hard requirements and goals with conditions; frequency and combinational depth target per clock domain (13.1, R-079); deep paths and their architecture decisions (13.2, R-080) | Frequency, area, power targets and corners? Maximum logic depth per stage, and why it is needed? |
 | 14 RTL contract | Coding baseline, hierarchy, synthesis assumptions | Hierarchy and synthesis setup? |
 | 15 Verification | Strategy, test plan, assertions, coverage, formal, CDC | Which levels and which protocol checkers? |
 | 16 DFT | Scan, MBIST, test ports, clock-gating test enable | Which test methods apply? |
