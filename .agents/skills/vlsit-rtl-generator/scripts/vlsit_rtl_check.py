@@ -59,7 +59,7 @@ COVERAGE = OrderedDict([
     ("NAM-05", ("manual", "active-low non-reset signals end in _n")),
     ("TYP-02", ("script", "input wire / output logic / inout wire")),
     ("TYP-01", ("script", "no signed or two-state hardware types (P21, P22)")),
-    ("TYP-03", ("lint", "default_nettype none / undeclared identifiers (P5)")),
+    ("TYP-03", ("lint", "undeclared identifiers (P5); no `default_nettype directive (R-038, P36)")),
     ("PAR-01", ("script", "parameter logic [31:0] PARA_*, localparam logic [31:0] LPARA_* in the parameter port list")),
     ("PAR-02", ("script", "three comment lines above every parameter")),
     ("PAR-03", ("script", "magic numbers (P10) as warnings")),
@@ -74,7 +74,12 @@ COVERAGE = OrderedDict([
     ("COM-04", ("script", "'x only in the default of a full casez")),
     ("R-019", ("script", "no if / else-if chain with three or more conditions: use case or casez")),
     ("COM-05", ("lint", "no combinational loops (P23)")),
-    ("COM-06", ("script", "functions are automatic (P9 side effects stay manual)")),
+    ("COM-06", ("script", "functions are automatic and read only their arguments, locals and parameters (P34); P9 side effects stay manual")),
+    ("COM-12", ("script", "variable index in range: literal widths are checked (WARN), parameterized widths stay manual (P35)")),
+    ("P34", ("script", "no function reading a module signal by name, no task")),
+    ("P35", ("script", "unguarded out-of-range variable index; literal widths only, see COM-12")),
+    ("P36", ("script", "no `default_nettype directive; same check as R-038")),
+    ("R-102", ("script", "RTL reads the same in simulation, synthesis and equivalence checking: P34 and COM-12 by script; an equivalence-tool read log is reviewed by hand")),
     ("ARI-01", ("lint", "explicit operand sizes (width warnings)")),
     ("ARI-04", ("script", "for loop index is an int declared in the for header")),
     ("ARI-05", ("script", "no remainder operator in synthesizable RTL")),
@@ -963,6 +968,91 @@ def is_generated(path):
     return re.search(r"Project:\s*" + GENERATED_MARK, head) is not None and "Design Rule v2" not in head
 
 
+MODULE_SIG = re.compile(r"\b(?:i|o|w|reg)_\w+")
+
+
+def function_spans(code):
+    """Yield (start, header_end, end) of every function: header up to its first ';', body up to endfunction."""
+    for m in re.finditer(r"\bfunction\b", code):
+        end = code.find("endfunction", m.end())
+        if end < 0:
+            continue
+        depth, i = 0, m.end()
+        while i < end:
+            ch = code[i]
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            elif ch == ";" and depth == 0:
+                break
+            i += 1
+        yield m.start(), i, end
+
+
+def check_function_purity(code, name, f):
+    """COM-06 / P34: a function reads only its arguments, its locals and parameters; no task in design RTL."""
+    f.mark("P34")
+    for m in re.finditer(r"\btask\b", code):
+        f.add("ERROR", "P34", name, line_of(code, m.start()), "task in design RTL: use an automatic function or always_comb logic (COM-06, P34)")
+    for start, hdr_end, end in function_spans(code):
+        header = code[start:hdr_end]
+        body = code[hdr_end:end]
+        fname = re.search(r"(\w+)\s*(?:\(|$)", header.strip())
+        fname = fname.group(1) if fname else "?"
+        known = set(re.findall(r"\b\w+\b", re.sub(r"\[[^\]]*\]", " ", header)))
+        known.add(fname)
+        for d in re.finditer(r"\b(?:logic|int(?:\s+unsigned)?)\b([^;]*);", re.sub(r"\[[^\]]*\]", " ", body)):
+            for part in split_top(d.group(1)):
+                ident = re.match(r"\s*([A-Za-z_]\w*)", part)
+                if ident:
+                    known.add(ident.group(1))
+        for d in re.finditer(r"\bfor\s*\(\s*int(?:\s+unsigned)?\s+(\w+)", body):
+            known.add(d.group(1))
+        seen = set()
+        for u in MODULE_SIG.finditer(body):
+            sig = u.group(0)
+            if sig in known or sig in seen:
+                continue
+            seen.add(sig)
+            f.add("ERROR", "P34", name, line_of(code, hdr_end + u.start()),
+                  "function '%s' reads module signal '%s' by name: pass it as an input argument (COM-06, P34, R-102)" % (fname, sig))
+
+
+def literal_len(rng):
+    m = re.fullmatch(r"\s*(\d+)\s*(?:-\s*1\s*)?:\s*0\s*", rng)
+    if not m:
+        return None
+    hi = int(m.group(1))
+    return hi if re.search(r"-\s*1", rng) else hi + 1
+
+
+def check_index_range(code, name, f):
+    """COM-12 / P35 (literal widths only): a variable index whose range exceeds the vector length needs a guard."""
+    f.mark("COM-12", "P35")
+    widths = {}
+    for d in re.finditer(r"\b(?:logic|wire)\s*\[([^\]]+)\]\s*([A-Za-z_]\w*)\s*(\[([^\]]+)\])?", code):
+        # An unpacked dimension decides the index range of name[idx]; skip it when it is not literal.
+        n = literal_len(d.group(4)) if d.group(3) else literal_len(d.group(1))
+        if n is not None:
+            widths[d.group(2)] = n
+    for d in re.finditer(r"\b(?:logic|wire)\s+([A-Za-z_]\w*)\s*[;,=)]", code):
+        widths.setdefault(d.group(1), 1)
+    for u in re.finditer(r"\b([A-Za-z_]\w*)\s*\[\s*(?:(\d+)'\(\s*([A-Za-z_]\w*)\s*\)|([A-Za-z_]\w*))\s*\]", code):
+        vec, cast_w, cast_id, ident = u.group(1), u.group(2), u.group(3), u.group(4)
+        if vec not in widths or widths[vec] < 2:
+            continue
+        idx_bits = int(cast_w) if cast_w else widths.get(ident)
+        if not idx_bits or idx_bits > 16:
+            continue
+        if (1 << idx_bits) > widths[vec]:
+            pre = code[max(0, u.start() - 120):u.start()]
+            if re.search(r"<\s*\d+\s*\)\s*\?\s*$", pre):
+                continue
+            f.add("WARN", "COM-12", name, line_of(code, u.start()),
+                  "index of '%s' (%d bits) can exceed its %d entries: guard it or size the vector to the full index range (COM-12, P35)" % (vec, idx_bits, widths[vec]))
+
+
 def check_file(path, f):
     raw = Path(path).read_text(encoding="utf-8-sig")
     name = Path(path).name
@@ -1276,6 +1366,8 @@ def check_file(path, f):
     for m in re.finditer(r"\bfunction\b(?!\s+automatic)", code):
         if not re.match(r"\s*automatic", code[m.end():m.end() + 20]):
             f.add("ERROR", "COM-06", name, line_of(code, m.start()), "function must be 'automatic' (COM-06)")
+    check_function_purity(code, name, f)
+    check_index_range(code, name, f)
 
     # --- case statements
     f.mark("COM-03", "COM-04", "ENM-03", "P3")
@@ -1311,7 +1403,7 @@ def check_file(path, f):
     check_dimensions(code, name, f)
     check_logical_ops(code, name, f)
     check_nesting(code, name, f)
-    f.mark("R-038")
+    f.mark("R-038", "P36")
     for m in re.finditer(r"`default_nettype\b", code):
         f.add("ERROR", "R-038", name, line_of(code, m.start()),
               "`default_nettype directive in design RTL: remove it; lint reports undeclared identifiers (R-038, TYP-03)")

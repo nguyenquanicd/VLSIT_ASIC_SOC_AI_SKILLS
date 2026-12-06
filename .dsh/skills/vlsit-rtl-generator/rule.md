@@ -16,7 +16,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 |---|---|---:|
 | General | R-001 .. R-002 | 2 |
 | Inputs and questions | R-003 .. R-061 | 20 |
-| Writing and changing RTL | R-008 .. R-045 | 29 |
+| Writing and changing RTL | R-008 .. R-045 | 30 |
 | CSR block | R-039 .. R-087 | 20 |
 | Verification | R-012 .. R-089 | 8 |
 | Simulation testbench | R-022 .. R-098 | 18 |
@@ -258,6 +258,11 @@ MUST give every register that an `always_ff` resets an assignment outside the re
 MUST elaborate the delivered RTL with `vlsit_param_elab_check.py` for the default configuration, all binary enable parameters off, all on, and each binary enable inverted from its default, and correct every never-loaded register and every flip-flop whose input is its own output that the script reports.
 - Why: a defect that depends on a parameter value (R-100) exists only in the builds that set it, and the default build of the lint run does not show it; customers synthesize other configurations.
 - Check: the last run prints `RESULT: 0 findings in N configurations, 0 errors`; when yosys with the slang plugin is not installed the script exits 3, and the report says the check was not run (as R-015 for lint).
+
+### R-102 RTL reads the same in simulation, synthesis and equivalence checking
+MUST NOT write a construct that a synthesis or equivalence-check frontend (Formality, Conformal, Design Compiler, Genus, Yosys) reports as an RTL-interpretation or simulation/synthesis mismatch message. In particular: (a) a function reads only its arguments, locals and parameters, and no task is used (rule file COM-06, P34); (b) every variable index is in range in every configuration (COM-12, P35); (c) only `always_comb` and `always_ff` are used (P6); (d) no `initial`, declaration initialiser or function-changing pragma (P2, P25); (e) one driver per signal (P8); (f) no `` `default_nettype `` directive (R-038, P36); (g) `'x` only under COM-04. Such a message is fixed in the RTL, never filtered or waived in the tool script.
+- Why: Formality escalates these messages to errors (FM-089), refuses the reference design and runs no match or verify. Found in the CAN FD controller on 2026-12-02: 42 FMR_VLOG-091 messages from functions of `m_canfd_txh` that read module signals stopped the RTL-to-netlist LEC, while simulators and Yosys accept the same code without a message, so lint and regression do not see it.
+- Check: `vlsit_rtl_check.py check` reports no P34 error and every COM-12 warning is fixed or shown to be in range in the report (parameterized widths are reviewed by hand); when an equivalence-tool read log is available, it contains no RTL-interpretation message (Formality FMR_VLOG / FMR_ELAB mismatch, FM-089, or the equivalent of the other tools) and the script adds no message filter.
 
 ### R-020 Write from the examples
 MUST read the example in `reference/rtl_example/` that matches the kind of module before writing it, and write the module in the structure and style of that example, for example the three-process layout of the Moore and Mealy FSM examples.
