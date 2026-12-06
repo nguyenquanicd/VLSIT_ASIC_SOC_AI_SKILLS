@@ -32,7 +32,7 @@ and technical, English first and then Vietnamese (R-013).
 The report skeleton, the scorecard schema and the criterion for every area ship with the skill.
 
 
-> **Final report.** Write the dated file `vlsit_spec_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review spec --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
+> **Final report.** Write the dated file `vlsit_spec_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review spec --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. Section 2 lists every review item with its behaviour walk-through, and section 3 every potential bug with its trigger, impact and confirming question or test (R-023 to R-026). A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
 
 
 > **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
@@ -50,9 +50,10 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 6. Compare with the standards
 - [ ] 7. Compare with commercial practice (rules: R-004, R-015)
 - [ ] 8. Review the technical areas (rules: R-002)
+- [ ] 8b. Review item by item and hunt potential bugs (rules: R-023, R-024, R-025)
 - [ ] 9. Score
 - [ ] 10. Write the report and check it (rules: R-013, F-001, F-002)
-- [ ] 11. Verify against the rules and report (rules: R-002, R-003, R-012, R-013, R-014)
+- [ ] 11. Verify against the rules and report (rules: R-002, R-003, R-012, R-013, R-014, R-023 to R-026)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -131,6 +132,23 @@ documentation and traceability, integration effort and bring-up.
 For each area: what the specification states, what a good design needs, the gap, the risk, and
 the action. A gap with no evidence from the specification is not a finding (R-002).
 
+### 8b. Review item by item and hunt potential bugs
+
+Read [reference/vlsit_item_review_guide.md](reference/vlsit_item_review_guide.md). Split the
+confirmed review list into numbered items (`RI-NN`), one per function, FSM, interface, CSR group,
+counter, reset, parameter range and performance target (R-023). For each item:
+
+1. Read every section, table, figure and waveform that defines it.
+2. Write a step-by-step walk-through of the behaviour the specification defines at reset, in the
+   normal flow, under back-pressure, with simultaneous events, at boundary values and on error
+   paths, naming each step the specification leaves undecided; analyse any RTL or pseudo-code the
+   specification gives for the item the same way (R-024).
+3. Hunt the specification defects that would become RTL bugs through the categories of the guide.
+   Record each as a `PB-NN` with its locator, trigger, the behaviour the specification allows,
+   the expected behaviour, impact, severity, confidence (`FACT` or `INFERENCE`) and the question,
+   clause or test that would confirm it (R-025).
+4. Give the item its result `pass`, `issue` or `not-assessable` and the related PB and F IDs.
+
 ### 9. Score
 
 Fill `scorecard.json` against [reference/vlsit_scorecard_schema.md](reference/vlsit_scorecard_schema.md)
@@ -160,8 +178,9 @@ severity, an unlabelled statement and a leftover placeholder. Fix and re-run unt
 ### 11. Verify against the rules and report
 
 Check every rule ID of [rule.md](rule.md): R-002, R-003, R-012, R-013 and R-014 through the two
-script results, the rest by reading the report. Then report to the user, in their language: the
-input reviewed, the confirmed review list, the verdict and the score, the five most important
+script results, R-023 to R-026 through `vlsit_review_report.py check`, the rest by reading the report. Then report to the user, in their language: the
+input reviewed, the confirmed review list, the verdict and the score, the number of review items with their results, the potential bugs
+with their severity and confidence, the five most important
 findings, what could not be assessed and why, and where the files are.
 
 ## Scripts
@@ -172,6 +191,8 @@ findings, what could not be assessed and why, and where the files are.
 | [`scripts/vlsit_spec_inventory.py`](scripts/vlsit_spec_inventory.py) | Step 4: extract the facts and the traceability matrix from the specification |
 | [`scripts/vlsit_scorecard.py`](scripts/vlsit_scorecard.py) | Step 9: compute the weighted score, the verdict and the Markdown scorecard |
 | [`scripts/vlsit_report_check.py`](scripts/vlsit_report_check.py) | Step 10 and after any edit of the report |
+| [`scripts/vlsit_review_report.py`](scripts/vlsit_review_report.py) | Final report `vlsit_spec_<date>.md`: `build` creates it, `check` verifies the review items, the potential bugs and the verdict and fix proposal of every finding |
+| [`tests/vlsit_test_review_report.py`](tests/vlsit_test_review_report.py) | After changing `vlsit_review_report.py` |
 
 ## Reference
 
@@ -181,6 +202,7 @@ findings, what could not be assessed and why, and where the files are.
 | [reference/vlsit_standards_catalog.md](reference/vlsit_standards_catalog.md) | Step 6: the standards, their revisions and how to cite a clause |
 | [reference/vlsit_market_reference_ips.md](reference/vlsit_market_reference_ips.md) | Step 7: public facts about commercial blocks, with date and source |
 | [reference/vlsit_scorecard_schema.md](reference/vlsit_scorecard_schema.md) | Step 9: the areas, the weights, the score meaning and the verdict thresholds |
+| [reference/vlsit_item_review_guide.md](reference/vlsit_item_review_guide.md) | Step 8b: building the review items, walking through the specified behaviour and hunting potential bugs |
 | [reference/vlsit_report_template.md](reference/vlsit_report_template.md) | Step 10: the report skeleton and the bilingual block layout |
 
 ## Environment

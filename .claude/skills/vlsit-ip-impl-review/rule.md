@@ -17,6 +17,7 @@ Each rule has a permanent ID (R-NNN) that is never reused or renumbered.
 | Technical review | R-007 .. R-011 | 5 |
 | Report | R-012 .. R-018 | 7 |
 | Implementation evidence | R-019 .. R-029 | 11 |
+| Item-by-item review and potential bugs | R-030 .. R-033 | 4 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## Evidence and truth
@@ -219,3 +220,25 @@ MUST draw the deterministic audit sample with `vlsit_review_gate.py sample`, jud
 MUST analyse in depth at most the first ten findings of each group, aggregate the rest by root cause, and ask the user before analysing more (rule R-003).
 - Why: the deep analysis cost is linear in the findings and its value falls after the first few of a group.
 - Check: the report states how many findings were traced and how many are aggregated.
+
+## Item-by-item review and potential bugs
+
+### R-030 Item-by-item review
+MUST split the review into numbered review items (`RI-NN`) derived from the features, functions, FSMs, interfaces, CSRs, counters, resets and parameters the specification states, cover every requirement of the consistency matrix with at least one item, and give each item a result of `pass`, `issue` or `not-assessable`.
+- Why: a review written by area can skip a function without anyone noticing, while a list of items shows each point that was checked and each point that was not.
+- Check: `vlsit_review_report.py check` fails a report without a `### RI-NN` item or an item without its result; the matrix check of R-025 covers the requirements.
+
+### R-031 RTL behaviour analysis per item
+MUST read every RTL construct an item involves (always blocks, assigns, instances and the signals they drive), cite it as `<file>.sv:<line>`, and write a step-by-step analysis of what the code does at reset, in the normal flow, under back-pressure, with simultaneous events, at boundary values and on error paths, derived from the code and compared with the expected behaviour.
+- Why: a port or FSM-name match says nothing about what the logic does in a corner case, and a description copied from the specification hides exactly the difference the review exists to find.
+- Check: `vlsit_review_report.py check` fails an item without an RTL location or with a behaviour analysis shorter than 150 characters; manual - the analysis follows the code, not the specification text.
+
+### R-032 Potential-bug hunt
+MUST hunt for potential bugs in every item through the categories of `reference/vlsit_item_review_guide.md` (FSM, handshake, counters, width, FIFO, CSR, reset, clock crossing, combinational logic, parameters, error handling), and record each as a `PB-NN` with its RTL location, the trigger scenario, the behaviour, the expected behaviour, the impact, the severity, the confidence `FACT` or `INFERENCE`, and the test, assertion or formal property that would confirm it.
+- Why: the bugs that escape to silicon are the ones no existing test reaches, and only a reviewer who looks for the failing scenario finds them before tapeout.
+- Check: `vlsit_review_report.py check` fails a potential bug with a missing field, an explanation too short, no RTL location or no confidence label.
+
+### R-033 Review points and potential bugs in the report
+MUST write in the final report a "Review items" section with every item and a "Potential bugs" section with every potential bug, or the statement "No potential bug found" with its reason, linking each issue item to its PB or F IDs and each potential bug to at least one item, and explaining each in enough detail for the designer to reproduce and judge it without rereading the RTL.
+- Why: a reader who sees only the findings cannot tell what was checked and passed, and a potential bug without its scenario and impact cannot be prioritised.
+- Check: `vlsit_review_report.py check` fails a missing section, an issue item without a related ID, an undefined ID and a potential bug that no item refers to.

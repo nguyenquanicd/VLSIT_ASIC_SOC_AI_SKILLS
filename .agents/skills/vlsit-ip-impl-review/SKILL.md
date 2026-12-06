@@ -35,7 +35,7 @@ Vietnamese (R-013).
 | `run_report.md` | what was reviewed, the approved test plan, what could not be assessed |
 
 
-> **Final report.** Write the dated file `vlsit_impl_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review impl --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
+> **Final report.** Write the dated file `vlsit_impl_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review impl --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. Section 2 lists every review item with its RTL location and behaviour analysis, and section 3 every potential bug with its trigger, impact and confirming test (R-030 to R-033). A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
 
 
 > **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
@@ -52,11 +52,12 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 5. Inventory the RTL
 - [ ] 6. Cross-check the static contract (rules: R-020)
 - [ ] 7. Cross-check the behaviour (rules: R-021, R-025)
+- [ ] 7b. Review item by item and hunt potential bugs (rules: R-030, R-031, R-032)
 - [ ] 8. Review the artefacts (rules: R-022, R-023)
 - [ ] 9. Propose additional tests and get approval (rules: R-024)
 - [ ] 10. Analyse and score
 - [ ] 11. Write the report and the matrix (rules: R-013, R-025)
-- [ ] 12. Verify against the rules and report (rules: R-020, R-022, R-023, R-025, R-013, R-014)
+- [ ] 12. Verify against the rules and report (rules: R-020, R-022, R-023, R-025, R-030 to R-033, R-013, R-014)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -125,6 +126,26 @@ Write the matrix as you go: every requirement of `inventory.json` gets one row o
 the columns of [reference/vlsit_findings_schema.md](reference/vlsit_findings_schema.md). Step 11
 checks the matrix, and a requirement without a row fails the review (R-025).
 
+### 7b. Review item by item and hunt potential bugs
+
+Read [reference/vlsit_item_review_guide.md](reference/vlsit_item_review_guide.md). Split the
+review into numbered items (`RI-NN`), one per function, FSM, interface, CSR group, counter, reset
+and parameter range the specification states, so that every matrix requirement belongs to an
+item (R-030). For each item:
+
+1. Open every RTL construct involved and cite it as `<file>.sv:<line>-<line>`.
+2. Write a step-by-step analysis of what the code does at reset, in the normal flow, under
+   back-pressure, with simultaneous events, at boundary values and on error paths, derived from
+   the code, and compare it with the expected behaviour (R-031).
+3. Hunt potential bugs through the categories of the guide. Record each as a `PB-NN` with its
+   location, trigger, behaviour, expected behaviour, impact, severity, confidence (`FACT` or
+   `INFERENCE`) and the test, assertion or formal property that would confirm it (R-032). An
+   `INFERENCE` bug goes into the test plan of step 9.
+4. Give the item its result `pass`, `issue` or `not-assessable` and the related PB and F IDs.
+
+`scripts/vlsit_rtl_deep_check.py` helps with the structural categories; its output is an input
+to the analysis, not a substitute for it.
+
 ### 8. Review the artefacts
 
 ```powershell
@@ -173,10 +194,10 @@ severity, a requirement missing from the matrix and a placeholder. Re-run until 
 
 ### 12. Verify against the rules and report
 
-Check every rule ID of [rule.md](rule.md): R-020, R-022, R-023 and R-025 through the script
+Check every rule ID of [rule.md](rule.md): R-020, R-022, R-023, R-025 and R-030 to R-033 through the script
 results, R-013 and R-014 through the report check, the rest by reading the report. Report to the
 user: the artefacts reviewed and their dates, the static and behaviour mismatches, the verdict,
-the five most important findings with their owner, the approved test plan and its result, and what
+the number of review items with their results, the potential bugs with their severity and confidence, the five most important findings with their owner, the approved test plan and its result, and what
 could not be assessed.
 
 ## Scripts
@@ -191,7 +212,8 @@ could not be assessed.
 | [`scripts/vlsit_scorecard.py`](scripts/vlsit_scorecard.py) | Step 10: the weighted score and verdict |
 | [`scripts/vlsit_report_check.py`](scripts/vlsit_report_check.py) | Step 11 and after any edit of the report |
 | [`scripts/vlsit_rtl_deep_check.py`](scripts/vlsit_rtl_deep_check.py) | RTL analysis: latch, missing case default, blocking assignment in always_ff, multiple drivers, reset without a synchroniser |
-| [`scripts/vlsit_review_report.py`](scripts/vlsit_review_report.py) | Final report `vlsit_impl_<date>.md`: `build` creates it, `check` verifies the verdict and fix proposal of every finding |
+| [`scripts/vlsit_review_report.py`](scripts/vlsit_review_report.py) | Final report `vlsit_impl_<date>.md`: `build` creates it, `check` verifies the review items, the potential bugs and the verdict and fix proposal of every finding |
+| [`tests/vlsit_test_review_report.py`](tests/vlsit_test_review_report.py) | After changing `vlsit_review_report.py` |
 
 ## Reference
 
@@ -201,6 +223,7 @@ could not be assessed.
 | [reference/vlsit_standards_catalog.md](reference/vlsit_standards_catalog.md) | Step 7: the standard and the clause behind each behaviour rule |
 | [reference/vlsit_scorecard_schema.md](reference/vlsit_scorecard_schema.md) | Step 10: areas, weights, score meaning and verdict |
 | [reference/vlsit_findings_schema.md](reference/vlsit_findings_schema.md) | Step 11: the shape of `findings.json` and the matrix columns |
+| [reference/vlsit_item_review_guide.md](reference/vlsit_item_review_guide.md) | Step 7b: building the review items, analysing the RTL behaviour and hunting potential bugs |
 | [reference/vlsit_report_template.md](reference/vlsit_report_template.md) | Step 11: the bilingual report and matrix skeleton |
 | [reference/vlsit_market_reference_ips.md](reference/vlsit_market_reference_ips.md) | Step 10, only if the market position area is scored |
 

@@ -30,6 +30,12 @@ dụng, tính năng, chức năng, giao diện, clocking, tính khả thi, hiệ
 verification so với chuẩn và thực tiễn thương mại, xuất báo cáo Markdown song ngữ (EN/VI) có
 chấm điểm, các finding có số và vị trí, kèm kết luận.
 
+## Item-by-item review and potential bugs / Review từng mục và bug tiềm tàng
+
+**EN** — The review is split into numbered items (`RI-NN`), one per function, FSM, interface, CSR group, counter, reset, parameter range and performance target. For each item the skill walks step by step through the behaviour the specification defines (reset, normal flow, back-pressure, simultaneous events, boundary values, error paths), names every step the specification leaves undecided, and hunts the defects that would become RTL bugs: missing cases, contradictions, ambiguity, deadlock, width and range, ordering, CSR races, timing feasibility and standard compliance. The final report `vlsit_spec_<date>.md` has a "Review items" section and a "Potential bugs" section; each potential bug (`PB-NN`) states its trigger, the behaviour the specification allows, the expected behaviour, impact, severity, `FACT` or `INFERENCE`, and the question or test that would confirm it (R-023 to R-026, checked by `vlsit_review_report.py check`). See [reference/vlsit_item_review_guide.md](reference/vlsit_item_review_guide.md).
+
+**VI** — Review được chia thành các mục đánh số (`RI-NN`): mỗi chức năng, FSM, interface, nhóm CSR, counter, reset, dải parameter và mục tiêu hiệu năng là một mục. Với từng mục, skill đi từng bước qua hành vi mà đặc tả định nghĩa (reset, luồng bình thường, back-pressure, sự kiện đồng thời, giá trị biên, đường lỗi), chỉ ra mọi bước đặc tả chưa quyết định, và tìm các lỗi đặc tả sẽ thành bug RTL: thiếu trường hợp, mâu thuẫn, mơ hồ, deadlock, độ rộng và dải giá trị, thứ tự, race CSR, khả thi timing và tuân thủ chuẩn. Báo cáo cuối `vlsit_spec_<date>.md` có mục "Review items" và mục "Potential bugs"; mỗi bug tiềm tàng (`PB-NN`) nêu kịch bản kích hoạt, hành vi đặc tả cho phép, hành vi đúng, ảnh hưởng, mức độ, `FACT` hay `INFERENCE`, và câu hỏi hoặc test để xác nhận (R-023 đến R-026, kiểm bằng `vlsit_review_report.py check`).
+
 ## Requirement
 
 **EN** — Python 3.8 or later, standard library only. Optional web search for the commercial

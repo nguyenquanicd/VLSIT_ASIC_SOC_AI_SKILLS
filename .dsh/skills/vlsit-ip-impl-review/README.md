@@ -31,6 +31,12 @@ requirement-to-RTL-to-test consistency matrix and a verdict.
 và synthesis, xuất báo cáo song ngữ (EN/VI) có chấm điểm, ma trận nhất quán
 requirement→RTL→test và kết luận.
 
+## Item-by-item review and potential bugs / Review từng mục và bug tiềm tàng
+
+**EN** — The review is split into numbered items (`RI-NN`), one per function, FSM, interface, CSR group, counter, reset and parameter range, covering every requirement of the consistency matrix. For each item the skill opens every RTL construct involved (always blocks, assigns, instances), cites it as `<file>.sv:<line>`, and writes a step-by-step analysis of what the code does at reset, in the normal flow, under back-pressure, with simultaneous events, at boundary values and on error paths, derived from the code and compared with the specification. It then hunts potential bugs by category: FSM, handshake, counters and wrap, width and sign, FIFO, CSR races, reset, clock crossing, combinational logic, parameters and error handling. The final report `vlsit_impl_<date>.md` has a "Review items" section and a "Potential bugs" section; each potential bug (`PB-NN`) states its RTL location, trigger, behaviour, expected behaviour, impact, severity, `FACT` or `INFERENCE`, and the test, assertion or formal property that would confirm it (R-030 to R-033, checked by `vlsit_review_report.py check`). See [reference/vlsit_item_review_guide.md](reference/vlsit_item_review_guide.md).
+
+**VI** — Review được chia thành các mục đánh số (`RI-NN`): mỗi chức năng, FSM, interface, nhóm CSR, counter, reset và dải parameter là một mục, phủ mọi requirement của consistency matrix. Với từng mục, skill mở mọi đoạn RTL liên quan (always block, assign, instance), dẫn `<file>.sv:<line>`, và viết phân tích từng bước code làm gì khi reset, trong luồng bình thường, khi back-pressure, khi có sự kiện đồng thời, ở giá trị biên và trên đường lỗi, rút ra từ chính code rồi so với đặc tả. Sau đó skill tìm bug tiềm tàng theo nhóm: FSM, handshake, counter và tràn, độ rộng và dấu, FIFO, race CSR, reset, clock crossing, logic tổ hợp, parameter và xử lý lỗi. Báo cáo cuối `vlsit_impl_<date>.md` có mục "Review items" và mục "Potential bugs"; mỗi bug tiềm tàng (`PB-NN`) nêu vị trí RTL, kịch bản kích hoạt, hành vi, hành vi đúng, ảnh hưởng, mức độ, `FACT` hay `INFERENCE`, và test, assertion hoặc formal property để xác nhận (R-030 đến R-033, kiểm bằng `vlsit_review_report.py check`).
+
 ## Requirement
 
 **EN** — Python 3.8 or later, standard library only. Optional Verilator, slang, Yosys or Icarus
