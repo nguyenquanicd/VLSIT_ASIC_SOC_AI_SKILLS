@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="700" viewBox="0 0 1920 700" font-family="Helvetica, Arial, sans-serif" font-size="11">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs>
+<rect x="0" y="0" width="1920" height="700" fill="#FFFFFF"/>
+<rect x="40" y="10" width="1840" height="30" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="960.0" y="29.0" text-anchor="middle" font-weight="bold">How one system run gets its verdict (env/run_system.py) and how a suite is summarised (env/run_system_suite.py)</text>
+<rect x="520" y="60" width="520" height="60" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="780.0" y="94.0" text-anchor="middle">Build: verilator --binary --timing; timeout 1200 s; needs &gt;= 2 GiB free disk</text>
+<rect x="40" y="150" width="400" height="80" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="240.0" y="180.5" text-anchor="middle">Test checks: chk(cond, what)</text>
+<text x="240.0" y="194.0" text-anchor="middle">prints FAIL [case] what; final line</text>
+<text x="240.0" y="207.5" text-anchor="middle">TB PASS|TB FAIL: N checks, E errors</text>
+<rect x="40" y="250" width="400" height="80" fill="#F8CECC" stroke="#000" stroke-width="1"/>
+<text x="240.0" y="280.5" text-anchor="middle">Bus monitor (final)</text>
+<text x="240.0" y="294.0" text-anchor="middle">TB FAIL [BUSMON] ... per finding</text>
+<text x="240.0" y="307.5" text-anchor="middle">BUSMON SUMMARY ... fail=K</text>
+<rect x="40" y="350" width="400" height="80" fill="#F8CECC" stroke="#000" stroke-width="1"/>
+<text x="240.0" y="380.5" text-anchor="middle">Bus scoreboard</text>
+<text x="240.0" y="394.0" text-anchor="middle">TB FAIL [BUSMON-SB] per unmatched frame</text>
+<text x="240.0" y="407.5" text-anchor="middle">BUSMON-SB SUMMARY ... unmatched=U</text>
+<rect x="40" y="450" width="400" height="80" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="240.0" y="487.2" text-anchor="middle">Simulator process</text>
+<text x="240.0" y="500.8" text-anchor="middle">exit code; timeout VLSIT_SIM_TIMEOUT_S (1800 s)</text>
+<rect x="520" y="140" width="520" height="400" fill="#E1D5E7" stroke="#000" stroke-width="2"/>
+<text x="780.0" y="156.0" text-anchor="middle" font-weight="bold">Pass rule (run_system.py) - all must hold</text>
+<rect x="540" y="180" width="480" height="56" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="780.0" y="212.0" text-anchor="middle">1. simulator exit code 0</text>
+<rect x="540" y="250" width="480" height="56" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="780.0" y="282.0" text-anchor="middle">2. "TB PASS: N checks, 0 errors" with N &gt; 0</text>
+<rect x="540" y="320" width="480" height="56" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="780.0" y="352.0" text-anchor="middle">3. no "TB FAIL" anywhere in run.log</text>
+<rect x="540" y="390" width="480" height="56" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="780.0" y="422.0" text-anchor="middle">4. a "BUSMON SUMMARY: ... fail=0" line</text>
+<rect x="540" y="460" width="480" height="56" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="780.0" y="492.0" text-anchor="middle">5. a "BUSMON-SB SUMMARY: ... unmatched=0" line</text>
+<rect x="1120" y="60" width="360" height="480" fill="#E1D5E7" stroke="#000" stroke-width="1"/>
+<text x="1300.0" y="250.0" text-anchor="middle">status in receipt.json</text>
+<text x="1300.0" y="263.5" text-anchor="middle"></text>
+<text x="1300.0" y="277.0" text-anchor="middle">pass</text>
+<text x="1300.0" y="290.5" text-anchor="middle">simulation_failed</text>
+<text x="1300.0" y="304.0" text-anchor="middle">build_failed</text>
+<text x="1300.0" y="317.5" text-anchor="middle">build_timeout</text>
+<text x="1300.0" y="331.0" text-anchor="middle">simulation_timeout</text>
+<text x="1300.0" y="344.5" text-anchor="middle"></text>
+<text x="1300.0" y="358.0" text-anchor="middle">console: RESULT: top status checks= n run= id</text>
+<rect x="1560" y="60" width="320" height="220" fill="#E1D5E7" stroke="#000" stroke-width="1"/>
+<text x="1566.0" y="147.0" text-anchor="start">receipt.json</text>
+<text x="1566.0" y="160.5" text-anchor="start">run_id, build / run argv, environment, test and</text>
+<text x="1566.0" y="174.0" text-anchor="start">filelist SHA-256, timeouts, exit codes, elapsed,</text>
+<text x="1566.0" y="187.5" text-anchor="start">busmon, busmon_sb, checks, resource_usage (its</text>
+<text x="1566.0" y="201.0" text-anchor="start">waveform field is a constant "not_captured")</text>
+<rect x="1560" y="320" width="320" height="220" fill="#E1D5E7" stroke="#000" stroke-width="1"/>
+<text x="1566.0" y="407.0" text-anchor="start">run_system_suite.py @system_tests.txt</text>
+<text x="1566.0" y="420.5" text-anchor="start">serial; per build: log, receipt; deletes build</text>
+<text x="1566.0" y="434.0" text-anchor="start">intermediates; summary.json row per build; exit 0</text>
+<text x="1566.0" y="447.5" text-anchor="start">only if every row is pass</text>
+<text x="1566.0" y="461.0" text-anchor="start">(make system-all)</text>
+<rect x="40" y="580" width="1840" height="90" fill="#EEEEEE" stroke="#000" stroke-width="1"/>
+<text x="46.0" y="622.2" text-anchor="start">What the rule does not catch: a test whose checks are too weak still passes (N &gt; 0 is the only strength requirement); the scoreboard does not report requested frames that never appeared; the watches DCLS_WATCH / HELD_WATCH are printed but not judged; the monitor excuses coding findings during an</text>
+<text x="46.0" y="635.8" text-anchor="start">injection episode or an allowance. Section 9 of the DV specification lists these limits.</text>
+<line x1="440.0" y1="190.0" x2="520.0" y2="190.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="440.0" y1="290.0" x2="520.0" y2="290.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="440.0" y1="390.0" x2="520.0" y2="390.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="440.0" y1="490.0" x2="520.0" y2="490.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="1040.0" y1="90.0" x2="1120.0" y2="90.0" stroke="#000000" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arr)"/>
+<rect x="1063.0" y="80.0" width="34.0" height="14" fill="#FFFFFF"/>
+<text x="1080.0" y="91.0" text-anchor="middle" font-size="10">error</text>
+<line x1="1040.0" y1="340.0" x2="1120.0" y2="340.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="1057.4" y="330.0" width="45.2" height="14" fill="#FFFFFF"/>
+<text x="1080.0" y="341.0" text-anchor="middle" font-size="10">verdict</text>
+<line x1="1480.0" y1="170.0" x2="1560.0" y2="170.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="1480.0" y1="430.0" x2="1560.0" y2="430.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+</svg>

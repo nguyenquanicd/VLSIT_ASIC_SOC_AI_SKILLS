@@ -1,0 +1,343 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1390" viewBox="0 0 1920 1390" font-family="Helvetica, Arial, sans-serif" font-size="11">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs>
+<rect x="0" y="0" width="1920" height="1390" fill="#FFFFFF"/>
+<rect x="40" y="10" width="1840" height="30" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="960.0" y="29.0" text-anchor="middle" font-weight="bold">System simulation environment (verification/env/system, verification/tests/system) - one Verilator build per test; colours: blue test layer, orange DUT, green independent reference, red checker</text>
+<rect x="40" y="60" width="600" height="95" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="340.0" y="84.5" text-anchor="middle">Test layer: tests/system/tb_sys_NAME.sv</text>
+<text x="340.0" y="98.0" text-anchor="middle">62 sources; 62 builds in env/system_tests.txt (+ tb_sys_bfm, tb_sys_bfm5, tb_sys_rand_big outside</text>
+<text x="340.0" y="111.5" text-anchor="middle">the list)</text>
+<text x="340.0" y="125.0" text-anchor="middle">header: purpose, checks, requirements; case_begin / chk / case_end; prints TB PASS|TB FAIL: N</text>
+<text x="340.0" y="138.5" text-anchor="middle">checks, E errors</text>
+<rect x="40" y="190" width="290" height="80" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="185.0" y="213.8" text-anchor="middle">sys_err_env.svh</text>
+<text x="185.0" y="227.2" text-anchor="middle">SOF-counted injector: kind 1 force recessive,</text>
+<text x="185.0" y="240.8" text-anchor="middle">2 force dominant, 3 flip; inj_left, inj_off,</text>
+<text x="185.0" y="254.2" text-anchor="middle">inj_len 400 ns; reopen, pat</text>
+<rect x="350" y="190" width="290" height="80" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="495.0" y="220.5" text-anchor="middle">sys_rx_env.svh</text>
+<text x="495.0" y="234.0" text-anchor="middle">put_sf, put_ef, cfg_rx, pop_fifo; RAM map SF</text>
+<text x="495.0" y="247.5" text-anchor="middle">0x0, EF 0x10, FIFO0 0x40, FIFO1 0x400</text>
+<rect x="670" y="60" width="1210" height="210" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="676.0" y="128.5" text-anchor="start">sys_env.svh (included in every test)</text>
+<text x="676.0" y="142.0" text-anchor="start"></text>
+<text x="676.0" y="155.5" text-anchor="start">instances: n0, n1, n2 (can_node, CAN_RST_DLY 0 / 37 / 81), bfm (can_bfm, DEV = BFM_DEV), bus (can_bus, D0..D3)</text>
+<text x="676.0" y="169.0" text-anchor="start">verdict: case_begin(id, title), chk(cond, what), case_end()</text>
+<text x="676.0" y="182.5" text-anchor="start">node wrappers: n_configure (also bus.mon.cfg_node), n_put_tx, n_tx_request, n_apb_write / read, n_rx0_pop, n_wait_tx_done, n_ecnt</text>
+<text x="676.0" y="196.0" text-anchor="start">frame helpers: frame_t, mk_std, mk_ext, mk_fd, rand_data, dlc_bytes, check_rx, send_frame (put, request, wait 3 ms, chk), expect_rx, expect_rx_empty, frames_on_bus</text>
+<text x="676.0" y="209.5" text-anchor="start">monitor set-up: cfg_clock (largest node deviation); scoreboard sb_process, sb_allow_unmatched(why)</text>
+<rect x="40" y="310" width="440" height="420" fill="#F5F5F5" stroke="#000" stroke-width="2"/>
+<text x="260.0" y="326.0" text-anchor="middle" font-weight="bold">can_node N0 (env/system/can_node.sv)</text>
+<rect x="52" y="342" width="160" height="92" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="132.0" y="358.2" text-anchor="middle">APB driver tasks</text>
+<text x="132.0" y="371.8" text-anchor="middle">apb_write / apb_read</text>
+<text x="132.0" y="385.2" text-anchor="middle">(wait pready)</text>
+<text x="132.0" y="398.8" text-anchor="middle">configure, poll_sts,</text>
+<text x="132.0" y="412.2" text-anchor="middle">tx_request, rx0_pop,</text>
+<text x="132.0" y="425.8" text-anchor="middle">wait_tx_done, read_ecnt</text>
+<rect x="52" y="446" width="160" height="78" fill="#D5E8D4" stroke="#000" stroke-width="1"/>
+<text x="132.0" y="468.8" text-anchor="middle">Message RAM model</text>
+<text x="132.0" y="482.2" text-anchor="middle">16K x 32, byte enable</text>
+<text x="132.0" y="495.8" text-anchor="middle">ack after random 0..3</text>
+<text x="132.0" y="509.2" text-anchor="middle">+ ram_extra clocks</text>
+<rect x="52" y="536" width="160" height="78" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="132.0" y="552.0" text-anchor="middle">clk_bus 10 ns</text>
+<text x="132.0" y="565.5" text-anchor="middle">(bus_clk_en)</text>
+<text x="132.0" y="579.0" text-anchor="middle">clk_can half 12.5375 ns</text>
+<text x="132.0" y="592.5" text-anchor="middle">bus reset 100 ns,</text>
+<text x="132.0" y="606.0" text-anchor="middle">CAN reset +0 ns</text>
+<rect x="236" y="360" width="130" height="254" fill="#FFE6CC" stroke="#000" stroke-width="1"/>
+<text x="301.0" y="423.5" text-anchor="middle">DUT</text>
+<text x="301.0" y="437.0" text-anchor="middle">m_canfd_top</text>
+<text x="301.0" y="450.5" text-anchor="middle"></text>
+<text x="301.0" y="464.0" text-anchor="middle">parameters from</text>
+<text x="301.0" y="477.5" text-anchor="middle">build defines:</text>
+<text x="301.0" y="491.0" text-anchor="middle">TS_W_N, TS_EXT_N,</text>
+<text x="301.0" y="504.5" text-anchor="middle">TT_EN_N, SAF_LOCK_N,</text>
+<text x="301.0" y="518.0" text-anchor="middle">SAF_MASK_N,</text>
+<text x="301.0" y="531.5" text-anchor="middle">IRQ_INJ_N,</text>
+<text x="301.0" y="545.0" text-anchor="middle">DCLS_HELD_N,</text>
+<text x="301.0" y="558.5" text-anchor="middle">TXH_PIPE_N0</text>
+<rect x="384" y="440" width="84" height="90" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="426.0" y="462.0" text-anchor="middle">o_can_tx</text>
+<text x="426.0" y="475.5" text-anchor="middle">i_can_rx</text>
+<text x="426.0" y="489.0" text-anchor="middle">o_irq_0/1</text>
+<text x="426.0" y="502.5" text-anchor="middle">clk stop,</text>
+<text x="426.0" y="516.0" text-anchor="middle">wake</text>
+<rect x="52" y="626" width="314" height="92" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="58.0" y="649.0" text-anchor="start">Test knobs: ts_ext, tt_evt, saf_inj, dma_ack_rx0,</text>
+<text x="58.0" y="662.5" text-anchor="start">mram_err_cor / unc, stop_req, trcv_wake. Ties:</text>
+<text x="58.0" y="676.0" text-anchor="start">i_can_rx_b 1, DMA acks rx1 / tx / txe 0.</text>
+<text x="58.0" y="689.5" text-anchor="start">Watches (printed, not judged): DCLS_WATCH,</text>
+<text x="58.0" y="703.0" text-anchor="start">HELD_WATCH</text>
+<rect x="500" y="310" width="440" height="420" fill="#F5F5F5" stroke="#000" stroke-width="2"/>
+<text x="720.0" y="326.0" text-anchor="middle" font-weight="bold">can_node N1 (env/system/can_node.sv)</text>
+<rect x="512" y="342" width="160" height="92" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="592.0" y="358.2" text-anchor="middle">APB driver tasks</text>
+<text x="592.0" y="371.8" text-anchor="middle">apb_write / apb_read</text>
+<text x="592.0" y="385.2" text-anchor="middle">(wait pready)</text>
+<text x="592.0" y="398.8" text-anchor="middle">configure, poll_sts,</text>
+<text x="592.0" y="412.2" text-anchor="middle">tx_request, rx0_pop,</text>
+<text x="592.0" y="425.8" text-anchor="middle">wait_tx_done, read_ecnt</text>
+<rect x="512" y="446" width="160" height="78" fill="#D5E8D4" stroke="#000" stroke-width="1"/>
+<text x="592.0" y="468.8" text-anchor="middle">Message RAM model</text>
+<text x="592.0" y="482.2" text-anchor="middle">16K x 32, byte enable</text>
+<text x="592.0" y="495.8" text-anchor="middle">ack after random 0..3</text>
+<text x="592.0" y="509.2" text-anchor="middle">+ ram_extra clocks</text>
+<rect x="512" y="536" width="160" height="78" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="592.0" y="552.0" text-anchor="middle">clk_bus 10 ns</text>
+<text x="592.0" y="565.5" text-anchor="middle">(bus_clk_en)</text>
+<text x="592.0" y="579.0" text-anchor="middle">clk_can half 12.5 ns</text>
+<text x="592.0" y="592.5" text-anchor="middle">bus reset 100 ns,</text>
+<text x="592.0" y="606.0" text-anchor="middle">CAN reset +37 ns</text>
+<rect x="696" y="360" width="130" height="254" fill="#FFE6CC" stroke="#000" stroke-width="1"/>
+<text x="761.0" y="423.5" text-anchor="middle">DUT</text>
+<text x="761.0" y="437.0" text-anchor="middle">m_canfd_top</text>
+<text x="761.0" y="450.5" text-anchor="middle"></text>
+<text x="761.0" y="464.0" text-anchor="middle">parameters from</text>
+<text x="761.0" y="477.5" text-anchor="middle">build defines:</text>
+<text x="761.0" y="491.0" text-anchor="middle">TS_W_N, TS_EXT_N,</text>
+<text x="761.0" y="504.5" text-anchor="middle">TT_EN_N, SAF_LOCK_N,</text>
+<text x="761.0" y="518.0" text-anchor="middle">SAF_MASK_N,</text>
+<text x="761.0" y="531.5" text-anchor="middle">IRQ_INJ_N,</text>
+<text x="761.0" y="545.0" text-anchor="middle">DCLS_HELD_N,</text>
+<text x="761.0" y="558.5" text-anchor="middle">TXH_PIPE_N1</text>
+<rect x="844" y="440" width="84" height="90" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="886.0" y="462.0" text-anchor="middle">o_can_tx</text>
+<text x="886.0" y="475.5" text-anchor="middle">i_can_rx</text>
+<text x="886.0" y="489.0" text-anchor="middle">o_irq_0/1</text>
+<text x="886.0" y="502.5" text-anchor="middle">clk stop,</text>
+<text x="886.0" y="516.0" text-anchor="middle">wake</text>
+<rect x="512" y="626" width="314" height="92" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="518.0" y="649.0" text-anchor="start">Test knobs: ts_ext, tt_evt, saf_inj, dma_ack_rx0,</text>
+<text x="518.0" y="662.5" text-anchor="start">mram_err_cor / unc, stop_req, trcv_wake. Ties:</text>
+<text x="518.0" y="676.0" text-anchor="start">i_can_rx_b 1, DMA acks rx1 / tx / txe 0.</text>
+<text x="518.0" y="689.5" text-anchor="start">Watches (printed, not judged): DCLS_WATCH,</text>
+<text x="518.0" y="703.0" text-anchor="start">HELD_WATCH</text>
+<rect x="960" y="310" width="440" height="420" fill="#F5F5F5" stroke="#000" stroke-width="2"/>
+<text x="1180.0" y="326.0" text-anchor="middle" font-weight="bold">can_node N2 (env/system/can_node.sv)</text>
+<rect x="972" y="342" width="160" height="92" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="1052.0" y="358.2" text-anchor="middle">APB driver tasks</text>
+<text x="1052.0" y="371.8" text-anchor="middle">apb_write / apb_read</text>
+<text x="1052.0" y="385.2" text-anchor="middle">(wait pready)</text>
+<text x="1052.0" y="398.8" text-anchor="middle">configure, poll_sts,</text>
+<text x="1052.0" y="412.2" text-anchor="middle">tx_request, rx0_pop,</text>
+<text x="1052.0" y="425.8" text-anchor="middle">wait_tx_done, read_ecnt</text>
+<rect x="972" y="446" width="160" height="78" fill="#D5E8D4" stroke="#000" stroke-width="1"/>
+<text x="1052.0" y="468.8" text-anchor="middle">Message RAM model</text>
+<text x="1052.0" y="482.2" text-anchor="middle">16K x 32, byte enable</text>
+<text x="1052.0" y="495.8" text-anchor="middle">ack after random 0..3</text>
+<text x="1052.0" y="509.2" text-anchor="middle">+ ram_extra clocks</text>
+<rect x="972" y="536" width="160" height="78" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="1052.0" y="552.0" text-anchor="middle">clk_bus 10 ns</text>
+<text x="1052.0" y="565.5" text-anchor="middle">(bus_clk_en)</text>
+<text x="1052.0" y="579.0" text-anchor="middle">clk_can half 12.4625 ns</text>
+<text x="1052.0" y="592.5" text-anchor="middle">bus reset 100 ns,</text>
+<text x="1052.0" y="606.0" text-anchor="middle">CAN reset +81 ns</text>
+<rect x="1156" y="360" width="130" height="254" fill="#FFE6CC" stroke="#000" stroke-width="1"/>
+<text x="1221.0" y="423.5" text-anchor="middle">DUT</text>
+<text x="1221.0" y="437.0" text-anchor="middle">m_canfd_top</text>
+<text x="1221.0" y="450.5" text-anchor="middle"></text>
+<text x="1221.0" y="464.0" text-anchor="middle">parameters from</text>
+<text x="1221.0" y="477.5" text-anchor="middle">build defines:</text>
+<text x="1221.0" y="491.0" text-anchor="middle">TS_W_N, TS_EXT_N,</text>
+<text x="1221.0" y="504.5" text-anchor="middle">TT_EN_N, SAF_LOCK_N,</text>
+<text x="1221.0" y="518.0" text-anchor="middle">SAF_MASK_N,</text>
+<text x="1221.0" y="531.5" text-anchor="middle">IRQ_INJ_N,</text>
+<text x="1221.0" y="545.0" text-anchor="middle">DCLS_HELD_N,</text>
+<text x="1221.0" y="558.5" text-anchor="middle">TXH_PIPE_N2</text>
+<rect x="1304" y="440" width="84" height="90" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="1346.0" y="462.0" text-anchor="middle">o_can_tx</text>
+<text x="1346.0" y="475.5" text-anchor="middle">i_can_rx</text>
+<text x="1346.0" y="489.0" text-anchor="middle">o_irq_0/1</text>
+<text x="1346.0" y="502.5" text-anchor="middle">clk stop,</text>
+<text x="1346.0" y="516.0" text-anchor="middle">wake</text>
+<rect x="972" y="626" width="314" height="92" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="978.0" y="649.0" text-anchor="start">Test knobs: ts_ext, tt_evt, saf_inj, dma_ack_rx0,</text>
+<text x="978.0" y="662.5" text-anchor="start">mram_err_cor / unc, stop_req, trcv_wake. Ties:</text>
+<text x="978.0" y="676.0" text-anchor="start">i_can_rx_b 1, DMA acks rx1 / tx / txe 0.</text>
+<text x="978.0" y="689.5" text-anchor="start">Watches (printed, not judged): DCLS_WATCH,</text>
+<text x="978.0" y="703.0" text-anchor="start">HELD_WATCH</text>
+<rect x="1420" y="310" width="460" height="420" fill="#D5E8D4" stroke="#000" stroke-width="2"/>
+<text x="1650.0" y="326.0" text-anchor="middle" font-weight="bold">Reference node can_bfm (env/system/can_bfm.sv), bus port 3</text>
+<text x="1650.0" y="339.5" text-anchor="middle" font-weight="bold">written from ISO 11898-1:2024, shares only can_iso_pkg with the monitor</text>
+<rect x="1432" y="360" width="210" height="96" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="1537.0" y="391.8" text-anchor="middle">Bit timing: TQ_NS 25, DEV</text>
+<text x="1537.0" y="405.2" text-anchor="middle">nominal 80 tq, SP 70, SJW 10</text>
+<text x="1537.0" y="418.8" text-anchor="middle">data 20/16/4 (2 Mbit/s)</text>
+<text x="1537.0" y="432.2" text-anchor="middle">or 8/6/2 (5 Mbit/s)</text>
+<rect x="1658" y="360" width="210" height="96" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="1763.0" y="391.8" text-anchor="middle">Engine: arbitration, bit error,</text>
+<text x="1763.0" y="405.2" text-anchor="middle">ACK as receiver, ACK error +</text>
+<text x="1763.0" y="418.8" text-anchor="middle">retry, error and overload flags,</text>
+<text x="1763.0" y="432.2" text-anchor="middle">F-16 nominal flag, resync</text>
+<rect x="1432" y="470" width="210" height="110" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="1537.0" y="508.8" text-anchor="middle">API: configure(data_mbit),</text>
+<text x="1537.0" y="522.2" text-anchor="middle">send(fd, ext, id, rtr, dlc, data,</text>
+<text x="1537.0" y="535.8" text-anchor="middle">brs, esi, flip), wait_done,</text>
+<text x="1537.0" y="549.2" text-anchor="middle">pop_rx; tx_log for the scoreboard</text>
+<rect x="1658" y="470" width="210" height="110" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="1763.0" y="495.2" text-anchor="middle">Knobs: ack_en, err_en,</text>
+<text x="1763.0" y="508.8" text-anchor="middle">err_passive, max_tx_tries 16,</text>
+<text x="1763.0" y="522.2" text-anchor="middle">early_sof</text>
+<text x="1763.0" y="535.8" text-anchor="middle">qualification only:</text>
+<text x="1763.0" y="549.2" text-anchor="middle">fault_flag_data_rate,</text>
+<text x="1763.0" y="562.8" text-anchor="middle">force_bit_error_at</text>
+<rect x="1432" y="594" width="436" height="124" fill="#EEEEEE" stroke="#000" stroke-width="1"/>
+<text x="1438.0" y="633.0" text-anchor="start">Not modelled: transmitter delay compensation (loop delay must stay</text>
+<text x="1438.0" y="646.5" text-anchor="start">below the data sample point), TEC / REC, error-passive state (test sets</text>
+<text x="1438.0" y="660.0" text-anchor="start">err_passive), bus-off, overload requests.</text>
+<text x="1438.0" y="673.5" text-anchor="start">Final line: BFM SUMMARY tx_ok tx_err arb_lost rx_ok rx_err flags</text>
+<text x="1438.0" y="687.0" text-anchor="start">ack_errors overloads</text>
+<rect x="40" y="780" width="1840" height="170" fill="#F5F5F5" stroke="#000" stroke-width="2"/>
+<text x="960.0" y="796.0" text-anchor="middle" font-weight="bold">Bus model can_bus (env/system/can_bus.sv)</text>
+<rect x="60" y="815" width="420" height="120" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="270.0" y="872.2" text-anchor="middle">Wired AND with forcing</text>
+<text x="270.0" y="885.8" text-anchor="middle">bus = ((tx0_d &amp; tx1_d &amp; tx2_d &amp; tx3_d) | inj_rec) &amp; ~inj_dom</text>
+<rect x="500" y="815" width="420" height="120" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="710.0" y="865.5" text-anchor="middle">Per-port one-way delay D0..D3 (BUS_D0..3 macros)</text>
+<text x="710.0" y="879.0" text-anchor="middle">rxN = bus &amp; ~rxdN, delayed per port</text>
+<text x="710.0" y="892.5" text-anchor="middle">(rx3 of the reference node has no rxd input)</text>
+<rect x="940" y="815" width="420" height="120" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="1150.0" y="858.8" text-anchor="middle">Disturbance inputs, driven by the tests and by the sys_err_env</text>
+<text x="1150.0" y="872.2" text-anchor="middle">injector</text>
+<text x="1150.0" y="885.8" text-anchor="middle">inj_dom, inj_rec (whole bus)</text>
+<text x="1150.0" y="899.2" text-anchor="middle">rxd0..rxd2 (receive pin of one node)</text>
+<rect x="1380" y="815" width="480" height="120" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="1620.0" y="865.5" text-anchor="middle">Edge recorder</text>
+<text x="1620.0" y="879.0" text-anchor="middle">frame closes after 18 us recessive; frame_count unbounded;</text>
+<text x="1620.0" y="892.5" text-anchor="middle">edges of the last 256 frames x 4096 kept; frames_on_bus()</text>
+<rect x="40" y="1000" width="1100" height="300" fill="#F8CECC" stroke="#000" stroke-width="2"/>
+<text x="590.0" y="1016.0" text-anchor="middle" font-weight="bold">Passive monitor can_bus_monitor (env/system/can_bus_monitor.sv, instance bus.mon) - reads only bus, inj_dom, inj_rec, rxd0..2</text>
+<rect x="60" y="1035" width="250" height="120" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="185.0" y="1072.0" text-anchor="middle">Sampler</text>
+<text x="185.0" y="1085.5" text-anchor="middle">tq 25 ns; nominal tn 2000, SP 1750, SJW</text>
+<text x="185.0" y="1099.0" text-anchor="middle">250 ns; data 2 / 5 Mbit/s</text>
+<text x="185.0" y="1112.5" text-anchor="middle">hard sync at SOF and in IFS; SJW resync;</text>
+<text x="185.0" y="1126.0" text-anchor="middle">clk_dev from cfg_clock</text>
+<rect x="325" y="1035" width="250" height="120" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="450.0" y="1078.8" text-anchor="middle">Decoders (can_iso_pkg)</text>
+<text x="450.0" y="1092.2" text-anchor="middle">iso_rx: ISO</text>
+<text x="450.0" y="1105.8" text-anchor="middle">rxn: non-ISO (not qualified)</text>
+<text x="450.0" y="1119.2" text-anchor="middle">the decoder without violations is kept</text>
+<rect x="590" y="1035" width="530" height="120" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="855.0" y="1078.8" text-anchor="middle">Checks 1..15: edge phase, data-phase off-grid edge, F-16 flag position, frame coding</text>
+<text x="855.0" y="1092.2" text-anchor="middle">(stuff, fixed stuff, form, CRC, stuff count), transmitter conformance, error flag</text>
+<text x="855.0" y="1105.8" text-anchor="middle">length, dominant run length, late flag, delimiter bits, overload in intermission /</text>
+<text x="855.0" y="1119.2" text-anchor="middle">after a valid frame, bit rate switch</text>
+<rect x="60" y="1170" width="515" height="115" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="66.0" y="1204.5" text-anchor="start">Excuse rule</text>
+<text x="66.0" y="1218.0" text-anchor="start">structural finding excused only while forced (inj_dom / inj_rec active or released &lt;</text>
+<text x="66.0" y="1231.5" text-anchor="start">2 tn ago);</text>
+<text x="66.0" y="1245.0" text-anchor="start">coding finding excused during an injection episode or a test allowance</text>
+<text x="66.0" y="1258.5" text-anchor="start">bus.mon.allow()</text>
+<rect x="590" y="1170" width="530" height="115" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="596.0" y="1204.5" text-anchor="start">Outputs</text>
+<text x="596.0" y="1218.0" text-anchor="start">records rec_t (id, xtd, rtr, fdf, brs, esi, dlc, data, valid, acked, t_sof, t_end)</text>
+<text x="596.0" y="1231.5" text-anchor="start">pushed when the CRC matches</text>
+<text x="596.0" y="1245.0" text-anchor="start">findings: n_fail lines "TB FAIL [BUSMON] ..."</text>
+<text x="596.0" y="1258.5" text-anchor="start">BUSMON SUMMARY: frames valid fd brs ack_errors error_frames ... excused fail</text>
+<rect x="1170" y="1000" width="710" height="300" fill="#F8CECC" stroke="#000" stroke-width="2"/>
+<text x="1525.0" y="1016.0" text-anchor="middle" font-weight="bold">Bus scoreboard (sys_env.svh sb_process)</text>
+<rect x="1190" y="1035" width="670" height="70" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="1196.0" y="1067.2" text-anchor="start">BUSMON-SB SUMMARY: frames matched declared unmatched.</text>
+<text x="1196.0" y="1080.8" text-anchor="start">The RAM is the testbench model: the scoreboard never reads a DUT register.</text>
+<rect x="1190" y="1125" width="320" height="70" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="1350.0" y="1157.2" text-anchor="middle">4. matched / declared (sb_allow_unmatched) /</text>
+<text x="1350.0" y="1170.8" text-anchor="middle">unmatched -&gt; TB FAIL [BUSMON-SB]</text>
+<rect x="1540" y="1125" width="320" height="70" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="1700.0" y="1157.2" text-anchor="middle">3. if none: search bfm.tx_log with the same field</text>
+<text x="1700.0" y="1170.8" text-anchor="middle">rules</text>
+<rect x="1190" y="1215" width="320" height="70" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="1350.0" y="1247.2" text-anchor="middle">1. new monitor record</text>
+<text x="1350.0" y="1260.8" text-anchor="middle">(on every rec_n change, and once in final)</text>
+<rect x="1540" y="1215" width="320" height="70" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="1700.0" y="1247.2" text-anchor="middle">2. search every RAM word of N0..N2 for an element</text>
+<text x="1700.0" y="1260.8" text-anchor="middle">with the same id, xtd, rtr, fdf, brs, dlc, data</text>
+<rect x="40" y="1320" width="420" height="60" fill="#D5E8D4" stroke="#000" stroke-width="1"/>
+<text x="250.0" y="1347.2" text-anchor="middle">can_iso_pkg.sv: encode, CRC15/17/21, dynamic + fixed stuffing, stuff</text>
+<text x="250.0" y="1360.8" text-anchor="middle">count, iso_rx streaming decoder</text>
+<rect x="490" y="1320" width="470" height="60" fill="#FFF2CC" stroke="#000" stroke-width="1"/>
+<text x="725.0" y="1340.5" text-anchor="middle">tests/env_qual: tb_iso_pkg_qual (384 rows, 77754 single-bit flips),</text>
+<text x="725.0" y="1354.0" text-anchor="middle">tb_busmon_qual (9 scenarios), 10 package mutants; reference</text>
+<text x="725.0" y="1367.5" text-anchor="middle">models/can_frame_model.py</text>
+<rect x="990" y="1320" width="470" height="60" fill="#E1D5E7" stroke="#000" stroke-width="1"/>
+<text x="1225.0" y="1347.2" text-anchor="middle">env/run_system.py: Verilator build + run; PASS = exit 0, TB PASS with N &gt; 0,</text>
+<text x="1225.0" y="1360.8" text-anchor="middle">no TB FAIL, BUSMON fail=0, BUSMON-SB unmatched=0</text>
+<rect x="1490" y="1320" width="390" height="60" fill="#E1D5E7" stroke="#000" stroke-width="1"/>
+<text x="1685.0" y="1347.2" text-anchor="middle">sim/RUN_ID/: run.log, build.log, receipt.json, command.json,</text>
+<text x="1685.0" y="1360.8" text-anchor="middle">input_hashes.json, tool_versions.json; suite summary.json</text>
+<line x1="640.0" y1="107.5" x2="670.0" y2="107.5" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="632.4" y="97.5" width="45.2" height="14" fill="#FFFFFF"/>
+<text x="655.0" y="108.5" text-anchor="middle" font-size="10">include</text>
+<line x1="185.0" y1="155.0" x2="185.0" y2="190.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="162.4" y="162.5" width="45.2" height="14" fill="#FFFFFF"/>
+<text x="185.0" y="173.5" text-anchor="middle" font-size="10">include</text>
+<line x1="495.0" y1="155.0" x2="495.0" y2="190.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="472.4" y="162.5" width="45.2" height="14" fill="#FFFFFF"/>
+<text x="495.0" y="173.5" text-anchor="middle" font-size="10">include</text>
+<line x1="212.0" y1="397.0" x2="236.0" y2="397.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="209.8" y="387.0" width="28.4" height="14" fill="#FFFFFF"/>
+<text x="224.0" y="398.0" text-anchor="middle" font-size="10">APB4</text>
+<line x1="212.0" y1="485.0" x2="236.0" y2="485.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="209.8" y="475.0" width="28.4" height="14" fill="#FFFFFF"/>
+<text x="224.0" y="486.0" text-anchor="middle" font-size="10">mram</text>
+<line x1="212.0" y1="575.0" x2="236.0" y2="575.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="198.6" y="565.0" width="50.8" height="14" fill="#FFFFFF"/>
+<text x="224.0" y="576.0" text-anchor="middle" font-size="10">clk, rst</text>
+<line x1="366.0" y1="485.0" x2="384.0" y2="485.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="672.0" y1="397.0" x2="696.0" y2="397.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="669.8" y="387.0" width="28.4" height="14" fill="#FFFFFF"/>
+<text x="684.0" y="398.0" text-anchor="middle" font-size="10">APB4</text>
+<line x1="672.0" y1="485.0" x2="696.0" y2="485.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="669.8" y="475.0" width="28.4" height="14" fill="#FFFFFF"/>
+<text x="684.0" y="486.0" text-anchor="middle" font-size="10">mram</text>
+<line x1="672.0" y1="575.0" x2="696.0" y2="575.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="658.6" y="565.0" width="50.8" height="14" fill="#FFFFFF"/>
+<text x="684.0" y="576.0" text-anchor="middle" font-size="10">clk, rst</text>
+<line x1="826.0" y1="485.0" x2="844.0" y2="485.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="1132.0" y1="397.0" x2="1156.0" y2="397.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="1129.8" y="387.0" width="28.4" height="14" fill="#FFFFFF"/>
+<text x="1144.0" y="398.0" text-anchor="middle" font-size="10">APB4</text>
+<line x1="1132.0" y1="485.0" x2="1156.0" y2="485.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="1129.8" y="475.0" width="28.4" height="14" fill="#FFFFFF"/>
+<text x="1144.0" y="486.0" text-anchor="middle" font-size="10">mram</text>
+<line x1="1132.0" y1="575.0" x2="1156.0" y2="575.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="1118.6" y="565.0" width="50.8" height="14" fill="#FFFFFF"/>
+<text x="1144.0" y="576.0" text-anchor="middle" font-size="10">clk, rst</text>
+<line x1="1286.0" y1="485.0" x2="1304.0" y2="485.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="805.0" y1="270.0" x2="805.0" y2="310.0" stroke="#6C8EBF" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arr)"/>
+<rect x="701.2" y="280.0" width="207.6" height="14" fill="#FFFFFF"/>
+<text x="805.0" y="291.0" text-anchor="middle" font-size="10">hierarchical task calls n0 / n1 / n2</text>
+<line x1="1650.0" y1="270.0" x2="1650.0" y2="310.0" stroke="#6C8EBF" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arr)"/>
+<rect x="1588.2" y="280.0" width="123.6" height="14" fill="#FFFFFF"/>
+<text x="1650.0" y="291.0" text-anchor="middle" font-size="10">send / pop_rx / knobs</text>
+<line x1="426.0" y1="530.0" x2="426.0" y2="780.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="397.8" y="645.0" width="56.4" height="14" fill="#FFFFFF"/>
+<text x="426.0" y="656.0" text-anchor="middle" font-size="10">tx0 / rx0</text>
+<line x1="886.0" y1="530.0" x2="886.0" y2="780.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="857.8" y="645.0" width="56.4" height="14" fill="#FFFFFF"/>
+<text x="886.0" y="656.0" text-anchor="middle" font-size="10">tx1 / rx1</text>
+<line x1="1346.0" y1="530.0" x2="1346.0" y2="780.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="1317.8" y="645.0" width="56.4" height="14" fill="#FFFFFF"/>
+<text x="1346.0" y="656.0" text-anchor="middle" font-size="10">tx2 / rx2</text>
+<line x1="1650.0" y1="718.0" x2="1650.0" y2="780.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="1621.8" y="739.0" width="56.4" height="14" fill="#FFFFFF"/>
+<text x="1650.0" y="750.0" text-anchor="middle" font-size="10">tx3 / rx3</text>
+<line x1="590.0" y1="950.0" x2="590.0" y2="1000.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="508.6" y="965.0" width="162.8" height="14" fill="#FFFFFF"/>
+<text x="590.0" y="976.0" text-anchor="middle" font-size="10">bus level, injector controls</text>
+<line x1="1120.0" y1="1250.0" x2="1190.0" y2="1250.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="1138.0" y="1240.0" width="34.0" height="14" fill="#FFFFFF"/>
+<text x="1155.0" y="1251.0" text-anchor="middle" font-size="10">rec_t</text>
+<line x1="1510.0" y1="1250.0" x2="1540.0" y2="1250.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="1700.0" y1="1215.0" x2="1700.0" y2="1195.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="1674.6" y="1195.0" width="50.8" height="14" fill="#FFFFFF"/>
+<text x="1700.0" y="1206.0" text-anchor="middle" font-size="10">no match</text>
+<line x1="1540.0" y1="1160.0" x2="1510.0" y2="1160.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="1350.0" y1="1125.0" x2="1350.0" y2="1105.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="490.0" y1="1350.0" x2="460.0" y2="1350.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="446.8" y="1340.0" width="56.4" height="14" fill="#FFFFFF"/>
+<text x="475.0" y="1351.0" text-anchor="middle" font-size="10">qualifies</text>
+<line x1="1460.0" y1="1350.0" x2="1490.0" y2="1350.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+</svg>

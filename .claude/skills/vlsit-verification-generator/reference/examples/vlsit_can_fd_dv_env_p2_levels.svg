@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="900" viewBox="0 0 1920 900" font-family="Helvetica, Arial, sans-serif" font-size="11">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs>
+<rect x="0" y="0" width="1920" height="900" fill="#FFFFFF"/>
+<rect x="40" y="10" width="1840" height="30" fill="#FFFFFF" stroke="#000" stroke-width="1"/>
+<text x="960.0" y="29.0" text-anchor="middle" font-weight="bold">Verification levels, the oracle of each level and how each oracle is qualified - status of 2026-12-03 in brackets; grey = no measured result</text>
+<rect x="40" y="60" width="360" height="40" fill="#F5F5F5" stroke="#000" stroke-width="2"/>
+<text x="220.0" y="76.0" text-anchor="middle" font-weight="bold">Level 0 - independent models</text>
+<rect x="410" y="60" width="360" height="40" fill="#F5F5F5" stroke="#000" stroke-width="2"/>
+<text x="590.0" y="76.0" text-anchor="middle" font-weight="bold">Oracle qualification (no DUT)</text>
+<rect x="780" y="60" width="360" height="40" fill="#F5F5F5" stroke="#000" stroke-width="2"/>
+<text x="960.0" y="76.0" text-anchor="middle" font-weight="bold">Level 1 - unit (module) tests</text>
+<rect x="1150" y="60" width="360" height="40" fill="#F5F5F5" stroke="#000" stroke-width="2"/>
+<text x="1330.0" y="76.0" text-anchor="middle" font-weight="bold">Level 2 - block integration</text>
+<rect x="1520" y="60" width="360" height="40" fill="#F5F5F5" stroke="#000" stroke-width="2"/>
+<text x="1700.0" y="76.0" text-anchor="middle" font-weight="bold">Level 3 - system (3 DUT nodes)</text>
+<rect x="40" y="120" width="360" height="120" fill="#D5E8D4" stroke="#000" stroke-width="1"/>
+<text x="220.0" y="163.8" text-anchor="middle">models/can_frame_model.py</text>
+<text x="220.0" y="177.2" text-anchor="middle">ISO 11898-1:2024 frame encoder written from the standard:</text>
+<text x="220.0" y="190.8" text-anchor="middle">layout, CRC, dynamic and fixed stuffing, stuff count</text>
+<text x="220.0" y="204.2" text-anchor="middle">modes: vectors, isovectors, randvectors, selftest</text>
+<rect x="40" y="260" width="360" height="100" fill="#D5E8D4" stroke="#000" stroke-width="1"/>
+<text x="220.0" y="300.5" text-anchor="middle">models/can_bit_timing_model.py, can_osc_tolerance.py</text>
+<text x="220.0" y="314.0" text-anchor="middle">cycle model of the bit timing logic; oscillator tolerance</text>
+<text x="220.0" y="327.5" text-anchor="middle">formulas of ISO 7.3.6</text>
+<rect x="40" y="380" width="360" height="130" fill="#EEEEEE" stroke="#000" stroke-width="1"/>
+<text x="220.0" y="435.5" text-anchor="middle">models/can_rx, can_tx, can_tt, can_dma, can_pn, can_safety</text>
+<text x="220.0" y="449.0" text-anchor="middle">self-checks only (15 / 17 / 22 / 17 / 16 checks); used for</text>
+<text x="220.0" y="462.5" text-anchor="middle">specification figures, NOT used by any test</text>
+<rect x="40" y="530" width="360" height="80" fill="#EEEEEE" stroke="#000" stroke-width="1"/>
+<text x="220.0" y="567.2" text-anchor="middle">run_regression.py rows 1-6: model self-tests and vectors</text>
+<text x="220.0" y="580.8" text-anchor="middle">(no stored log; result not retained)</text>
+<rect x="410" y="120" width="360" height="120" fill="#FFF2CC" stroke="#000" stroke-width="1"/>
+<text x="590.0" y="157.0" text-anchor="middle">tb_iso_pkg_qual.sv</text>
+<text x="590.0" y="170.5" text-anchor="middle">SV encoder = model wire bits (E1); decoder reads back</text>
+<text x="590.0" y="184.0" text-anchor="middle">(D1); missing ACK = V_ACK (D2); every single-bit flip is a</text>
+<text x="590.0" y="197.5" text-anchor="middle">violation (D3)</text>
+<text x="590.0" y="211.0" text-anchor="middle">[PASS: 384 rows, 77754 of 77754 flips]</text>
+<rect x="410" y="260" width="360" height="100" fill="#FFF2CC" stroke="#000" stroke-width="1"/>
+<text x="590.0" y="293.8" text-anchor="middle">Package mutants (run_busmon_qual.py)</text>
+<text x="590.0" y="307.2" text-anchor="middle">10 mutants of can_iso_pkg.sv: CRC init / poly, SBC parity,</text>
+<text x="590.0" y="320.8" text-anchor="middle">stuffing, decoder checks</text>
+<text x="590.0" y="334.2" text-anchor="middle">[10 of 10 killed, per-mutant folders]</text>
+<rect x="410" y="380" width="360" height="130" fill="#FFF2CC" stroke="#000" stroke-width="1"/>
+<text x="590.0" y="422.0" text-anchor="middle">tb_busmon_qual.sv (4 BFMs, no DUT)</text>
+<text x="590.0" y="435.5" text-anchor="middle">positive: clean, clean5, arb, noack -&gt; fail=0</text>
+<text x="590.0" y="449.0" text-anchor="middle">negative: flip, clkdev, rate, dlate -&gt; findings; dok =</text>
+<text x="590.0" y="462.5" text-anchor="middle">control of dlate</text>
+<text x="590.0" y="476.0" text-anchor="middle">[PASS: all 9 scenarios]</text>
+<rect x="410" y="530" width="360" height="80" fill="#FFF2CC" stroke="#000" stroke-width="1"/>
+<text x="590.0" y="560.5" text-anchor="middle">run_txh_functions.py</text>
+<text x="590.0" y="574.0" text-anchor="middle">294144 function comparisons vs frozen baseline Tx handler</text>
+<text x="590.0" y="587.5" text-anchor="middle">[0 mismatches; 1 mutant detected]</text>
+<rect x="780" y="120" width="360" height="120" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="960.0" y="157.0" text-anchor="middle">run_regression.py, 21 unit testbenches, 44 TESTS rows + 7</text>
+<text x="960.0" y="170.5" text-anchor="middle">model / elaboration rows</text>
+<text x="960.0" y="184.0" text-anchor="middle">oracle per row: pass pattern + no "FAIL"; btl_sample rows:</text>
+<text x="960.0" y="197.5" text-anchor="middle">check_offset()</text>
+<text x="960.0" y="211.0" text-anchor="middle">[44 of 44 rows PASS with logs; 7 rows no stored evidence]</text>
+<rect x="780" y="260" width="360" height="100" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="960.0" y="293.8" text-anchor="middle">m_canfd_bsp co-simulation with vectors of</text>
+<text x="960.0" y="307.2" text-anchor="middle">can_frame_model.py</text>
+<text x="960.0" y="320.8" text-anchor="middle">bsp_frame_tx / bsp_frame_rx [96 frames, 0 failures each];</text>
+<text x="960.0" y="334.2" text-anchor="middle">bsp_rand [924 cases]</text>
+<rect x="780" y="380" width="360" height="130" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="960.0" y="428.8" text-anchor="middle">Bit timing sweeps</text>
+<text x="960.0" y="442.2" text-anchor="middle">btl_osc / btl_oscfd at 0.9 x the ISO tolerance limit: 0</text>
+<text x="960.0" y="455.8" text-anchor="middle">wrong samples; *_out rows at 4 x / 6 x the limit must give</text>
+<text x="960.0" y="469.2" text-anchor="middle">wrong samples (oracle sensitivity)</text>
+<rect x="780" y="530" width="360" height="80" fill="#EEEEEE" stroke="#000" stroke-width="1"/>
+<text x="960.0" y="560.5" text-anchor="middle">param_elab: yosys-slang elaboration of 35 parameter</text>
+<text x="960.0" y="574.0" text-anchor="middle">configurations</text>
+<text x="960.0" y="587.5" text-anchor="middle">(36 log files of 0 bytes; result not retained)</text>
+<rect x="1150" y="120" width="360" height="160" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="1330.0" y="170.2" text-anchor="middle">tests/txh_pipeline/tb_txh_pipeline.sv (iverilog)</text>
+<text x="1330.0" y="183.8" text-anchor="middle">17 cases: port-driven Tx arbitration, flush, RAM / CDC</text>
+<text x="1330.0" y="197.2" text-anchor="middle">integration; PIPE 0 / 1 / 2</text>
+<text x="1330.0" y="210.8" text-anchor="middle">[186 checks each, 0 errors]</text>
+<text x="1330.0" y="224.2" text-anchor="middle">checker qualification: known-bad observation per case [17</text>
+<text x="1330.0" y="237.8" text-anchor="middle">of 17 detected]</text>
+<rect x="1150" y="300" width="360" height="100" fill="#EEEEEE" stroke="#000" stroke-width="1"/>
+<text x="1330.0" y="340.5" text-anchor="middle">check_txh_pipeline.py (waveform audit, 21-build matrix)</text>
+<text x="1330.0" y="354.0" text-anchor="middle">cannot run: txh_pipe_before_* runs and review/ folder</text>
+<text x="1330.0" y="367.5" text-anchor="middle">absent</text>
+<rect x="1520" y="120" width="360" height="120" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="1700.0" y="163.8" text-anchor="middle">system_tests.txt: 62 builds, 3 DUT nodes + reference node</text>
+<text x="1700.0" y="177.2" text-anchor="middle">+ monitor + scoreboard</text>
+<text x="1700.0" y="190.8" text-anchor="middle">oracle: test checks + monitor + scoreboard</text>
+<text x="1700.0" y="204.2" text-anchor="middle">[44 PASS, 18 FAIL]</text>
+<rect x="1520" y="260" width="360" height="100" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="1700.0" y="300.5" text-anchor="middle">tb_sys_bfm, tb_sys_bfm5 (DUT against the reference node)</text>
+<text x="1700.0" y="314.0" text-anchor="middle">cases B1-B8 [TB PASS 4446 checks; BUSMON fail=0; SB 127 /</text>
+<text x="1700.0" y="327.5" text-anchor="middle">128 matched]</text>
+<rect x="1520" y="380" width="360" height="130" fill="#EEEEEE" stroke="#000" stroke-width="1"/>
+<text x="1700.0" y="428.8" text-anchor="middle">tb_sys_rand_big (constrained random)</text>
+<text x="1700.0" y="442.2" text-anchor="middle">single 40 %, contend 20 %, burst 20 %, fault 20 %; +SEED,</text>
+<text x="1700.0" y="455.8" text-anchor="middle">+ITER</text>
+<text x="1700.0" y="469.2" text-anchor="middle">[no retained run]</text>
+<rect x="1520" y="530" width="360" height="80" fill="#EEEEEE" stroke="#000" stroke-width="1"/>
+<text x="1700.0" y="567.2" text-anchor="middle">run_sys_coverage.py, run_bsp_coverage.py</text>
+<text x="1700.0" y="580.8" text-anchor="middle">line + toggle coverage scripts [no coverage result exists]</text>
+<rect x="40" y="640" width="1840" height="240" fill="#F5F5F5" stroke="#000" stroke-width="2"/>
+<text x="960.0" y="656.0" text-anchor="middle" font-weight="bold">Oracle independence (who checks what, and from which source)</text>
+<rect x="60" y="675" width="430" height="190" fill="#DAE8FC" stroke="#000" stroke-width="1"/>
+<text x="66.0" y="740.2" text-anchor="start">Test checks (chk)</text>
+<text x="66.0" y="753.8" text-anchor="start">source: the specification (HDS register map, software flows) and the</text>
+<text x="66.0" y="767.2" text-anchor="start">test author</text>
+<text x="66.0" y="780.8" text-anchor="start">reads: DUT registers through APB, RAM model</text>
+<text x="66.0" y="794.2" text-anchor="start">risk: written by the same team as the RTL; a check missing from the</text>
+<text x="66.0" y="807.8" text-anchor="start">test is invisible</text>
+<rect x="510" y="675" width="430" height="190" fill="#F8CECC" stroke="#000" stroke-width="1"/>
+<text x="516.0" y="740.2" text-anchor="start">Bus monitor</text>
+<text x="516.0" y="753.8" text-anchor="start">source: ISO 11898-1:2024 only (can_iso_pkg)</text>
+<text x="516.0" y="767.2" text-anchor="start">reads: the wire and the injector controls, never a DUT signal</text>
+<text x="516.0" y="780.8" text-anchor="start">qualified: 384 vectors, 77754 flips, 10 mutants, 9 scenarios</text>
+<text x="516.0" y="794.2" text-anchor="start">limit: does not judge which node must flag; non-ISO decoder not</text>
+<text x="516.0" y="807.8" text-anchor="start">qualified</text>
+<rect x="960" y="675" width="430" height="190" fill="#F8CECC" stroke="#000" stroke-width="1"/>
+<text x="966.0" y="733.5" text-anchor="start">Bus scoreboard</text>
+<text x="966.0" y="747.0" text-anchor="start">source: what software asked for (Tx elements in the testbench RAM,</text>
+<text x="966.0" y="760.5" text-anchor="start">bfm.tx_log)</text>
+<text x="966.0" y="774.0" text-anchor="start">reads: monitor records + testbench RAM</text>
+<text x="966.0" y="787.5" text-anchor="start">limit: searches every RAM word (not only Tx buffers); no check that</text>
+<text x="966.0" y="801.0" text-anchor="start">every requested frame appeared; hardware-built frames (TT reference</text>
+<text x="966.0" y="814.5" text-anchor="start">message) need sb_allow_unmatched, which no test calls</text>
+<rect x="1410" y="675" width="450" height="190" fill="#D5E8D4" stroke="#000" stroke-width="1"/>
+<text x="1416.0" y="733.5" text-anchor="start">Reference node</text>
+<text x="1416.0" y="747.0" text-anchor="start">source: ISO 11898-1:2024 only; no DUT code</text>
+<text x="1416.0" y="760.5" text-anchor="start">role: transmitter and receiver that the DUT must interoperate with</text>
+<text x="1416.0" y="774.0" text-anchor="start">(tb_sys_bfm)</text>
+<text x="1416.0" y="787.5" text-anchor="start">qualified: tb_busmon_qual scenarios with 4 BFMs</text>
+<text x="1416.0" y="801.0" text-anchor="start">limit: no TDC, TEC / REC, bus-off; active only in tb_sys_bfm / bfm5 (idle</text>
+<text x="1416.0" y="814.5" text-anchor="start">recessive tx3 in the other tests)</text>
+<line x1="400.0" y1="180.0" x2="410.0" y2="180.0" stroke="#000000" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="382.4" y="170.0" width="45.2" height="14" fill="#FFFFFF"/>
+<text x="405.0" y="181.0" text-anchor="middle" font-size="10">vectors</text>
+</svg>

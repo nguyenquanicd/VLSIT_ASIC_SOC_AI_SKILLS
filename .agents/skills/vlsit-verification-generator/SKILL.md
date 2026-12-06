@@ -30,10 +30,11 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 4. Collect inputs and close gaps (rules: R-254, R-256, R-255)
 - [ ] 4b. Create and retain the simulation workspace (rules: R-277 to R-280, R-276)
 - [ ] 5. Build and check the verification plan (rules: see step 5)
-- [ ] 5b. Write the design verification specification (rules: R-248, R-249, R-287)
+- [ ] 5b. Write the design verification specification (rules: see step 5b)
 - [ ] 6. Produce the level artifacts (rules: R-248, R-287, R-241, R-254, R-256, R-286, R-281, R-282)
 - [ ] 7. Assemble the evidence bundle (rules: R-283)
 - [ ] 8. Run and close measured obligations (rules: R-243, R-278, R-283, R-282)
+- [ ] 8b. Issue the as-built design verification specification (rules: R-295)
 - [ ] 9. Verify against the rules and report (rules: R-259, R-244, R-284, R-285, R-272 to R-280)
 <!-- VLSIT_CHECKLIST_END -->
 
@@ -91,11 +92,17 @@ Before G0, list at least five distinct specification-linked functional checkpoin
 
 ### 5b. Write the design verification specification
 
-Before any environment code, write `sim/docs/00_plan/dv_spec.md` from `reference/templates/vlsit_dv_spec.md.tpl` (R-248). Start from the goals that drive the environment: interfaces and protocols, the reference model and its coupling, vertical reuse (block environment inside the SoC environment) and horizontal reuse (other IPs, projects), configurations, the number of planned tests, the available tools and licenses, the schedule and the team's experience. Ask the user for any goal the specification and the project do not state.
+Before any environment code, write `sim/docs/00_plan/dv_spec.md` from `reference/templates/vlsit_dv_spec.md.tpl` (R-248), section by section with [reference/vlsit_dv_spec_guide.md](reference/vlsit_dv_spec_guide.md). The reader is a verification engineer who has not seen the code and must approve the document, so follow the evidence rule (R-290): a control table whose status says it is a draft for review and not a sign-off, a "How to read this document" paragraph, `path:line` for every fact, and "unknown", "not measured" or "not implemented" where no file shows the fact. The as-built example [reference/examples/vlsit_can_fd_dv_spec_example.md](reference/examples/vlsit_can_fd_dv_spec_example.md) shows the expected depth. Start from the goals that drive the environment: interfaces and protocols, the reference model and its coupling, vertical reuse (block environment inside the SoC environment) and horizontal reuse (other IPs, projects), configurations, the number of planned tests, the available tools and licenses, the schedule and the team's experience. Ask the user for any goal the specification and the project do not state.
 
 Propose at least two environment options that fit those goals, for example a UVM layered environment, a lightweight SystemVerilog BFM environment, a Python (cocotb) testbench or a formal-heavy flow with a thin simulation harness. Give each one a block diagram, its methodology, what it reuses and how a new testcase is written; compare them in the table of section 3.2; recommend at most one with the reason; offer an open choice; and let the user choose. Record the choice and the user's reason verbatim before building anything (R-249).
 
-Then specify the selected environment: the layered block diagram with its editable source, the layers and the components with their reuse class, the configuration, the methodology, the reuse design, and how to write a testcase (scenario API, template, a worked combined test from the functional verification matrix, checklist). Design it so that a new testcase only selects a configuration and composes library scenarios in a test file derived from the base test (R-287). Update section 5 of the plan document to summarize the selected option. Gate G1 is the approval of this specification.
+Then specify the selected environment: the layered block diagram with its editable source, the layers and the components with their reuse class, the configuration, the methodology, the reuse design, and how to write a testcase (scenario API, template, a worked combined test from the functional verification matrix, checklist). Design it so that a new testcase only selects a configuration and composes library scenarios in a test file derived from the base test (R-287). Write the strategy with the scope, the numbered goals, the levels and the method allocation table (R-291); the architecture with its figures, file map, configuration and one description per component including its limitations (R-292); at least two figures with an editable source, the environment and the testbench structure (hierarchy from the top module through clocks, resets, interfaces, DUT wrapper and bind files to the test layer), plus an internal diagram for each complex component, each with the real names from the code, labelled connections, active and passive blocks marked and a legend (R-296); the test-writing guide with the file template, the rules for a test, the run commands and the review checklist (R-293); and how correctness is ensured: the oracle table with what each oracle cannot detect, the oracle qualification, the allowance rule, the pass rule, the evidence, fail-before and pass-after, and the residual risk (R-294). Sections 9 to 12 list the planned tests and say "Not run: design issue". Then check it:
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_dv_spec_check.py" sim/docs/00_plan/dv_spec.md --issue design
+```
+
+Fix every `ERROR` and re-run until `RESULT: PASS`. The script checks structure and completeness only; give the approver the checklist of section 5 of the guide. Update section 5 of the plan document to summarize the selected option. Gate G1 is the approval of this specification.
 
 ### 6. Produce the level artifacts
 
@@ -137,6 +144,16 @@ Read [reference/vlsit_closure_contract.md](reference/vlsit_closure_contract.md).
 
 Default return code 0 means source-bound evidence meets the reviewed contract without waivers; conditional closure returns 3. --allow-waivers is explicit and never hides the JSON verdict. No accepted execution means no closure. This does not establish exhaustive state-space coverage or human sign-off. Failed runs, unknown baselines, unmeasured obligations and missed targets block measured closure.
 
+### 8b. Issue the as-built design verification specification
+
+After each regression that changes the verification picture, issue a new version of `dv_spec.md` with the Issue row set to as-built (R-295). Fill from the run records, never by hand: the test inventory (section 9), the results with pass, fail and not-evidenced counts and the first failure line of each failing test (section 10), the coverage and assertion status stated plainly (section 11), every inconsistency found between the specification, the plan, the tests and the results with both locations (section 12.1), the gaps of the method with their effect (section 12.2), the recommendations ordered by risk (section 13) and the reproduction commands (Appendix A). Keep the earlier issue in version control.
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_dv_spec_check.py" sim/docs/00_plan/dv_spec.md --issue as-built
+```
+
+Ask the verification engineer to review it with the approver checklist and record the disposition in section 14.
+
 ### 9. Verify against the rules and report
 
 Check the result against every applicable rule ID. Run the checks that name a script, and inspect the rest by hand. Write one report, `sim/docs/verification_report.md`, from `reference/templates/vlsit_verification_report.md.tpl` (R-259). It opens with a summary table and contains the rule-ID table, test purpose/quality/priority/checkpoint/checker evidence and every non-passing cause; the ten-test (or all-tests) waveform index; a per-test hardware-engineer review ledger with source/waveform hashes; failure analysis; coverage by feature and metric including mutation; exclusions, waivers, protocol deviations, VIP changes, force report, bug/fix records, AI provenance, strategy records, false-PASS integrity incidents and residual risk. Every test-result and failure-analysis row has review columns filled by an engineer or by an independent AI agent named with its model version (R-244); an AI review is advisory. R-284 specifically requires a named hardware verification engineer to inspect every testcase source/result and every waveform artifact produced for the campaign; an open or pending review blocks human-approved sign-off. Every exception has a reason. If an engineer identifies a false PASS or fabricated evidence, follow R-285: retract affected claims, stop closure and report the integrity issue plainly. Say what was not checked and what residual risk remains. Never report a human review or gate as approved unless the named human actually approved it.
@@ -151,6 +168,8 @@ Read a file only when the step needs it.
 |---|---|
 | [reference/vlsit_verification_strategy.md](reference/vlsit_verification_strategy.md) | Every run: principles, order of work, method allocation, logic/IP/SoC application, dense tests, corner-case techniques, AI pitfalls |
 | `reference/templates/vlsit_verification_plan.md.tpl` | Writing the readable plan document with the environment summary and the test plan |
+| [reference/vlsit_dv_spec_guide.md](reference/vlsit_dv_spec_guide.md) | Steps 5b and 8b: how to write each section of the design verification specification for human review, the evidence rule and the approver checklist |
+| [reference/examples/vlsit_can_fd_dv_spec_example.md](reference/examples/vlsit_can_fd_dv_spec_example.md) | Steps 5b and 8b: a complete as-built design verification specification (CAN FD controller) showing the expected depth |
 | `reference/templates/vlsit_dv_spec.md.tpl` | Step 5b: writing the design verification specification - environment options and the user's choice, block diagram, methodology, reuse design and how to write a testcase |
 | [reference/vlsit_sim_workspace.md](reference/vlsit_sim_workspace.md) | Standalone simulation structure, RAM/disk budgets, waveform capture, retained inputs, exact commands/environment and replay handoff |
 | [reference/vlsit_large_ip_verification.md](reference/vlsit_large_ip_verification.md) | Large IP/no-VIP workflow, C/C++/Python models and efficient scenario selection |
@@ -187,6 +206,8 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 | `scripts/vlsit_sim_workspace_selftest.py` | Test lost dependencies/history, isolated variables and actual synthetic subprocess replay/failure |
 | `scripts/vlsit_verify_selftest.py` | Run focused positive and negative checker regressions |
 | `scripts/vlsit_verify_evidence.py` | `manifest` to create a run manifest; `hash` to hash an artifact; `check` before a gate |
+| `scripts/vlsit_dv_spec_check.py` | Steps 5b and 8b: `--issue design` before gate G1, `--issue as-built` after a regression; checks the structure and completeness of `dv_spec.md` (R-248, R-249, R-290 to R-296) |
+| `tests/vlsit_test_dv_spec_check.py` | After changing `vlsit_dv_spec_check.py` or the DV specification template |
 
 Plan/evidence/package checks exit 0 for their own validation success, 1 for unmet checks and 2 for invalid input. Closure additionally uses exit 3 for conditional closure by default. Read each result label: none of these codes alone grants human sign-off.
 

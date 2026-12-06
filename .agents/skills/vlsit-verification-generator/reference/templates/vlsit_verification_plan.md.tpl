@@ -70,7 +70,7 @@ The environment is specified in the design verification specification `sim/docs/
 
 | Component | Independence from the RTL | Qualification evidence |
 |---|---|---|
-| <name from dv_spec section 4.3> | <derived from REQ-... / interface facts only> | <self-test, known answers, injected faults> |
+| <name from dv_spec section 5> | <derived from REQ-... / interface facts only> | <self-test, known answers, injected faults> |
 
 ### 5.3 Checkers (always on, R-241)
 
