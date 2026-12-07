@@ -480,7 +480,7 @@
   {
    "rule": "O-13",
    "name": "negedge with the Event Mask profile",
-   "expect": "reject",
+   "expect": "accept",
    "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
    "mode": "events",
    "property": "as_a: assert property (@(negedge clk) req |=> 1'b1);"
@@ -581,6 +581,421 @@
    "profile": null,
    "mode": "prove",
    "property": "as_a: assert property (@(posedge clk) req |-> $signed(data) == $signed($unsigned(data)));"
+  },
+  {
+   "rule": "O-01",
+   "name": "$rose in four-state",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) $rose(req) |=> 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-02",
+   "name": "$onehot0 in four-state",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) $onehot0(st) || 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-18",
+   "name": "else $error in four-state",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |=> ack) else $error(\"x %0t\", $time);",
+   "inline": true
+  },
+  {
+   "rule": "O-18",
+   "name": "else begin $error end in four-state",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |=> ack) else begin $error(\"x\"); end",
+   "inline": true
+  },
+  {
+   "rule": "F-14",
+   "name": "signal argument of $error in four-state",
+   "expect": "reject",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |=> ack) else $error(\"%h\", data);",
+   "inline": true
+  },
+  {
+   "rule": "F-14",
+   "name": "pass action in four-state",
+   "expect": "reject",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |=> ack) $info(\"p\");",
+   "inline": true
+  },
+  {
+   "rule": "O-19",
+   "name": "inside in four-state",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> data inside {4'd1, 4'd2, [4'd4:4'd7]} || 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-20",
+   "name": "unsized based literal in four-state",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> data == 'h3 || 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-21",
+   "name": "indexed part select in four-state",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> data[1 +: 2] == data[2:1]);",
+   "inline": true
+  },
+  {
+   "rule": "O-17",
+   "name": "size cast in four-state",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> 4'(data) == data);",
+   "inline": true
+  },
+  {
+   "rule": "O-15",
+   "name": "arithmetic right shift in four-state",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> ($signed(data) >>> 1) == ($signed(data) >>> 1));",
+   "inline": true
+  },
+  {
+   "rule": "O-08",
+   "name": "multiplication in four-state",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> (data * 4'd3) == (data * 4'd3));",
+   "inline": true
+  },
+  {
+   "rule": "V-02",
+   "name": "select by a signal inside a module in four-state",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> data[st] || 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "F-01",
+   "name": "accept_on in four-state",
+   "expect": "reject",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) accept_on(!rst_n) req |=> ack);",
+   "inline": true
+  },
+  {
+   "rule": "F-10",
+   "name": "until in four-state",
+   "expect": "reject",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> ack until data == 4'd0);",
+   "inline": true
+  },
+  {
+   "rule": "F-04",
+   "name": "unbounded delay in four-state",
+   "expect": "reject",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) req |-> ##[1:$] ack);",
+   "inline": true
+  },
+  {
+   "rule": "F-08",
+   "name": "local variable in four-state",
+   "expect": "reject",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "as_a: assert property (@(posedge clk) (req, v = data) ##1 (cnt == v) |-> 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-01",
+   "name": "$rose in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) $rose(req) |=> 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-02",
+   "name": "$onehot0 in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) $onehot0(st) || 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-18",
+   "name": "else $error in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |=> ack) else $error(\"x %0t\", $time);",
+   "inline": true
+  },
+  {
+   "rule": "O-18",
+   "name": "else begin $error end in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |=> ack) else begin $error(\"x\"); end",
+   "inline": true
+  },
+  {
+   "rule": "F-14",
+   "name": "signal argument of $error in Event Mask",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |=> ack) else $error(\"%h\", data);",
+   "inline": true
+  },
+  {
+   "rule": "F-14",
+   "name": "pass action in Event Mask",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |=> ack) $info(\"p\");",
+   "inline": true
+  },
+  {
+   "rule": "O-19",
+   "name": "inside in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |-> data inside {4'd1, 4'd2, [4'd4:4'd7]} || 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-20",
+   "name": "unsized based literal in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |-> data == 'h3 || 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-21",
+   "name": "indexed part select in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |-> data[1 +: 2] == data[2:1]);",
+   "inline": true
+  },
+  {
+   "rule": "O-17",
+   "name": "size cast in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |-> 4'(data) == data);",
+   "inline": true
+  },
+  {
+   "rule": "O-15",
+   "name": "arithmetic right shift in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |-> ($signed(data) >>> 1) == ($signed(data) >>> 1));",
+   "inline": true
+  },
+  {
+   "rule": "O-08",
+   "name": "multiplication in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |-> (data * 4'd3) == (data * 4'd3));",
+   "inline": true
+  },
+  {
+   "rule": "V-02",
+   "name": "select by a signal inside a module in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |-> data[st] || 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "F-01",
+   "name": "accept_on in Event Mask",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) accept_on(!rst_n) req |=> ack);",
+   "inline": true
+  },
+  {
+   "rule": "F-10",
+   "name": "until in Event Mask",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |-> ack until data == 4'd0);",
+   "inline": true
+  },
+  {
+   "rule": "F-04",
+   "name": "unbounded delay in Event Mask",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |-> ##[1:$] ack);",
+   "inline": true
+  },
+  {
+   "rule": "F-08",
+   "name": "local variable in Event Mask",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) (req, v = data) ##1 (cnt == v) |-> 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-04",
+   "name": "named sequence in four-state",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "sequence s_a; req ##1 ack; endsequence\n  as_a: assert property (@(posedge clk) s_a |-> 1'b1);"
+  },
+  {
+   "rule": "O-04",
+   "name": "named sequence in Event Mask",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "sequence s_a; req ##1 ack; endsequence\n  as_a: assert property (@(posedge clk) s_a |-> 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-03",
+   "name": "and in Event Mask",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) (req ##1 ack) and (req ##1 1'b1) |-> 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-07",
+   "name": "division by a non power of two in Event Mask",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |-> (data / 4'd3) <= 4'd5);",
+   "inline": true
+  },
+  {
+   "rule": "O-09",
+   "name": "case equality in Event Mask",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |-> data === data);",
+   "inline": true
+  },
+  {
+   "rule": "V-02",
+   "name": "select by a signal in a $root file with Event Mask",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req |-> data[st] || 1'b1);"
+  },
+  {
+   "rule": "A-09",
+   "name": "$bits of a signal inside a module, released profile",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> $bits(data) == 4);",
+   "inline": true
+  },
+  {
+   "rule": "A-09",
+   "name": "$bits of a signal in a $root file, released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> $bits(data) == 4);"
+  },
+  {
+   "rule": "O-19",
+   "name": "inside in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> data inside {4'd1} || 1'b1);"
+  },
+  {
+   "rule": "O-18",
+   "name": "else $error in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |=> ack) else $error(\"x\");"
+  },
+  {
+   "rule": "O-20",
+   "name": "unsized based literal in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> data == 'h3 || 1'b1);"
+  },
+  {
+   "rule": "O-21",
+   "name": "indexed part select in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> data[1 +: 2] == data[2:1]);"
+  },
+  {
+   "rule": "O-21",
+   "name": "indexed part select with Q3A-P0-R0.10",
+   "expect": "accept",
+   "profile": "Q3A-P0-R0.10",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> data[1 +: 2] == data[2:1]);"
   }
  ]
 }

@@ -32,6 +32,8 @@ A standard rule that a limitation excludes: `Not verified: limitation <locator>`
 | Config | Parameter values | Reset policy (manifest `reset ... cycles N`, `initial`, or property conditions) | Why this size |
 Small enough to prove, large enough to show the behavior (for example the slot count, the data width, the ID width).
 
+Tool profile (R-038): the `vlsit_formal_rtl_profile.py` command, the profile it names and the constructs that limit the choice; or "no RTL supplied".
+
 ## 6. Environment assumptions
 | Assumption | Source (specification or standard locator) | Why it is legal | Constrains |
 Only design inputs; outputs are read only in the antecedent (R-014).

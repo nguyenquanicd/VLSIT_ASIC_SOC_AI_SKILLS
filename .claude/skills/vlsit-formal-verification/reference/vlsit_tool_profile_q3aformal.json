@@ -3,18 +3,20 @@
  "tool": "Q3AFORMAL",
  "baseline_profile": "Q3A-P0-R0.9.1",
  "verified_against": {
-  "source": "Q3AFORMAL repository documents listed in each row (R17 Preview and R151 source-build documentation)",
-  "repository_commit": "e66405a",
-  "date": "2026-12-03",
+  "source": "Q3AFORMAL repository documents listed in each row, and the probes of the installed R17 Preview package, source commit 33f2e4a",
+  "repository_commit": "33f2e4a",
+  "date": "2026-12-07",
   "tested_with_the_tool": true,
   "tool_builds": {
    "R151 development, all profiles": "411196afdbc2d04f3ca1358d0a0d5ff4bccb0563242e978988455a51e8f7af61 (q3aformal-sourcecheck-r151-compact.exe, base commit 445cd66, source_dirty)",
    "R151 baseline": "f1802c3688d78211b57d7ed3eeee47622f4ff0a6c023b4256e339745039a772b (q3aformal-sourcecheck-r151-baseline.exe)",
    "R17 Preview, all profiles": "a0637da928eb9021da245e9102e860af14f998cacf06afb4d7950e284c5cf7a0",
-   "latest source build (incremental BMC)": "d479a763f713e895b04a32821a26c3b8e213e89aa994dd0ef45455e096d428c2 (build/incremental-bmc-final, source_commit e66405a, source_dirty)"
+   "latest source build (incremental BMC)": "d479a763f713e895b04a32821a26c3b8e213e89aa994dd0ef45455e096d428c2 (build/incremental-bmc-final, source_commit e66405a, source_dirty)",
+   "R17 Preview package 33f2e4a, all development profiles (current)": "d55ec8c1abb051728e43d3844249073ca25dcd3d0ae1e88a0130c8a31ae75384 (source_dirty false)"
   },
-  "note": "Each row comes from the published documents and was confirmed by the probes of vlsit_tool_probes_q3aformal.json on the R151 development build (and the earlier rows also on R17); run vlsit_formal_run.py probe for another build.",
-  "correction": "2026-12-03: unary reductions, arithmetic shifts and size casts were listed as allowed from the conformance matrix; the probes show that the baseline profile rejects them and that they need Q3A-P0-R0.10. They moved to the opt-in group."
+  "note": "Rows confirmed by vlsit_tool_probes_q3aformal.json (SVA) and vlsit_tool_probes_rtl_q3aformal.json (RTL constructs) on the current build; run vlsit_formal_run.py probe for another build. A probe shows what the build accepts on a small design; it is not a qualification of the construct.",
+  "correction": "2026-12-03: unary reductions, arithmetic shifts and size casts were listed as allowed from the conformance matrix; the probes show that the baseline profile rejects them and that they need Q3A-P0-R0.10. They moved to the opt-in group.",
+  "promotion": "2026-12-07: the user asked to promote the constructs that the installed build accepts (R-020)."
  },
  "user_confirmed": "pending",
  "allowed_system_functions": [
@@ -153,7 +155,7 @@
    "id": "F-06",
    "keyword": "negedge clock outside O-13",
    "regex": "(?!x)x",
-   "reason": "The released profile and the Event Mask profile sample on rising edges only (tool diagnostic RTL-024); only the four-state profile accepts one common falling edge (O-13).",
+   "reason": "The released profile samples on rising edges only (tool diagnostic RTL-024); one common falling edge needs the four-state or the Event Mask profile (O-13).",
    "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-001; probe of the R151 development build, 2026-12-02"
   },
   {
@@ -207,10 +209,10 @@
   },
   {
    "id": "F-14",
-   "keyword": "action block (else after a property)",
-   "regex": "\\)\\s*else\\b",
-   "reason": "Pass and fail action blocks are not supported; report through the tool, not through $error.",
-   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile"
+   "keyword": "action block other than else $error(literals or $time)",
+   "regex": "\\)\\s*else\\b(?!\\s+(?:begin\\s+)?\\$error\\b)",
+   "reason": "Pass actions, $display, $fatal and signal arguments are rejected; only the diagnostic else $error of O-18 is accepted.",
+   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile; probe of the R17 Preview package, source commit 33f2e4a, 2026-12-07"
   },
   {
    "id": "F-15",
@@ -246,21 +248,31 @@
    "id": "O-01",
    "keyword": "$rose, $fell, $stable, $changed",
    "regex": "\\$(?:rose|fell|stable|changed)\\b",
-   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
-   "build_flag": "-EnableDevelopmentSampledValues",
-   "command": "prove",
+   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT or Q3A-FOUR-STATE-DEVELOPMENT or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentSampledValues, -EnableDevelopmentFourState or -EnableDevelopmentEventMask",
+   "command": "prove, dev-prove-four-state or dev-check-events / dev-prove-events, by the profile",
    "meaning": "Sampled-value functions on one expression; the lowest bit for $rose and $fell.",
-   "source": "Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/sampled-value-profile.md"
+   "source": "Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/sampled-value-profile.md; probe of the R17 Preview package, source commit 33f2e4a, 2026-12-07",
+   "profiles": [
+    "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ]
   },
   {
    "id": "O-02",
    "keyword": "$onehot, $onehot0, $countones",
    "regex": "\\$(?:onehot0|onehot|countones)\\b",
-   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
-   "build_flag": "-EnableDevelopmentSampledValues",
-   "command": "prove",
+   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT or Q3A-FOUR-STATE-DEVELOPMENT or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentSampledValues, -EnableDevelopmentFourState or -EnableDevelopmentEventMask",
+   "command": "prove, dev-prove-four-state or dev-check-events / dev-prove-events, by the profile",
    "meaning": "Bit-vector functions over two-valued packed expressions of width 1 to 64.",
-   "source": "Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/sampled-value-profile.md"
+   "source": "Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/sampled-value-profile.md; probe of the R17 Preview package, source commit 33f2e4a, 2026-12-07",
+   "profiles": [
+    "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ]
   },
   {
    "id": "O-03",
@@ -269,7 +281,7 @@
    "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
    "build_flag": "-EnableDevelopmentFourState",
    "command": "dev-prove-four-state",
-   "meaning": "Finite sequence composition in the development profile.",
+   "meaning": "Finite sequence composition in the development profile. The Event Mask profile of the current build rejects them (a later repository commit, 011ca5e, adds finite composition there and is not in this build).",
    "source": "Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md"
   },
   {
@@ -309,7 +321,7 @@
    "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT",
    "build_flag": "none for Q3A-P0-R0.10; -EnableDevelopmentFourState for the four-state profile",
    "command": "prove (Q3A-P0-R0.10) or dev-prove-four-state",
-   "meaning": "Division and remainder are rejected in the released profile. Q3A-P0-R0.10 accepts / and % in two-state proofs with prove; a zero divisor gives an unconstrained result.",
+   "meaning": "Division and remainder are rejected in the released profile. Q3A-P0-R0.10 accepts / and % in two-state proofs with prove; a zero divisor gives an unconstrained result. Event Mask accepts / and % only with constant operands or an unsigned operation with a constant power-of-two divisor, so the lint does not admit it there.",
    "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-011, RTL-018; Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md; Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-018, RTL-031, RTL-041, RTL-042 (commit e66405a); probe of the source build e66405a (incremental-bmc), 2026-12-03",
    "profiles": [
     "Q3A-P0-R0.10",
@@ -320,14 +332,15 @@
    "id": "O-08",
    "keyword": "multiplication *",
    "regex": "(?<![\\[*(])\\*(?![*])",
-   "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT",
+   "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
    "build_flag": "none for Q3A-P0-R0.10; -EnableDevelopmentFourState for the four-state profile",
-   "command": "prove (Q3A-P0-R0.10) or dev-prove-four-state",
+   "command": "prove, dev-prove-four-state or dev-check-events / dev-prove-events, by the profile",
    "meaning": "The released build rejects * in a property expression (tool-verified); the four-state profile accepts it. Q3A-P0-R0.10 accepts * with prove.",
-   "source": "probe of the installed build, 2026-11-29; Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md; Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-018, RTL-031, RTL-041, RTL-042 (commit e66405a); probe of the source build e66405a (incremental-bmc), 2026-12-03",
+   "source": "probe of the installed build, 2026-11-29; Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md; Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-018, RTL-031, RTL-041, RTL-042 (commit e66405a); probe of the source build e66405a (incremental-bmc), 2026-12-03; probe of the R17 Preview package, source commit 33f2e4a, 2026-12-07",
    "profiles": [
     "Q3A-P0-R0.10",
-    "Q3A-FOUR-STATE-DEVELOPMENT"
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
    ]
   },
   {
@@ -379,12 +392,16 @@
    "id": "O-13",
    "keyword": "negedge as the one common clock edge",
    "regex": "@\\s*\\(\\s*negedge\\b",
-   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
-   "build_flag": "-EnableDevelopmentFourState",
-   "command": "dev-prove-four-state",
-   "meaning": "The four-state profile accepts one common posedge or negedge for all RTL processes and properties and rejects a mixture of edges. Needs the R151 development build or later.",
-   "source": "Q3AFORMAL q3aformal/USER_GUIDE.md (R151), multi-clock and Event Mask sections; probe of the R151 development build, 2026-12-02",
-   "min_build": "R151 (the R17 Preview build rejects it; probe 2026-12-02)"
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentFourState or -EnableDevelopmentEventMask",
+   "command": "dev-prove-four-state or dev-check-events / dev-prove-events, by the profile",
+   "meaning": "One common falling edge for the design and the properties. Four-state takes one clock; Event Mask also takes several falling-edge clocks. The build does not reject properties of mixed edges, so R-025 and the lint do.",
+   "source": "Q3AFORMAL q3aformal/USER_GUIDE.md (R151), multi-clock and Event Mask sections; probe of the R151 development build, 2026-12-02; probes of source commit 33f2e4a, 2026-12-07; Event Mask admitted on the user's decision, 2026-12-07",
+   "min_build": "four-state: R151; Event Mask: probed on source commit 33f2e4a only",
+   "profiles": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ]
   },
   {
    "id": "O-14",
@@ -405,13 +422,14 @@
    "regex": ">>>|<<<",
    "profiles": [
     "Q3A-P0-R0.10",
-    "Q3A-FOUR-STATE-DEVELOPMENT"
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
    ],
-   "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT",
+   "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
    "build_flag": "none for Q3A-P0-R0.10",
-   "command": "prove (Q3A-P0-R0.10) or dev-prove-four-state",
+   "command": "prove, dev-prove-four-state or dev-check-events / dev-prove-events, by the profile",
    "meaning": "The baseline profile rejects them in a property (tool-verified).",
-   "source": "Q3AFORMAL conformance-matrix.csv RTL-034; probe of the source build e66405a (incremental-bmc), 2026-12-03"
+   "source": "Q3AFORMAL conformance-matrix.csv RTL-034; probe of the source build e66405a (incremental-bmc), 2026-12-03; probe of the R17 Preview package, source commit 33f2e4a, 2026-12-07"
   },
   {
    "id": "O-16",
@@ -434,13 +452,72 @@
    "regex": "\\b\\d+'\\s*\\(|\\)\\s*'\\s*\\(",
    "profiles": [
     "Q3A-P0-R0.10",
-    "Q3A-FOUR-STATE-DEVELOPMENT"
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
    ],
-   "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT",
+   "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
    "build_flag": "none for Q3A-P0-R0.10",
-   "command": "prove (Q3A-P0-R0.10) or dev-prove-four-state",
+   "command": "prove, dev-prove-four-state or dev-check-events / dev-prove-events, by the profile",
    "meaning": "A $bits(signal)'(expr) cast needs module or package scope: write it inside a module, not in a standalone $root file (tool-verified).",
-   "source": "Q3AFORMAL conformance-matrix.csv RTL-035; probe of the source build e66405a (incremental-bmc), 2026-12-03"
+   "source": "Q3AFORMAL conformance-matrix.csv RTL-035; probe of the source build e66405a (incremental-bmc), 2026-12-03; probe of the R17 Preview package, source commit 33f2e4a, 2026-12-07"
+  },
+  {
+   "id": "O-18",
+   "keyword": "action block else $error(...), diagnostic only",
+   "regex": "\\)\\s*else\\s+(?:begin\\s+)?\\$error\\b",
+   "scope": "statement",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "profiles": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "build_flag": "-EnableDevelopmentFourState or -EnableDevelopmentEventMask",
+   "command": "prove, dev-prove-four-state or dev-check-events / dev-prove-events, by the profile",
+   "meaning": "Optionally inside begin ... end; the arguments are literals or $time only. The verdict and the trace report the failure; the message has no effect on the proof.",
+   "source": "Q3AFORMAL q3aformal/prototype/source/frontend/README.md; probe of the R17 Preview package, source commit 33f2e4a, 2026-12-07"
+  },
+  {
+   "id": "O-19",
+   "keyword": "inside expression",
+   "regex": "(?<![\\w$.])inside(?![\\w$])",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "profiles": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "build_flag": "-EnableDevelopmentFourState or -EnableDevelopmentEventMask",
+   "command": "prove, dev-prove-four-state or dev-check-events / dev-prove-events, by the profile",
+   "meaning": "Integral values, inclusive ranges and ranges open at one end with $.",
+   "source": "Q3AFORMAL q3aformal/prototype/source/frontend/README.md; probe of the R17 Preview package, source commit 33f2e4a, 2026-12-07"
+  },
+  {
+   "id": "O-20",
+   "keyword": "unsized based literal such as 'h3 or 'b0",
+   "regex": "(?<![\\w)\\]'])'\\s*[sS]?[bBhHoOdD](?=\\s*[0-9a-fA-F_xXzZ?])",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "profiles": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "build_flag": "-EnableDevelopmentFourState or -EnableDevelopmentEventMask",
+   "command": "prove, dev-prove-four-state or dev-check-events / dev-prove-events, by the profile",
+   "meaning": "At least 32 bits wide. A sized literal (4'h3) and the fills '0 and '1 stay in the baseline.",
+   "source": "Q3AFORMAL q3aformal/prototype/source/frontend/README.md; probe of the R17 Preview package, source commit 33f2e4a, 2026-12-07"
+  },
+  {
+   "id": "O-21",
+   "keyword": "indexed part select [b +: w] and [b -: w]",
+   "regex": "[+\\-]:",
+   "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "profiles": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "build_flag": "none for Q3A-P0-R0.10",
+   "command": "prove, dev-prove-four-state or dev-check-events / dev-prove-events, by the profile",
+   "meaning": "R0.10 accepts a constant base in a property; a base that is a signal needs four-state or Event Mask and a property inside a module.",
+   "source": "probe of the R17 Preview package, source commit 33f2e4a, 2026-12-07"
   }
  ],
  "review": [
@@ -454,13 +531,13 @@
    "id": "V-02",
    "keyword": "bit select by a name",
    "regex": "\\[\\s*[A-Za-z_]\\w*\\s*\\]",
-   "reason": "A select index must be a compile-time constant; dynamic selects are rejected."
+   "reason": "A select by a signal is rejected in a baseline or R0.10 property; four-state and Event Mask accept it only for a property inside a module, not in a $root file. A parameter index is fine."
   }
  ],
  "commands": {
   "baseline": "prove (engines bmc, induction, pdr), prove-batch, verify-pdr, properties [--json], bmc-sweep (latest source build only)",
   "Q3A-SAMPLED-VALUE-DEVELOPMENT": "prove",
-  "Q3A-FOUR-STATE-DEVELOPMENT": "dev-prove-four-state, dev-verify-four-state",
+  "Q3A-FOUR-STATE-DEVELOPMENT": "dev-prove-four-state (add --assume-binary-async-reset for a design with an asynchronous reset), dev-verify-four-state",
   "Q3A-LIVENESS-DEVELOPMENT": "dev-check-liveness, dev-verify-liveness",
   "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "dev-check-events (bounded, --frames), dev-prove-events (unbounded, --output-dir), dev-verify-events, dev-verify-event-proof",
   "Q3A-P0-R0.10": "prove, bmc-sweep (same commands as the baseline; only the manifest line option profile Q3A-P0-R0.10 changes)"
@@ -490,6 +567,464 @@
    "directive": "reset SIGNAL ... cycles N clock DOMAIN, reset_step ...",
    "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
    "use": "reset sequence per clock domain; DOMAIN:fall for a falling edge"
+  }
+ ],
+ "rtl_profiles": [
+  "Q3A-P0-R0.9.1",
+  "Q3A-P0-R0.10",
+  "Q3A-FOUR-STATE-DEVELOPMENT",
+  "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+ ],
+ "rtl_constructs": [
+  {
+   "id": "T-01",
+   "construct": "packed typedef alias and multidimensional packed signal",
+   "support": [
+    "Q3A-P0-R0.9.1",
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\btypedef\\s+(?:logic|bit|reg)\\b|\\b(?:logic|bit|reg|wire)\\s*(?:signed\\s*)?\\[[^\\]]*\\]\\s*\\[[^\\]]*\\]",
+   "note": "A typedef inside a generate block needs four-state or Event Mask."
+  },
+  {
+   "id": "T-02",
+   "construct": "packed struct, also nested",
+   "support": [
+    "Q3A-P0-R0.9.1",
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\bstruct\\s+packed\\b"
+  },
+  {
+   "id": "T-03",
+   "construct": "enum, also in a packed struct",
+   "support": [
+    "Q3A-P0-R0.9.1",
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\benum\\b"
+  },
+  {
+   "id": "T-04",
+   "construct": "package: types, constants, functions, import",
+   "support": [
+    "Q3A-P0-R0.9.1",
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\bpackage\\s+\\w+|\\bimport\\s+\\w+\\s*::"
+  },
+  {
+   "id": "T-05",
+   "construct": "function automatic with packed vectors",
+   "support": [
+    "Q3A-P0-R0.9.1",
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\bfunction\\s+automatic\\b"
+  },
+  {
+   "id": "T-06",
+   "construct": "task automatic with packed vectors",
+   "support": [
+    "Q3A-P0-R0.9.1",
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\btask\\s+automatic\\b"
+  },
+  {
+   "id": "T-07",
+   "construct": "for loop with static bounds, generate for and if",
+   "support": [
+    "Q3A-P0-R0.9.1",
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\bfor\\s*\\(|\\bgenerate\\b"
+  },
+  {
+   "id": "T-08",
+   "construct": "case, casez, unique and priority",
+   "support": [
+    "Q3A-P0-R0.9.1",
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\bcasez?\\s*\\(|\\b(?:unique0?|priority)\\s+(?:if|case)",
+   "note": "unique and priority add no exclusivity check to the model."
+  },
+  {
+   "id": "T-09",
+   "construct": "assignment pattern '{...} in an assignment",
+   "support": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "detector": "pattern-assign",
+   "note": "A localparam pattern is accepted by every profile."
+  },
+  {
+   "id": "T-10",
+   "construct": "cast: N'(e), type'(e), int'(e)",
+   "support": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "(?:\\w|\\))'\\s*\\("
+  },
+  {
+   "id": "T-11",
+   "construct": "packed union with members of equal width",
+   "support": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\bunion\\s+packed\\b"
+  },
+  {
+   "id": "T-12",
+   "construct": "struct-typed module port",
+   "support": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "detector": "struct-port"
+  },
+  {
+   "id": "T-13",
+   "construct": "run-time bit, element or indexed part select",
+   "support": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "detector": "signal-index"
+  },
+  {
+   "id": "T-14",
+   "construct": "multiplication outside a parameter, a range or a loop header",
+   "support": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "detector": "multiply",
+   "note": "The baseline folds a constant * only in a parameter declaration, a declaration range and a procedural for header."
+  },
+  {
+   "id": "T-15",
+   "construct": "run-time division or remainder by another divisor",
+   "support": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT"
+   ],
+   "detector": "divide",
+   "note": "Event Mask accepts only a constant power-of-two divisor with an unsigned dividend (T-50)."
+  },
+  {
+   "id": "T-16",
+   "construct": "arithmetic shift >>> and <<<",
+   "support": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": ">>>|<<<"
+  },
+  {
+   "id": "T-17",
+   "construct": "unary reduction operator",
+   "support": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "detector": "reduction"
+  },
+  {
+   "id": "T-18",
+   "construct": "function with a struct or enum argument or result",
+   "support": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "detector": "typed-function"
+  },
+  {
+   "id": "T-19",
+   "construct": "task with a struct or enum argument",
+   "support": [
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "detector": "typed-task"
+  },
+  {
+   "id": "T-20",
+   "construct": "unpacked array",
+   "support": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "detector": "unpacked-array",
+   "note": "Event Mask treats it as a memory: one element per write, at most 64 cells and 4096 bits, no whole-array copy and no element-wise driven array port; four-state accepts both."
+  },
+  {
+   "id": "T-21",
+   "construct": "int or integer variable",
+   "support": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "(?m)^[ \\t]*(?:int|integer)[ \\t]+(?:(?:unsigned|signed)[ \\t]+)?\\w+[ \\t]*(?:;|,|\\[)"
+  },
+  {
+   "id": "T-22",
+   "construct": "casex",
+   "support": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\bcasex\\s*\\("
+  },
+  {
+   "id": "T-23",
+   "construct": "generate case",
+   "support": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\bgenerate\\s+case\\b"
+  },
+  {
+   "id": "T-24",
+   "construct": "inside operator",
+   "support": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\binside\\s*\\{"
+  },
+  {
+   "id": "T-25",
+   "construct": "streaming {<<{}} and {>>{}} as a source",
+   "support": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\{\\s*(?:<<|>>)"
+  },
+  {
+   "id": "T-26",
+   "construct": "unsized based literal; string literal in an expression",
+   "support": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "detector": "literal"
+  },
+  {
+   "id": "T-27",
+   "construct": "initial with a static immediate assertion",
+   "support": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\binitial\\s+assert\\b"
+  },
+  {
+   "id": "T-28",
+   "construct": "asynchronous reset in a sensitivity list",
+   "support": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "(?:pos|neg)edge\\s+\\w+\\s*(?:\\bor\\b|,)\\s*(?:pos|neg)edge",
+   "note": "Four-state needs --assume-binary-async-reset."
+  },
+  {
+   "id": "T-29",
+   "construct": "falling-edge process",
+   "support": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\balways(?:_ff)?\\s*@\\s*\\(\\s*negedge\\b(?!\\s+\\w+\\s*(?:\\bor\\b|,))"
+  },
+  {
+   "id": "T-30",
+   "construct": "foreach",
+   "support": [
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\bforeach\\b"
+  },
+  {
+   "id": "T-31",
+   "construct": "break and continue",
+   "support": [
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\b(?:break|continue)\\s*;"
+  },
+  {
+   "id": "T-32",
+   "construct": "always_latch",
+   "support": [
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "regex": "\\balways_latch\\b"
+  },
+  {
+   "id": "T-33",
+   "construct": "more than one clock",
+   "support": [
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "detector": "multi-clock",
+   "note": "Found by different clock names; confirm that they are different clocks."
+  },
+  {
+   "id": "T-34",
+   "construct": "$display in a design process",
+   "support": [
+    "Q3A-FOUR-STATE-DEVELOPMENT"
+   ],
+   "regex": "\\$(?:display|write|strobe|monitor)\\b",
+   "note": "Only a separate display-only always_ff @(negedge ...) block; the scan does not evaluate `ifdef."
+  },
+  {
+   "id": "T-35",
+   "construct": "unpacked struct",
+   "support": [],
+   "regex": "\\bstruct\\b(?!\\s+packed\\b)"
+  },
+  {
+   "id": "T-36",
+   "construct": "unpacked or tagged union",
+   "support": [],
+   "regex": "\\bunion\\b(?!\\s+packed\\b)"
+  },
+  {
+   "id": "T-37",
+   "construct": "interface and modport",
+   "support": [],
+   "regex": "\\b(?:interface|modport)\\b"
+  },
+  {
+   "id": "T-38",
+   "construct": "class",
+   "support": [],
+   "regex": "\\bclass\\b"
+  },
+  {
+   "id": "T-39",
+   "construct": "real values",
+   "support": [],
+   "regex": "\\b(?:real|shortreal|realtime)\\b"
+  },
+  {
+   "id": "T-40",
+   "construct": "while, do, repeat and forever loops",
+   "support": [],
+   "regex": "\\b(?:while|repeat)\\s*\\(|\\bforever\\b|\\bdo\\s+begin\\b"
+  },
+  {
+   "id": "T-41",
+   "construct": "case ... inside",
+   "support": [],
+   "regex": "\\bcase[zx]?\\s*\\([^;]*?\\)\\s*inside\\b"
+  },
+  {
+   "id": "T-42",
+   "construct": "non-automatic or void function, non-automatic task",
+   "support": [],
+   "regex": "\\bfunction\\s+(?!automatic\\b)|\\bfunction\\s+automatic\\s+void\\b|\\btask\\s+(?!automatic\\b)"
+  },
+  {
+   "id": "T-43",
+   "construct": "enum methods and $cast",
+   "support": [],
+   "regex": "\\.(?:name|next|prev|first|last)\\s*\\(|\\$cast\\b"
+  },
+  {
+   "id": "T-44",
+   "construct": "variable declaration initializer (logic q = 1'b0;)",
+   "support": [],
+   "detector": "initializer",
+   "note": "A wire initializer and a port default are accepted."
+  },
+  {
+   "id": "T-45",
+   "construct": "initial block that assigns a value",
+   "support": [],
+   "regex": "\\binitial\\s+(?!assert\\b)(?:begin\\b|[A-Za-z_]\\w*)",
+   "note": "Use the manifest directives initial or reset to set the start state."
+  },
+  {
+   "id": "T-46",
+   "construct": "power ** in a value expression or an override",
+   "support": [
+    "Q3A-P0-R0.10"
+   ],
+   "detector": "power",
+   "note": "Applies to constant operands too. The scan also reports a ** in a generate-if condition here, although four-state and Event Mask accept that position."
+  },
+  {
+   "id": "T-47",
+   "construct": "X or Z literal used as a value",
+   "support": [
+    "Q3A-FOUR-STATE-DEVELOPMENT"
+   ],
+   "detector": "unknown-value",
+   "note": "Event Mask accepts it only in a case default that it proves unreachable."
+  },
+  {
+   "id": "T-48",
+   "construct": "constant division or remainder outside a parameter, range or loop header",
+   "support": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "detector": "constant-divide"
+  },
+  {
+   "id": "T-49",
+   "construct": "constant power ** in a parameter, a range or a loop header",
+   "support": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "detector": "folded-power",
+   "note": "The baseline rejects ** everywhere, also in [2**AW-1:0]."
+  },
+  {
+   "id": "T-50",
+   "construct": "division or remainder of a signal by a power-of-two constant",
+   "support": [
+    "Q3A-P0-R0.10",
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "detector": "power-of-two-divide"
   }
  ]
 }

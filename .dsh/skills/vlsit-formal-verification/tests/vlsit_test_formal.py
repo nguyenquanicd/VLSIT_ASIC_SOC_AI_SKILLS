@@ -18,12 +18,16 @@ SKILL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SKILL / "scripts"))
 import vlsit_formal_inventory as INV  # noqa: E402
 import vlsit_formal_report as REP  # noqa: E402
+import vlsit_formal_rtl_profile as RTL  # noqa: E402
 import vlsit_formal_run as RUN  # noqa: E402
 import vlsit_spec_review as REVIEW  # noqa: E402
 import vlsit_sva_lint as LINT  # noqa: E402
 
 PROFILE = SKILL / "reference" / "vlsit_tool_profile_q3aformal.json"
 PROBES = SKILL / "reference" / "vlsit_tool_probes_q3aformal.json"
+RTL_PROBES = SKILL / "reference" / "vlsit_tool_probes_rtl_q3aformal.json"
+FOUR = "Q3A-FOUR-STATE-DEVELOPMENT"
+MASK = "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
 CLK = "@(posedge $root.t.i_clk)"
 
 
@@ -87,10 +91,13 @@ class LintTests(unittest.TestCase):
         rooted = "as_a: assert property (%s disable iff (!$root.t.rst_n) $root.t.i_a |=> $root.t.o_c);" % CLK
         self.assertIn(("ERROR", "FORBIDDEN"), findings(rooted, allow=["Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"]))
 
-    def test_negedge_needs_the_four_state_profile_and_no_mixture(self):
+    def test_negedge_needs_a_profile_that_admits_it_and_no_mixture(self):
         neg = "as_a: assert property (@(negedge clk) i_a && i_b |=> o_c && o_d);"
         self.assertIn(("ERROR", "OPT-IN"), findings(neg))
         self.assertEqual(findings(neg, allow=["Q3A-FOUR-STATE-DEVELOPMENT"]), [])
+        self.assertEqual(findings(neg, allow=["Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"]), [])
+        two = neg + "\nas_c: assert property (@(negedge clk2) i_a && i_b |=> o_c && o_d);"
+        self.assertEqual(findings(two, allow=["Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"]), [])
         mixed = neg + "\nas_b: assert property (@(posedge clk) i_a && i_b |=> o_c && o_d);"
         self.assertIn(("ERROR", "CLOCK"), findings(mixed, allow=["Q3A-FOUR-STATE-DEVELOPMENT", "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"]))
 
@@ -111,10 +118,130 @@ class LintTests(unittest.TestCase):
 
     def test_probe_cases_name_known_rules(self):
         profile = LINT.load_profile(PROFILE)
-        known = {r["id"] for g in ("allowed", "forbidden", "opt_in") for r in profile[g]} | {"UNLISTED"}
+        known = {r["id"] for g in ("allowed", "forbidden", "opt_in", "review") for r in profile[g]} | {"UNLISTED"}
         for case in json.loads(PROBES.read_text(encoding="utf-8"))["cases"]:
             self.assertIn(case["rule"], known, case["name"])
             self.assertIn(case["expect"], ("accept", "reject"))
+
+
+class NewKeywordTests(unittest.TestCase):
+    def errors(self, text, allow=()):
+        return [code for sev, code in findings(text, allow, min_terms=0) if sev == "ERROR"]
+
+    def test_else_error_needs_four_state_or_event_mask(self):
+        text = 'as_a: assert property (%s a |=> b) else $error("x %%0t", $time);' % CLK
+        self.assertEqual(self.errors(text), ["OPT-IN"])
+        self.assertEqual(self.errors(text, [FOUR]), [])
+        self.assertEqual(self.errors(text, [MASK]), [])
+        block = 'as_a: assert property (%s a |=> b) else begin $error("x"); end' % CLK
+        self.assertEqual(self.errors(block, [MASK]), [])
+
+    def test_other_action_blocks_stay_forbidden(self):
+        for tail in ('else $display("x");', 'else $fatal(1, "x");', '$info("p");', 'else $error("%h", data);'):
+            text = "as_a: assert property (%s a |=> b) %s" % (CLK, tail)
+            self.assertIn("FORBIDDEN", self.errors(text, [FOUR]), tail)
+
+    def test_inside_literal_and_indexed_select_are_opt_in(self):
+        for body in ("a |-> d inside {1, 2}", "a |-> d == 'h3", "a |-> d[2 +: 2] == e"):
+            text = "as_a: assert property (%s %s);" % (CLK, body)
+            self.assertIn("OPT-IN", self.errors(text), body)
+            self.assertEqual(self.errors(text, [FOUR]), [], body)
+
+    def test_sized_and_fill_literals_stay_in_the_baseline(self):
+        text = "as_a: assert property (%s a |-> d == 4'h3 && e != '0 && f != '1);" % CLK
+        self.assertEqual(self.errors(text), [])
+
+    def test_sampled_value_functions_are_also_in_four_state_and_event_mask(self):
+        text = "as_a: assert property (%s $rose(a) |=> $onehot0(b));" % CLK
+        self.assertEqual(self.errors(text, [FOUR]), [])
+        self.assertEqual(self.errors(text, [MASK]), [])
+
+    def test_bits_of_a_signal_needs_module_scope(self):
+        self.assertIn("FORBIDDEN", self.errors("as_a: assert property (%s a |-> $bits($root.t.d) == 4);" % CLK))
+        self.assertEqual(self.errors("as_a: assert property (@(posedge clk) a |-> $bits(d) == 4);"), [])
+
+
+class RtlProfileTests(unittest.TestCase):
+    BASE = "Q3A-P0-R0.9.1"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.profile = LINT.load_profile(PROFILE)
+        cls.cases = json.loads(RTL_PROBES.read_text(encoding="utf-8"))["cases"]
+        cls.support = {row["id"]: set(row["support"]) for row in cls.profile["rtl_constructs"]}
+
+    def scan_text(self, text):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "dut.sv"
+            path.write_text(text, encoding="utf-8")
+            rows, _texts = RTL.scan([path], self.profile)
+        return {row["id"] for row in rows}, RTL.candidates(rows, self.profile["rtl_profiles"])
+
+    def test_profile_support_matches_the_probe_outcomes(self):
+        for case in self.cases:
+            if case["rule"] == "T-00" or case.get("variant"):
+                continue
+            accepted = {name for name, outcome in case["expect"].items() if outcome != "reject"}
+            self.assertEqual(accepted, self.support[case["rule"]], "%s %s" % (case["rule"], case["name"]))
+
+    def test_every_construct_has_a_probe(self):
+        self.assertEqual(set(self.support) - {case["rule"] for case in self.cases}, set())
+
+    def test_scan_finds_the_construct_of_each_probe(self):
+        for case in self.cases:
+            if case["rule"] == "T-00" or case.get("variant"):
+                continue
+            found, _names = self.scan_text("\n".join(case["design"]))
+            self.assertIn(case["rule"], found, case["name"])
+
+    def test_scan_never_offers_a_profile_that_the_tool_rejected(self):
+        for case in self.cases:
+            if case.get("variant"):
+                continue
+            _found, names = self.scan_text("\n".join(case["design"]))
+            for name in names:
+                self.assertNotEqual(case["expect"][name], "reject", "%s offered %s" % (case["name"], name))
+
+    def test_scan_offers_every_profile_that_the_tool_accepted(self):
+        for case in self.cases:
+            if case.get("variant"):
+                continue
+            _found, names = self.scan_text("\n".join(case["design"]))
+            accepted = {name for name, outcome in case["expect"].items() if outcome != "reject"}
+            self.assertEqual(accepted - set(names), set(), case["name"])
+
+    def test_constant_arithmetic_and_comments_do_not_block_the_baseline(self):
+        text = ("`timescale 1ns/1ps\nmodule m #(parameter int W = 4*2, parameter D = W/2) (input logic clk,\n"
+                "  input logic [W*2-1:0] d, output logic q);\n  // while (x) class interface a % b\n"
+                "  localparam int N = (W+1)/2;\n  (* keep *) logic r;\n  always @* r = d[0];\n"
+                "  always_ff @(posedge clk) q <= r;\n  child u (.*);\nendmodule\n")
+        found, names = self.scan_text(text)
+        self.assertEqual(names[0], self.BASE, found)
+
+    def test_wildcard_patterns_are_not_unknown_values(self):
+        text = ("module m(input logic c, input logic [3:0] d, output logic q, output logic [3:0] y);\n"
+                "  always_comb begin\n    casez (d)\n      4'b1zzz: q = 1'b1;\n      4'b01zz, 4'b001z: q = 1'b0;\n"
+                "      default: q = d ==? 4'b000x;\n    endcase\n  end\n  assign y = (d inside {4'b1x00}) ? d : 4'd0;\nendmodule\n")
+        self.assertNotIn("T-47", self.scan_text(text)[0])
+        self.assertIn("T-47", self.scan_text(text.replace("q = 1'b0;", "q = 1'bx;"))[0])
+
+    def test_loading_errors_that_are_not_a_profile_limit_get_a_hint(self):
+        lines = RTL.hints(["a.sv:1:1: instance references unresolved module 'm_sync'",
+                           "a.sv:2:3: instance 'u_ed' is missing connection for port 'o_fall'"])
+        self.assertIn("m_sync", lines[0])
+        self.assertIn("u_ed.o_fall", lines[1])
+        self.assertEqual(RTL.hints(["a.sv:1:1: multi-clock lowering is outside the Phase 0 profile"]), [])
+
+    def test_command_line_exit_code(self):
+        with tempfile.TemporaryDirectory() as folder:
+            good = Path(folder) / "good.sv"
+            good.write_text("module m(input logic c, output logic q); always_ff @(posedge c) q <= 1'b1; endmodule\n", encoding="utf-8")
+            bad = Path(folder) / "bad.sv"
+            bad.write_text("interface i; endinterface\n", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(RTL.main([str(good)]), 0)
+                self.assertEqual(RTL.main([str(bad)]), 1)
+        self.assertIn("T-37", out.getvalue())
 
 
 class InventoryTests(unittest.TestCase):

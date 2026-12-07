@@ -20,6 +20,8 @@ A packaged release (R17 Preview) and a source build (R151, base commit 445cd66 w
 
 `-EnableDevelopmentMemory -EnableDevelopmentEventMask -EnableDevelopmentSampledValues -EnableDevelopmentLiveness -EnableDevelopmentFourState`
 
+The R17 Preview Windows package of source commit 33f2e4a, which the profile of this skill was probed on (2026-12-07), is built with all five development profiles. Check `build_configuration` of the user's copy instead of assuming this from the release name.
+
 `--version` lists the enabled switches in `build_configuration` and, for a source build, `source_commit` and `source_dirty`. Record them in the plan (R-019) and in the report.
 
 ## When no tool is installed: suggest and ask

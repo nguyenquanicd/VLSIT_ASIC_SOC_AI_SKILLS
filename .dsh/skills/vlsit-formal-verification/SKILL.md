@@ -9,7 +9,7 @@ compatibility: Python 3.8 or later using the standard library only, on Windows o
 <!-- VLSIT_TERMINOLOGY_START -->
 Terminology: SystemVerilog Assertions (SVA); Register-Transfer Level (RTL); Application-Specific Integrated Circuit (ASIC); Intellectual Property (hardware IP) (IP). Read [reference/vlsit_glossary.md](reference/vlsit_glossary.md) before using this skill. Expand abbreviations on first use in generated prose; preserve code identifiers and resolve context-dependent meanings from the specification.
 <!-- VLSIT_TERMINOLOGY_END -->
-This skill turns a design specification into a formal verification plan and a set of SVA properties, and after the user approves the plan it runs a formal tool and reports the result in detail. The only design input is the specification: it needs no RTL to plan or to write the properties. It does not write or change RTL, and it does not run any tool before the plan is approved.
+This skill turns a design specification into a formal verification plan and a set of SVA properties, and after the user approves the plan it runs a formal tool and reports the result in detail. The only design input is the specification: it needs no RTL to plan or to write the properties. It does not write or change RTL, and before the plan is approved it runs the formal tool only to probe the tool build on the skill's own sample designs.
 
 Three ideas run through the workflow. First, every SVA keyword must belong to the subset that the chosen tool accepts (groups allowed, opt-in and forbidden, in a tool profile). Second, a design that claims an industry standard is checked against that standard unless its specification states a limitation. Third, each specified behavior becomes one long, integrated property, not many small ones.
 
@@ -24,14 +24,14 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 
 - [ ] 1. Read the rules
 - [ ] 2. Find Python
-- [ ] 3. Collect the inputs, the tool and the profile (rules: R-004, R-019, R-020, R-021)
+- [ ] 3. Collect the inputs, the tool and the profile (rules: R-004, R-019, R-020, R-028, R-003, R-038, R-021)
 - [ ] 4. Extract the specification facts (rules: R-004, R-006)
 - [ ] 5. Review the specification in depth (rules: R-035, R-036, R-004, R-037)
 - [ ] 6. Standards and compliance (rules: R-007, R-008, R-011, R-009, R-010)
 - [ ] 7. Write the test plan and the SVA (rules: see step 7)
 - [ ] 8. Check the plan, the SVA and the inventory (rules: R-023, R-013)
 - [ ] 9. Get the plan approved (rules: R-028)
-- [ ] 10. Run the tool (rules: R-029, R-027, R-032, R-020)
+- [ ] 10. Run the tool (rules: R-029, R-027, R-028, R-032, R-020)
 - [ ] 11. Report the result (rules: R-031, R-030)
 - [ ] 12. Verify against the rules
 <!-- VLSIT_CHECKLIST_END -->
@@ -64,10 +64,16 @@ Ask, in the question format of [reference/vlsit_question_bank.md](reference/vlsi
 <python> "<skill folder>/scripts/vlsit_formal_run.py" find-tool
 ```
 
-If a Q3AFORMAL executable is found or the user gives one, use the profile [reference/vlsit_tool_profile_q3aformal.json](reference/vlsit_tool_profile_q3aformal.json) and read [reference/vlsit_tool_profile_q3aformal.md](reference/vlsit_tool_profile_q3aformal.md). To confirm that the build accepts exactly what the profile says, run the probes into a new work folder; a mismatch is fixed in the profile before any SVA is written (R-020):
+If a Q3AFORMAL executable is found or the user gives one, use the profile [reference/vlsit_tool_profile_q3aformal.json](reference/vlsit_tool_profile_q3aformal.json) and read [reference/vlsit_tool_profile_q3aformal.md](reference/vlsit_tool_profile_q3aformal.md). To confirm that the build accepts exactly what the profile says, run the probes into a new work folder; a mismatch is fixed in the profile before any SVA is written (R-020). This probe is the only tool run allowed before the approval, because it reads only the sample designs of this skill (R-028):
 
 ```powershell
 <python> "<skill folder>/scripts/vlsit_formal_run.py" probe --exe "<tool>" --probes "<skill folder>/reference/vlsit_tool_probes_q3aformal.json" --work "<new folder>"
+```
+
+When the RTL exists, find which profile can load it before choosing the development profiles, because that profile limits the keywords of the properties. This reads the RTL only to see its language constructs; the properties still come from the specification (R-003). Run it before the plan is written and keep its output for the plan (R-038). Do not add `--exe` here, because that runs the tool before the approval (R-028):
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_formal_rtl_profile.py" <rtl files or folders>
 ```
 
 If the user has another tool, ask for its documentation and build its profile as a copy of the JSON file (R-021); validate it with `vlsit_sva_lint.py profile-check`. If the user has no tool yet, do not stop: plan and write the SVA with the Q3AFORMAL profile, and at the run step suggest the tool (step 10). Write the profile choice and the user's confirmation into the plan.
@@ -85,15 +91,15 @@ It lists the ports with direction and width, clocks, resets, parameters, require
 Read [reference/vlsit_spec_review_guide.md](reference/vlsit_spec_review_guide.md). The review asks whether an exact property can be written from each sentence of the specification (R-035):
 
 ```powershell
-<python> "<skill folder>/scriptslsit_spec_review.py" scan "<spec>" --json "<output>/spec_scan.json"
-<python> "<skill folder>/scriptslsit_spec_review.py" init --scan "<output>/spec_scan.json" --out "<output>/<design>_spec_review.md" --title "<design>" --spec-name "<spec file>" --date <YYYY-MM-DD>
+<python> "<skill folder>/scripts/vlsit_spec_review.py" scan "<spec>" --json "<output>/spec_scan.json"
+<python> "<skill folder>/scripts/vlsit_spec_review.py" init --scan "<output>/spec_scan.json" --out "<output>/<design>_spec_review.md" --title "<design>" --spec-name "<spec file>" --date <YYYY-MM-DD>
 ```
 
 The scan lists candidates; read the whole specification against the checklist, add what no pattern finds, drop what does not apply, and replace every `<<FILL ...>>` with facts of this design. Each finding gives the locator, what is missing, **why it matters for the SVA** (the property it blocks or distorts), the **risk if the specification is not updated** (the wrong result that follows), the information requested, a suggested specification text, the interim handling and a severity (R-036). Check and show the report:
 
 ```powershell
-<python> "<skill folder>/scriptslsit_spec_review.py" check "<output>/<design>_spec_review.md"
-<python> "<skill folder>/scriptslsit_spec_review.py" status "<output>/<design>_spec_review.md"
+<python> "<skill folder>/scripts/vlsit_spec_review.py" check "<output>/<design>_spec_review.md"
+<python> "<skill folder>/scripts/vlsit_spec_review.py" status "<output>/<design>_spec_review.md"
 ```
 
 Give the report to the user and ask them to answer or to update the specification, with the questions in the format of the question bank (R-004). Record each answer in the finding's `Resolution` field; after the user updates the specification, run steps 4 and 5 again on the new revision. No property rests on an open Blocker (R-037); for a Major or Minor finding that stays open, record the interim assumption and go on.
@@ -110,7 +116,7 @@ For each standard without a document, ask the user to provide it; when the user 
 
 ### 7. Write the test plan and the SVA
 
-Read [reference/vlsit_test_plan_template.md](reference/vlsit_test_plan_template.md) and [reference/vlsit_sva_style_guide.md](reference/vlsit_sva_style_guide.md). Write `<design>_formal_test_plan.md` with the sections of R-012 (the review findings and their resolutions are its section 3), the property inventory CSV and the SVA file (`<design>_formal.sv`): one explicit clock per property (R-025), labels `as_`, `am_`, `c_` (R-026), signals as `$root.<top>.<port>` (R-027), reset as explicit conditions (R-022), assumptions only on inputs with their source (R-014), a cover for every assertion (R-015), and each behavior as one long integrated property (R-023). Create the inventory with `vlsit_formal_inventory.py init`, then fill it.
+Read [reference/vlsit_test_plan_template.md](reference/vlsit_test_plan_template.md) and [reference/vlsit_sva_style_guide.md](reference/vlsit_sva_style_guide.md). Write `<design>_formal_test_plan.md` with the sections of R-012 (the review findings and their resolutions are its section 3), the property inventory CSV and the SVA file (`<design>_formal.sv`): one explicit clock per property (R-025), labels `as_`, `am_`, `c_` (R-026), signals as `$root.<top>.<port>` (R-027), reset as explicit conditions (R-022), assumptions only on inputs with their source (R-014), a cover for every assertion (R-015), and each behavior as one long integrated property (R-023). Put the profile and the limiting constructs from step 3 into the formal configuration section (R-038). Create the inventory with `vlsit_formal_inventory.py init`, then fill it.
 
 If the user's profile or confirmation allows an opt-in group, put the properties that use it in a separate group, because the tool checks them with a different command (R-019).
 
@@ -136,7 +142,7 @@ The approval holds for that exact plan: editing the plan afterwards makes the ru
 
 ### 10. Run the tool
 
-Read [reference/vlsit_tool_install_q3aformal.md](reference/vlsit_tool_install_q3aformal.md). If the user gave a tool (a path or a link) use it. If the user has none, suggest Q3AFORMAL with its GitHub link and ask whether to download and install it, stating the file, source, size and licence; proceed only on a yes (R-029). Prepare the tool project (for Q3AFORMAL a `.q3a` manifest with the top module, the RTL sources, `property_source` for the SVA file and the `option profile` line of an opt-in group; the RTL file list and the binding come from the user, R-027), then run:
+Read [reference/vlsit_tool_install_q3aformal.md](reference/vlsit_tool_install_q3aformal.md). If the user gave a tool (a path or a link) use it. If the user has none, suggest Q3AFORMAL with its GitHub link and ask whether to download and install it, stating the file, source, size and licence; proceed only on a yes (R-029). Prepare the tool project (for Q3AFORMAL a `.q3a` manifest with the top module, the RTL sources, `property_source` for the SVA file and the `option profile` line of an opt-in group; the RTL file list and the binding come from the user, R-027). When there is RTL, first confirm the profile in the tool with `vlsit_formal_rtl_profile.py <rtl> --exe <tool> --top <module> --clock <signal> --work <new folder>`; if it names another profile than the plan, update the plan and ask for approval again (R-028). Then run:
 
 ```powershell
 <python> "<skill folder>/scripts/vlsit_formal_run.py" run --exe "<tool>" --project "<project.q3a>" --inventory "<inventory>" --plan "<plan>" --approval "<output>/approval.json" --out-dir "<new results folder>" --engine pdr --timeout-ms 600000
@@ -168,6 +174,7 @@ Read a file only when the step needs it.
 | [reference/vlsit_tool_profile_q3aformal.md](reference/vlsit_tool_profile_q3aformal.md) | Steps 3 and 7: the allowed, opt-in and forbidden keywords of Q3AFORMAL and how they were verified |
 | [reference/vlsit_tool_profile_q3aformal.json](reference/vlsit_tool_profile_q3aformal.json) | Read by `vlsit_sva_lint.py`; copy it to start the profile of another tool |
 | [reference/vlsit_tool_probes_q3aformal.json](reference/vlsit_tool_probes_q3aformal.json) | Step 3: one probe per profile rule for `vlsit_formal_run.py probe` |
+| [reference/vlsit_tool_probes_rtl_q3aformal.json](reference/vlsit_tool_probes_rtl_q3aformal.json) | Step 3: probe designs behind the RTL construct table, for `vlsit_formal_run.py probe` |
 | [reference/vlsit_spec_review_guide.md](reference/vlsit_spec_review_guide.md) | Step 5: the review checklist, the finding format with reason and risk, severity, what to do when the user does not answer |
 | [reference/vlsit_standards_compliance.md](reference/vlsit_standards_compliance.md) | Step 6: identify standards, obtain documents, handle limitations, fill the matrix |
 | [reference/vlsit_test_plan_template.md](reference/vlsit_test_plan_template.md) | Step 7: the plan outline |
@@ -185,6 +192,7 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 | `scripts/vlsit_find_python.ps1` (Windows) and `scripts/vlsit_find_python.sh` (Linux, macOS) | Before the first Python script, and again after Python was installed |
 | `scripts/vlsit_formal_spec.py` | Steps 4 to 6: `extract` the facts of the specification; `standards` to see which documents the user provided |
 | `scripts/vlsit_sva_lint.py` | Steps 3 and 8: `check` SVA against a profile; `list` or `profile-check` a profile |
+| `scripts/vlsit_formal_rtl_profile.py` | Step 3: which tool profile accepts the constructs of the RTL |
 | `scripts/vlsit_spec_review.py` | Step 5: `scan` the specification, `init` the review report, `check` it, `status` of the open blockers |
 | `scripts/vlsit_formal_inventory.py` | Steps 7, 8 and 11: `init`, `check`, `check-plan`, `to-vplan`, `update` |
 | `scripts/vlsit_formal_run.py` | Steps 3, 9 and 10: `find-tool`, `probe`, `approve`, `run`, `tools` |

@@ -10,7 +10,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | Section | Rules | Count |
 |---|---|---:|
 | General | R-001 .. R-002 | 2 |
-| Inputs and scope | R-003 .. R-006 | 4 |
+| Inputs and scope | R-003 .. R-038 | 5 |
 | Specification review | R-035 .. R-037 | 3 |
 | Industry standards | R-007 .. R-011 | 5 |
 | Test plan | R-012 .. R-016 | 5 |
@@ -34,7 +34,7 @@ MUST ask the user before overwriting or deleting a file that this skill did not 
 ## Inputs and scope
 
 ### R-003 The specification is the only source of design behavior
-MUST take every statement about what the design does from the design specification the user supplies, and treat any RTL the user also supplies only as the place where signals are bound, never as the source of expected behavior.
+MUST take every statement about what the design does from the design specification the user supplies, and treat any RTL the user also supplies only as the place where signals are bound and as the input of the tool profile check (R-038), never as the source of expected behavior.
 - Why: a property derived from the RTL proves that the RTL equals itself, so only the specification can define what is correct.
 - Check: manual - every property of the inventory cites a specification locator (section, table or requirement ID) and none cites an RTL file.
 
@@ -52,6 +52,11 @@ MUST extract from the specification, before writing any property, the functions,
 MUST record each limitation that the specification states as an excluded item with its specification locator, and write no property that checks behavior outside a limitation.
 - Why: a limitation is a design decision, and a property against it produces a false failure.
 - Check: manual - the exclusion table of the plan lists every limitation with its locator and no property covers one.
+
+### R-038 Check the tool profile against the RTL before planning
+MUST run the text scan of `scripts/vlsit_formal_rtl_profile.py` (without `--exe`, which runs the tool and falls under R-028) on the RTL before the test plan is written, when the user has supplied RTL and the tool profile lists RTL constructs, and record in the plan the profile it names (or that no profile accepts the design) and the constructs that limit that choice.
+- Why: only some profiles can load a given design and the profile limits the keywords of the properties, so a wrong choice shows only at the run, after the plan was approved.
+- Check: manual - the formal configuration section of the plan holds the command, the profile and the limiting constructs, or states that no RTL was supplied.
 
 ## Specification review
 
@@ -167,9 +172,9 @@ MUST record the reason for splitting a behavior into several properties, which i
 - Check: manual - every group of properties that share a requirement has a split reason in the inventory.
 
 ### R-025 One explicit clock per property
-MUST give every property exactly one explicit clock event, on a rising edge and on the same clock for every property, unless the user confirmed the profile that admits a common falling edge (four-state) or one clock per property across several clocks (Event Mask), and never mix rising and falling edges.
-- Why: each profile samples on a fixed clock model, and an implicit, second or mixed-edge clock has no defined meaning in it.
-- Check: the lint reports no property without a clock event, no property with two clock events, no mixture of edges, and several clocks only with `--allow-profile Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT`.
+MUST give every property exactly one explicit clock event, on a rising edge and on the same clock for every property, unless the user confirmed a profile that admits a common falling edge (four-state or Event Mask) or one clock per property across several clocks (Event Mask), and never mix rising and falling edges.
+- Why: an implicit or second clock has no defined meaning outside the profile that admits it, and the tool does not reject properties of mixed edges, so the plan and the lint must.
+- Check: the lint reports no property without a clock event, no property with two clock events, no mixture of edges, a falling edge only with `--allow-profile` of a four-state or Event Mask profile, and several clocks only with `--allow-profile Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT`.
 
 ### R-026 Traceable labels
 MUST label every property with a unique name that has the prefix `as_` (assert), `am_` (assume) or `c_` (cover), give it a plan ID, and record its requirement and clause in the property inventory.
@@ -183,10 +188,10 @@ MUST name signals in the SVA as the specification names its ports, bound through
 
 ## Approval and execution
 
-### R-028 Run nothing before the plan is approved
-MUST NOT run a formal tool until the user has approved the test plan in this conversation and the approval, with its date, is recorded in the plan.
-- Why: the plan decides what is claimed, and the user must approve it before effort and results depend on it.
-- Check: `scripts/vlsit_formal_run.py` refuses to run without the approval record; manual - the approval is dated after the final plan.
+### R-028 Nothing runs on the design before the plan is approved
+MUST NOT run a formal tool until the user has approved the test plan in this conversation and the approval, with its date, is recorded in the plan, except the build probe (`scripts/vlsit_formal_run.py probe` with the probe files of this skill, on the tool the user chose).
+- Why: the plan decides what is claimed, and the user must approve it before results on their design depend on it; the build probe reads only the small sample designs of this skill and tells which keywords the plan may use.
+- Check: `scripts/vlsit_formal_run.py run` refuses to run without the approval record; manual - the approval is dated after the final plan, and no tool command before it read the user's RTL or SVA.
 
 ### R-029 The tool comes from the user
 MUST ask the user which formal tool to run, accept any tool the user provides, suggest Q3AFORMAL with its GitHub link when the user has none, and download or install a tool only after the user agrees to the stated file, source, size and licence.

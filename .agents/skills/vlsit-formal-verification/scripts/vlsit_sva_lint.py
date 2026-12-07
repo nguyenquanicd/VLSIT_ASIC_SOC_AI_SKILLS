@@ -110,6 +110,12 @@ def load_profile(path):
                 rule["_re"] = re.compile(rule["regex"])
             except (re.error, KeyError) as error:
                 raise SystemExit("ERROR profile %s rule %s has a bad regex: %s" % (path, rule.get("id", "?"), error))
+    for row in profile.get("rtl_constructs", []):
+        if "regex" in row:
+            try:
+                re.compile(row["regex"])
+            except re.error as error:
+                raise SystemExit("ERROR profile %s construct %s has a bad regex: %s" % (path, row.get("id", "?"), error))
     return profile
 
 
@@ -125,6 +131,23 @@ def signals_of(body):
             continue
         names.add(last)
     return names
+
+
+def check_action(tail, add):
+    """F-14: the only action block a profile accepts is the diagnostic else $error(literals or $time) of O-18."""
+    if not tail:
+        return
+    if not tail.startswith("else"):
+        add("ERROR", "FORBIDDEN", "F-14 a pass action block is rejected by every profile")
+        return
+    found = re.match(r"else\s+(?:begin\s+)?\$error\b\s*(\()?", tail)
+    if not found or not found.group(1):
+        return
+    open_index = found.end() - 1
+    close_index = balanced_end(tail, open_index)
+    arguments = tail[open_index + 1:close_index if close_index >= 0 else len(tail)]
+    if re.search(r"[A-Za-z_]", re.sub(r"\$time\b|'[sS]?[bBhHdDoO][0-9a-fA-F_]+", " ", arguments)):
+        add("ERROR", "FORBIDDEN", "F-14 the arguments of else $error are literals or $time; a signal argument is rejected")
 
 
 def lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings):
@@ -152,9 +175,12 @@ def lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings
             add("ERROR", "FORBIDDEN", "%s %s: %s" % (rule["id"], rule["keyword"], rule["reason"]))
     for rule in profile.get("opt_in", []):
         accepted_by = rule.get("profiles") or [rule["profile"]]
-        if rule["_re"].search(masked) and not set(accepted_by) & set(allowed_profiles):
+        text = scanned if rule.get("scope") == "statement" else masked
+        if rule["_re"].search(text) and not set(accepted_by) & set(allowed_profiles):
             add("ERROR", "OPT-IN", "%s %s needs the profile %s (build flag %s) and the user's confirmation (R-019)" %
                 (rule["id"], rule["keyword"], rule["profile"], rule["build_flag"] + (", " + rule["min_build"] if rule.get("min_build") else "")))
+    if kind in KINDS:
+        check_action(item.get("tail", "").strip(), add)
     known = set(profile.get("allowed_system_functions", [])) | set(profile.get("opt_in_system_functions", {}))
     for name in sorted(set(SYSFUNC.findall(masked)) - known):
         add("ERROR", "UNLISTED", "the system function %s is in no group of the profile (R-020)" % name)
@@ -173,9 +199,9 @@ def lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings
             add("ERROR", "CLOCK", "no @(posedge <clock>) event; every property has one explicit clock (R-025)")
         elif len(clocks) > 1:
             add("ERROR", "CLOCK", "more than one clock %s; one clock per property (R-025)" % ", ".join(clocks))
-    if re.search(r"\$bits\s*\([^)]*\)\s*'\s*\(", masked) and "$root" in body:
-        add("ERROR", "FORBIDDEN", "O-17 a $bits(signal)'(expr) cast needs module scope; write the property inside a module, "
-            "not in a standalone $root property file (tool-verified)")
+    if re.search(r"\$bits\s*\(", masked) and "$root" in body:
+        add("ERROR", "FORBIDDEN", "$bits of a signal, also in a $bits(signal)'(expr) cast (O-17), needs module scope; write the "
+            "property inside a module, not in a standalone $root property file (tool-verified)")
     if re.search(r"\bdisable\s+iff\b", masked) and "$root" in body:
         add("ERROR", "FORBIDDEN", "O-12 disable iff is accepted only for a property inside a module, not in a standalone $root "
             "property file (tool-verified); move the property into a bound checker module or write the reset as conditions (R-022)")
@@ -222,7 +248,7 @@ def lint_files(paths, profile, allowed_profiles, min_terms, outputs):
     if len(edges) > 1:
         first = sorted(clock_names.items(), key=lambda pair: pair[1])
         findings.append(("ERROR", "CLOCK", (first[0][1][0], first[0][1][1], "(files)"),
-                         "the files mix rising and falling clock edges (%s); every profile rejects a mixture (R-025)" %
+                         "the files mix rising and falling clock edges (%s); a mixture of edges is not allowed (R-025)" %
                          ", ".join(name for name, _ in first)))
     elif len(clock_names) > 1 and EVENT_MASK not in allowed_profiles:
         first = sorted(clock_names.items(), key=lambda pair: pair[1])
@@ -285,6 +311,10 @@ def action_list(args):
     for rule in profile["forbidden"]:
         print("  %s %s - %s" % (rule["id"], rule["keyword"], rule["reason"]))
     print("\nEverything else is UNLISTED and forbidden until promoted (R-020).")
+    if profile.get("rtl_constructs"):
+        print("\nDESIGN (RTL) CONSTRUCTS and the profiles that accept them")
+        for row in profile["rtl_constructs"]:
+            print("  %s %s - %s" % (row["id"], row["construct"], ", ".join(row["support"]) or "NONE"))
     return 0
 
 
@@ -303,6 +333,14 @@ def action_profile_check(args):
     for rule in profile.get("forbidden", []):
         if not rule.get("source"):
             problems.append("forbidden rule %s has no source" % rule["id"])
+    constructs = profile.get("rtl_constructs", [])
+    numbers = [row.get("id") for row in constructs]
+    problems += ["duplicate construct id %s" % i for i in sorted({i for i in numbers if numbers.count(i) > 1})]
+    for row in constructs:
+        if not row.get("construct") or not ("regex" in row or "detector" in row):
+            problems.append("construct %s needs a name and a regex or a detector" % row.get("id", "?"))
+        if set(row.get("support", [None])) - set(profile.get("rtl_profiles", [])):
+            problems.append("construct %s names a profile that is not in rtl_profiles" % row.get("id", "?"))
     if profile.get("user_confirmed") in (None, "", "pending"):
         print("note: the profile is not yet confirmed by the user (R-021 applies to a profile of another tool)")
     for problem in problems:

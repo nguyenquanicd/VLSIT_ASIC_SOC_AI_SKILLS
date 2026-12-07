@@ -1,0 +1,2969 @@
+{
+ "schema": 1,
+ "tool": "Q3AFORMAL",
+ "purpose": "One design per RTL construct of the profile (group rtl_constructs), run under four profiles. expect: reject (exit 2); accept (the property holds and its negation fails, so the construct is modeled); accept-cex (accepted, and both fail because of unknown start values or free reset events). Bounded runs on a small design; this is not a qualification of the construct.",
+ "verified": "2026-12-07, R17 Preview package, source commit 33f2e4a",
+ "cases": [
+  {
+   "rule": "T-00",
+   "name": "control",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "replication",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= {4{req}}; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "always @*",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic w;",
+    "  always @* w = req;",
+    "  always_ff @(posedge clk) begin ack <= w; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "always_ff blocking assign",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack = req; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   },
+   "variant": "a blocking assignment in always_ff is rejected by every profile"
+  },
+  {
+   "rule": "T-00",
+   "name": "sync reset",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin",
+    "    if (!rst_n) ack <= 1'b0;",
+    "    else ack <= req;",
+    "    cnt <= data;",
+    "  end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) rst_n && req |=> ack || !rst_n);",
+   "negative": "as_a: assert property (@(posedge clk) rst_n && req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "child instance",
+   "mode": "design",
+   "design": [
+    "module child (input logic clk, input logic req, output logic ack);",
+    "  always_ff @(posedge clk) ack <= req;",
+    "endmodule",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  child u_c (.clk(clk), .req(req), .ack(ack));",
+    "  always_ff @(posedge clk) cnt <= data;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "child wildcard port connection",
+   "mode": "design",
+   "design": [
+    "module child (input logic clk, input logic req, output logic ack);",
+    "  always_ff @(posedge clk) ack <= req;",
+    "endmodule",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  child u_c (.*);",
+    "  always_ff @(posedge clk) cnt <= data;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "child instance array generate",
+   "mode": "design",
+   "design": [
+    "module child (input logic clk, input logic req, output logic ack);",
+    "  always_ff @(posedge clk) ack <= req;",
+    "endmodule",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [1:0] a2;",
+    "  genvar g;",
+    "  generate",
+    "    for (g = 0; g < 2; g++) begin : gen_c",
+    "      child u_c (.clk(clk), .req(req), .ack(a2[g]));",
+    "    end",
+    "  endgenerate",
+    "  assign ack = a2[0] & a2[1];",
+    "  always_ff @(posedge clk) cnt <= data;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "parameter override",
+   "mode": "design",
+   "design": [
+    "module child #(parameter int W = 1) (input logic clk, input logic [W-1:0] req, output logic [W-1:0] ack);",
+    "  always_ff @(posedge clk) ack <= req;",
+    "endmodule",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  child #(.W(1)) u_c (.clk(clk), .req(req), .ack(ack));",
+    "  always_ff @(posedge clk) cnt <= data;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "localparam struct pattern",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef struct packed { logic [1:0] a; logic [1:0] b; } cfg_t;",
+    "  localparam cfg_t CFG = '{a: 2'd1, b: 2'd2};",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data + {CFG.a, CFG.b}; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "localparam array pattern",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  localparam logic [3:0] TBL [0:1] = '{4'd1, 4'd2};",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data + TBL[1]; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "localparam clog2 and bits",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  localparam int W = $clog2(16);",
+    "  localparam int B = $bits(data);",
+    "  logic [W-1:0] x;",
+    "  always_ff @(posedge clk) begin ack <= req; x <= data[W-1:0]; end",
+    "  assign cnt = x;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "wire initializer",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  wire w_req = req;",
+    "  always_ff @(posedge clk) begin ack <= w_req; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "macro define",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "`define LPW 4",
+    "  logic [`LPW-1:0] x;",
+    "  always_ff @(posedge clk) begin ack <= req; x <= data; end",
+    "  assign cnt = x;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-01",
+   "name": "typedef alias",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef logic [3:0] nib_t;",
+    "  nib_t n;",
+    "  always_ff @(posedge clk) begin ack <= req; n <= data; end",
+    "  assign cnt = n;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-01",
+   "name": "packed 2D array",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [1:0][3:0] arr;",
+    "  always_ff @(posedge clk) begin arr[0] <= data; arr[1] <= {3'b000, req}; end",
+    "  assign cnt = arr[0];",
+    "  assign ack = arr[1][0];",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-01",
+   "name": "generate typedef",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  generate",
+    "    if (1) begin : g_a",
+    "      typedef logic [3:0] nib_t;",
+    "      nib_t n;",
+    "      always_ff @(posedge clk) n <= data;",
+    "      assign cnt = n;",
+    "    end",
+    "  endgenerate",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   },
+   "variant": "a typedef inside a generate block needs four-state or Event Mask"
+  },
+  {
+   "rule": "T-02",
+   "name": "packed struct",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef struct packed { logic v; logic [3:0] d; } pkt_t;",
+    "  pkt_t p;",
+    "  always_ff @(posedge clk) begin p.v <= req; p.d <= data; end",
+    "  assign ack = p.v;",
+    "  assign cnt = p.d;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-02",
+   "name": "packed struct nested",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef struct packed { logic [1:0] a; logic [1:0] b; } pair_t;",
+    "  typedef struct packed { logic v; pair_t pr; } pkt_t;",
+    "  pkt_t p;",
+    "  always_ff @(posedge clk) begin p.v <= req; p.pr.a <= data[3:2]; p.pr.b <= data[1:0]; end",
+    "  assign ack = p.v;",
+    "  assign cnt = {p.pr.a, p.pr.b};",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-02",
+   "name": "packed struct whole concat assign",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef struct packed { logic v; logic [3:0] d; } pkt_t;",
+    "  pkt_t p;",
+    "  always_ff @(posedge clk) p <= {req, data};",
+    "  assign ack = p.v;",
+    "  assign cnt = p.d;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-02",
+   "name": "packed struct part select of field",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef struct packed { logic v; logic [3:0] d; } pkt_t;",
+    "  pkt_t p;",
+    "  always_ff @(posedge clk) begin p.v <= req; p.d <= data; end",
+    "  assign ack = p.v;",
+    "  assign cnt = {2'b00, p.d[1:0]};",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-02",
+   "name": "packed struct signed",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef struct packed signed { logic v; logic [3:0] d; } pkt_t;",
+    "  pkt_t p;",
+    "  always_ff @(posedge clk) begin p.v <= req; p.d <= data; end",
+    "  assign ack = p.v;",
+    "  assign cnt = p.d;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-03",
+   "name": "enum",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef enum logic [1:0] { S_IDLE = 2'd0, S_BUSY = 2'd1, S_DONE = 2'd2 } s_e;",
+    "  s_e s;",
+    "  always_ff @(posedge clk) begin if (req) s <= S_DONE; else s <= S_IDLE; cnt <= data; end",
+    "  assign ack = (s == S_DONE);",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-03",
+   "name": "enum inferred values",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef enum logic [1:0] { S_IDLE, S_BUSY, S_DONE } s_e;",
+    "  s_e s;",
+    "  always_ff @(posedge clk) begin if (req) s <= S_DONE; else s <= S_IDLE; cnt <= data; end",
+    "  assign ack = (s == S_DONE);",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-03",
+   "name": "enum int base",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef enum int { S_IDLE = 0, S_DONE = 1 } s_e;",
+    "  s_e s;",
+    "  always_ff @(posedge clk) begin if (req) s <= S_DONE; else s <= S_IDLE; cnt <= data; end",
+    "  assign ack = (s == S_DONE);",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-03",
+   "name": "enum in packed struct",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef enum logic [1:0] { S_IDLE = 2'd0, S_DONE = 2'd2 } s_e;",
+    "  typedef struct packed { s_e k; logic [3:0] d; } pkt_t;",
+    "  pkt_t p;",
+    "  always_ff @(posedge clk) begin p.k <= req ? S_DONE : S_IDLE; p.d <= data; end",
+    "  assign ack = (p.k == S_DONE);",
+    "  assign cnt = p.d;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-03",
+   "name": "enum next-state fsm case",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef enum logic [1:0] { S_IDLE = 2'd0, S_DONE = 2'd2 } s_e;",
+    "  s_e s, s_n;",
+    "  always_comb begin case (s) S_IDLE: s_n = req ? S_DONE : S_IDLE; default: s_n = req ? S_DONE : S_IDLE; endcase end",
+    "  always_ff @(posedge clk) begin s <= s_n; cnt <= data; end",
+    "  assign ack = (s == S_DONE);",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-04",
+   "name": "package packed struct",
+   "mode": "design",
+   "design": [
+    "package pk;",
+    "  typedef struct packed { logic v; logic [3:0] d; } pkt_t;",
+    "  typedef enum logic [1:0] { K_A = 2'd0, K_B = 2'd1, K_C = 2'd2 } kind_e;",
+    "endpackage",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  pk::pkt_t p;",
+    "  always_ff @(posedge clk) begin p.v <= req; p.d <= data; end",
+    "  assign ack = p.v;",
+    "  assign cnt = p.d;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-04",
+   "name": "package import wildcard",
+   "mode": "design",
+   "design": [
+    "package pk;",
+    "  typedef struct packed { logic v; logic [3:0] d; } pkt_t;",
+    "  typedef enum logic [1:0] { K_A = 2'd0, K_B = 2'd1, K_C = 2'd2 } kind_e;",
+    "endpackage",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  import pk::*;",
+    "  pkt_t p;",
+    "  always_ff @(posedge clk) begin p.v <= req; p.d <= data; end",
+    "  assign ack = p.v;",
+    "  assign cnt = p.d;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-04",
+   "name": "package enum",
+   "mode": "design",
+   "design": [
+    "package pk;",
+    "  typedef struct packed { logic v; logic [3:0] d; } pkt_t;",
+    "  typedef enum logic [1:0] { K_A = 2'd0, K_B = 2'd1, K_C = 2'd2 } kind_e;",
+    "endpackage",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  pk::kind_e k;",
+    "  always_ff @(posedge clk) begin k <= req ? pk::K_C : pk::K_A; cnt <= data; end",
+    "  assign ack = (k == pk::K_C);",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-04",
+   "name": "package constant",
+   "mode": "design",
+   "design": [
+    "package pkc;",
+    "  localparam logic [3:0] OFF = 4'd0;",
+    "endpackage",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data + pkc::OFF; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-04",
+   "name": "package function",
+   "mode": "design",
+   "design": [
+    "package pkf;",
+    "  function automatic logic f_id(input logic x);",
+    "    return x;",
+    "  endfunction",
+    "endpackage",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= pkf::f_id(req); cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-05",
+   "name": "function automatic",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  function automatic logic f_id(input logic x);",
+    "    return x;",
+    "  endfunction",
+    "  always_ff @(posedge clk) begin ack <= f_id(req); cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-05",
+   "name": "function return value assign",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  function automatic logic f_id(input logic x);",
+    "    f_id = x;",
+    "  endfunction",
+    "  always_ff @(posedge clk) begin ack <= f_id(req); cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-06",
+   "name": "task automatic",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic t_o;",
+    "  task automatic t_cp(input logic i, output logic o);",
+    "    o = i;",
+    "  endtask",
+    "  always_comb t_cp(req, t_o);",
+    "  always_ff @(posedge clk) begin ack <= t_o; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-07",
+   "name": "for loop always_comb",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [3:0] x;",
+    "  always_comb begin",
+    "    x = 4'd0;",
+    "    for (int i = 0; i < 4; i++) x[i] = data[i];",
+    "  end",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= x; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-07",
+   "name": "for loop always_ff",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [3:0] x;",
+    "  always_ff @(posedge clk) begin",
+    "    for (int i = 0; i < 4; i++) x[i] <= data[i];",
+    "    ack <= req;",
+    "  end",
+    "  assign cnt = x;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-07",
+   "name": "generate for",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  genvar g;",
+    "  generate",
+    "    for (g = 0; g < 4; g++) begin : gen_b",
+    "      always_ff @(posedge clk) cnt[g] <= data[g];",
+    "    end",
+    "  endgenerate",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-07",
+   "name": "generate if",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  localparam bit USE = 1'b1;",
+    "  generate",
+    "    if (USE) begin : g_a",
+    "      always_ff @(posedge clk) ack <= req;",
+    "    end else begin : g_b",
+    "      always_ff @(posedge clk) ack <= !req;",
+    "    end",
+    "  endgenerate",
+    "  always_ff @(posedge clk) cnt <= data;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-08",
+   "name": "case",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin",
+    "    case (req)",
+    "      1'b1: ack <= 1'b1;",
+    "      default: ack <= 1'b0;",
+    "    endcase",
+    "    cnt <= data;",
+    "  end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-08",
+   "name": "case without default",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin",
+    "    case (req)",
+    "      1'b1: ack <= 1'b1;",
+    "      1'b0: ack <= 1'b0;",
+    "    endcase",
+    "    cnt <= data;",
+    "  end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-08",
+   "name": "casez",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin",
+    "    casez ({req, 1'b0})",
+    "      2'b1?: ack <= 1'b1;",
+    "      default: ack <= 1'b0;",
+    "    endcase",
+    "    cnt <= data;",
+    "  end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-08",
+   "name": "unique case",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin",
+    "    unique case (req)",
+    "      1'b1: ack <= 1'b1;",
+    "      1'b0: ack <= 1'b0;",
+    "    endcase",
+    "    cnt <= data;",
+    "  end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-08",
+   "name": "priority if",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin",
+    "    priority if (req) ack <= 1'b1;",
+    "    else ack <= 1'b0;",
+    "    cnt <= data;",
+    "  end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-09",
+   "name": "packed struct assignment pattern named",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef struct packed { logic v; logic [3:0] d; } pkt_t;",
+    "  pkt_t p;",
+    "  always_ff @(posedge clk) p <= '{v: req, d: data};",
+    "  assign ack = p.v;",
+    "  assign cnt = p.d;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-09",
+   "name": "packed struct assignment pattern positional",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef struct packed { logic v; logic [3:0] d; } pkt_t;",
+    "  pkt_t p;",
+    "  always_ff @(posedge clk) p <= '{req, data};",
+    "  assign ack = p.v;",
+    "  assign cnt = p.d;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-10",
+   "name": "enum static cast",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef enum logic [1:0] { S_IDLE = 2'd0, S_BUSY = 2'd1, S_DONE = 2'd2 } s_e;",
+    "  s_e s;",
+    "  always_ff @(posedge clk) begin s <= s_e'({req, 1'b0}); cnt <= data; end",
+    "  assign ack = (s == S_DONE);",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-10",
+   "name": "int cast",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= 4'(int'(data)); end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-11",
+   "name": "packed union",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef struct packed { logic v; logic [3:0] d; } pkt_t;",
+    "  typedef union packed { pkt_t f; logic [4:0] raw; } u_t;",
+    "  u_t u;",
+    "  always_ff @(posedge clk) u.raw <= {req, data};",
+    "  assign ack = u.f.v;",
+    "  assign cnt = u.f.d;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-12",
+   "name": "child with struct port",
+   "mode": "design",
+   "design": [
+    "package pk;",
+    "  typedef struct packed { logic v; logic [3:0] d; } pkt_t;",
+    "  typedef enum logic [1:0] { K_A = 2'd0, K_B = 2'd1, K_C = 2'd2 } kind_e;",
+    "endpackage",
+    "module child (input logic clk, input pk::pkt_t i_p, output pk::pkt_t o_p);",
+    "  always_ff @(posedge clk) o_p <= i_p;",
+    "endmodule",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  pk::pkt_t pi, po;",
+    "  assign pi = '{v: req, d: data};",
+    "  child u_c (.clk(clk), .i_p(pi), .o_p(po));",
+    "  assign ack = po.v;",
+    "  assign cnt = po.d;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-13",
+   "name": "packed array variable index",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [1:0][3:0] arr;",
+    "  always_ff @(posedge clk) begin arr[0] <= {3'b000, req}; arr[1] <= {3'b000, req}; cnt <= data; end",
+    "  assign ack = arr[st[0]][0];",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept-cex",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-13",
+   "name": "indexed part select",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= {2'b00, data[st[0] +: 2]}; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-13",
+   "name": "variable bit select",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req | (data[st] & 1'b0); cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-14",
+   "name": "multiplication",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data * 4'd1; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-50",
+   "name": "division and remainder by one",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= (data / 4'd1) + (data % 4'd1); end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-15",
+   "name": "division runtime divisor",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data / {st, 2'b01}; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-16",
+   "name": "signed arithmetic",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic signed [3:0] sd;",
+    "  always_ff @(posedge clk) begin ack <= req; sd <= $signed(data) >>> 1; end",
+    "  assign cnt = sd;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-17",
+   "name": "reduction operators",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req & (&data | ~&data); cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept-cex",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-18",
+   "name": "function automatic struct result",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef struct packed { logic v; logic [3:0] d; } pkt_t;",
+    "  function automatic pkt_t f_mk(input logic v, input logic [3:0] d);",
+    "    pkt_t r;",
+    "    r.v = v;",
+    "    r.d = d;",
+    "    return r;",
+    "  endfunction",
+    "  pkt_t p;",
+    "  always_ff @(posedge clk) p <= f_mk(req, data);",
+    "  assign ack = p.v;",
+    "  assign cnt = p.d;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-18",
+   "name": "function automatic struct argument",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef struct packed { logic v; logic [3:0] d; } pkt_t;",
+    "  function automatic logic f_v(input pkt_t x);",
+    "    return x.v;",
+    "  endfunction",
+    "  pkt_t p;",
+    "  always_ff @(posedge clk) begin p.v <= req; p.d <= data; end",
+    "  assign ack = f_v(p);",
+    "  assign cnt = p.d;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-18",
+   "name": "function automatic enum",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef enum logic [1:0] { S_IDLE = 2'd0, S_DONE = 2'd2 } s_e;",
+    "  function automatic s_e f_s(input logic x);",
+    "    return x ? S_DONE : S_IDLE;",
+    "  endfunction",
+    "  s_e s;",
+    "  always_ff @(posedge clk) begin s <= f_s(req); cnt <= data; end",
+    "  assign ack = (s == S_DONE);",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-19",
+   "name": "task with struct argument",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef struct packed { logic v; logic [3:0] d; } pkt_t;",
+    "  pkt_t pv;",
+    "  task automatic t_mk(input logic v, input logic [3:0] d, output pkt_t o);",
+    "    o.v = v;",
+    "    o.d = d;",
+    "  endtask",
+    "  always_comb t_mk(req, data, pv);",
+    "  always_ff @(posedge clk) begin ack <= pv.v; cnt <= pv.d; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-20",
+   "name": "unpacked array",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [3:0] mem [0:3];",
+    "  always_ff @(posedge clk) begin mem[0] <= data; mem[1] <= {3'b000, req}; end",
+    "  assign cnt = mem[0];",
+    "  assign ack = mem[1][0];",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-20",
+   "name": "unpacked array variable index read",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [3:0] mem [0:1];",
+    "  always_ff @(posedge clk) begin mem[0] <= {3'b000, req}; mem[1] <= {3'b000, req}; cnt <= data; end",
+    "  assign ack = mem[st[0]][0];",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept-cex",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-20",
+   "name": "unpacked array variable index write",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [3:0] mem [0:1];",
+    "  always_ff @(posedge clk) begin mem[st[0]] <= {3'b000, req}; cnt <= data; end",
+    "  assign ack = req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept-cex",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept-cex"
+   }
+  },
+  {
+   "rule": "T-20",
+   "name": "unpacked array port-less whole copy",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [3:0] a0 [0:1];",
+    "  logic [3:0] a1 [0:1];",
+    "  always_ff @(posedge clk) begin a0[0] <= data; a0[1] <= {3'b000, req}; a1 <= a0; end",
+    "  assign cnt = a1[0];",
+    "  assign ack = a0[1][0];",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   },
+   "variant": "Event Mask rejects a whole-array copy"
+  },
+  {
+   "rule": "T-20",
+   "name": "child with unpacked array port",
+   "mode": "design",
+   "design": [
+    "module child (input logic clk, input logic [3:0] i_a [0:1], output logic [3:0] o_a [0:1]);",
+    "  always_ff @(posedge clk) begin o_a[0] <= i_a[0]; o_a[1] <= i_a[1]; end",
+    "endmodule",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [3:0] ai [0:1];",
+    "  logic [3:0] ao [0:1];",
+    "  assign ai[0] = data;",
+    "  assign ai[1] = {3'b000, req};",
+    "  child u_c (.clk(clk), .i_a(ai), .o_a(ao));",
+    "  assign cnt = ao[0];",
+    "  assign ack = ao[1][0];",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   },
+   "variant": "Event Mask rejects an array port driven element by element"
+  },
+  {
+   "rule": "T-21",
+   "name": "int and integer variable",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  integer ii;",
+    "  always_ff @(posedge clk) begin ii <= {28'b0, data}; ack <= req; end",
+    "  assign cnt = ii[3:0];",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-22",
+   "name": "casex",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin",
+    "    casex ({req, 1'b0})",
+    "      2'b1x: ack <= 1'b1;",
+    "      default: ack <= 1'b0;",
+    "    endcase",
+    "    cnt <= data;",
+    "  end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-23",
+   "name": "generate case",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  localparam int SEL = 1;",
+    "  generate",
+    "    case (SEL)",
+    "      0: begin : g_a always_ff @(posedge clk) ack <= !req; end",
+    "      default: begin : g_b always_ff @(posedge clk) ack <= req; end",
+    "    endcase",
+    "  endgenerate",
+    "  always_ff @(posedge clk) cnt <= data;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-24",
+   "name": "inside operator",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req && (data inside {[4'd0:4'd15]}); cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept-cex",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-25",
+   "name": "streaming right",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= {<<{data}}; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-26",
+   "name": "unsized based literal",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data + 'h0; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-26",
+   "name": "string literal",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  localparam logic [15:0] S = \"ab\";",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data + S[3:0] - S[3:0]; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-27",
+   "name": "initial immediate assert",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  initial assert (1'b1);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-28",
+   "name": "async reset",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk or negedge rst_n) begin",
+    "    if (!rst_n) ack <= 1'b0;",
+    "    else ack <= req;",
+    "  end",
+    "  always_ff @(posedge clk) cnt <= data;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) rst_n && req |=> ack || !rst_n);",
+   "negative": "as_a: assert property (@(posedge clk) rst_n && req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept-cex",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept-cex"
+   },
+   "async_reset": true
+  },
+  {
+   "rule": "T-28",
+   "name": "async reset comma list",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk, negedge rst_n) begin",
+    "    if (!rst_n) ack <= 1'b0;",
+    "    else ack <= req;",
+    "  end",
+    "  always_ff @(posedge clk) cnt <= data;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) rst_n && req |=> ack || !rst_n);",
+   "negative": "as_a: assert property (@(posedge clk) rst_n && req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept-cex",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept-cex"
+   },
+   "async_reset": true
+  },
+  {
+   "rule": "T-29",
+   "name": "negedge design clock",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(negedge clk) begin ack <= req; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(negedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(negedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-30",
+   "name": "foreach",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [3:0] mem [0:1];",
+    "  always_ff @(posedge clk) begin foreach (mem[i]) mem[i] <= {3'b000, req}; cnt <= data; end",
+    "  assign ack = mem[0][0];",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-31",
+   "name": "for loop break continue",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [3:0] x;",
+    "  always_comb begin",
+    "    x = 4'd0;",
+    "    for (int i = 0; i < 4; i++) begin",
+    "      if (i == 3) break;",
+    "      x[i] = data[i];",
+    "    end",
+    "  end",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= x; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-32",
+   "name": "always_latch",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic lat;",
+    "  always_latch if (rst_n) lat = req;",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= {data[3:1], lat}; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-33",
+   "name": "two clock domains",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic q;",
+    "  always_ff @(posedge clk) begin q <= req; cnt <= data; end",
+    "  always_ff @(posedge clk2) ack <= q;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk2) 1'b1 |-> 1'b1);",
+   "negative": "as_a: assert property (@(posedge clk2) 1'b1 |-> 1'b0);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-34",
+   "name": "display diagnostics",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data; $display(\"x\"); end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   },
+   "variant": "$display inside a rising-edge design block is rejected by every profile"
+  },
+  {
+   "rule": "T-34",
+   "name": "display in falling-edge block",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data; end",
+    "  always_ff @(negedge clk) begin if (req) $display(\"x\"); end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-35",
+   "name": "unpacked struct",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef struct { logic v; logic [3:0] d; } pkt_t;",
+    "  pkt_t p;",
+    "  always_ff @(posedge clk) begin p.v <= req; p.d <= data; end",
+    "  assign ack = p.v;",
+    "  assign cnt = p.d;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-36",
+   "name": "unpacked union",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef union { logic [3:0] a; logic [3:0] b; } u_t;",
+    "  u_t u;",
+    "  always_ff @(posedge clk) begin u.a <= data; ack <= req; end",
+    "  assign cnt = u.b;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-36",
+   "name": "tagged union",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef union tagged { logic [3:0] a; logic b; } u_t;",
+    "  u_t u;",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-37",
+   "name": "interface and modport",
+   "mode": "design",
+   "design": [
+    "interface ifc;",
+    "  logic v;",
+    "  modport m (output v);",
+    "endinterface",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-38",
+   "name": "class declaration",
+   "mode": "design",
+   "design": [
+    "class c_a;",
+    "  int x;",
+    "endclass",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-39",
+   "name": "real variable",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  real r;",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-40",
+   "name": "while loop",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [3:0] x;",
+    "  always_comb begin",
+    "    int i;",
+    "    x = 4'd0;",
+    "    i = 0;",
+    "    while (i < 4) begin x[i] = data[i]; i++; end",
+    "  end",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= x; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-40",
+   "name": "repeat loop",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [3:0] x;",
+    "  always_comb begin",
+    "    x = data;",
+    "    repeat (2) x = x;",
+    "  end",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= x; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-41",
+   "name": "case inside",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin",
+    "    case (req) inside",
+    "      1'b1: ack <= 1'b1;",
+    "      default: ack <= 1'b0;",
+    "    endcase",
+    "    cnt <= data;",
+    "  end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-42",
+   "name": "function non-automatic",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  function logic f_id(input logic x);",
+    "    f_id = x;",
+    "  endfunction",
+    "  always_ff @(posedge clk) begin ack <= f_id(req); cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-42",
+   "name": "function void",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic w;",
+    "  function automatic void f_v(input logic x);",
+    "    w = x;",
+    "  endfunction",
+    "  always_comb f_v(req);",
+    "  always_ff @(posedge clk) begin ack <= w; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-43",
+   "name": "enum method name",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef enum logic [1:0] { S_IDLE = 2'd0, S_DONE = 2'd2 } s_e;",
+    "  s_e s;",
+    "  always_ff @(posedge clk) begin s <= req ? S_DONE : S_IDLE; cnt <= data; end",
+    "  assign ack = (s == S_DONE) && (s.next() == S_IDLE || 1'b1);",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-43",
+   "name": "dynamic cast",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  typedef enum logic [1:0] { S_IDLE = 2'd0, S_DONE = 2'd2 } s_e;",
+    "  s_e s;",
+    "  always_ff @(posedge clk) begin void'($cast(s, {req, 1'b0})); ack <= req; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-44",
+   "name": "variable initializer",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic q = 1'b0;",
+    "  always_ff @(posedge clk) begin q <= req; cnt <= data; end",
+    "  assign ack = q;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-45",
+   "name": "initial block assignment",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  initial ack = 1'b0;",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-46",
+   "name": "power runtime",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data ** st; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-47",
+   "name": "x literal in a reachable case default",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) case (st) 2'd0: cnt <= data; default: cnt <= 'x; endcase",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-47",
+   "name": "sized x literal in a branch",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) cnt <= data[0] ? data : 4'bxxxx;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-47",
+   "name": "z on an internal net",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic w;",
+    "  assign w = req ? 1'b1 : 1'bz;",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) cnt <= data;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-47",
+   "name": "x literal in an unreachable case default",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) cnt <= data;",
+    "  always_ff @(posedge clk) case (req) 1'b1: ack <= 1'b1; 1'b0: ack <= 1'b0; default: ack <= 'x; endcase",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   },
+   "variant": "the scan cannot prove that a default is unreachable"
+  },
+  {
+   "rule": "T-48",
+   "name": "constant division in a generate condition",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  localparam int M = 1;",
+    "  if ((32'd1 / ((M <= 1) ? 32'd1 : 32'd0)) != 32'd1) begin : g_bad",
+    "    assign cnt = 4'd0;",
+    "  end else begin : g_ok",
+    "    always_ff @(posedge clk) cnt <= data;",
+    "  end",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-48",
+   "name": "constant remainder in a process",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  localparam logic [3:0] A = 4'd8;",
+    "  always_ff @(posedge clk) cnt <= data + (A % 4'd3);",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-48",
+   "name": "constant division in an instance override",
+   "mode": "design",
+   "design": [
+    "module child #(parameter int W = 4) (input logic clk, input logic [W-1:0] d, output logic [W-1:0] q);",
+    "  always_ff @(posedge clk) q <= d;",
+    "endmodule",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  localparam int N = 8;",
+    "  child #(.W(N / 2)) u_c (.clk(clk), .d(data), .q(cnt));",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-14",
+   "name": "constant multiplication in a process",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  localparam logic [3:0] A = 4'd3;",
+    "  always_ff @(posedge clk) cnt <= data + (A * 4'd2);",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-49",
+   "name": "constant power in a localparam",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  localparam int D = 2 ** 3;",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) cnt <= data;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-49",
+   "name": "constant power in a packed range",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic [(2 ** 2) - 1:0] q;",
+    "  always_ff @(posedge clk) q <= data;",
+    "  assign cnt = q;",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-49",
+   "name": "constant power in a genvar header",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  for (genvar g = 0; g < 2 ** 2; g++) begin : g_i",
+    "    assign cnt[g] = data[g];",
+    "  end",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-46",
+   "name": "constant power in a process",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  localparam logic [3:0] A = 4'd3;",
+    "  always_ff @(posedge clk) cnt <= data + (A ** 4'd2);",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-46",
+   "name": "constant power in an instance override",
+   "mode": "design",
+   "design": [
+    "module child #(parameter int W = 4) (input logic clk, input logic [W-1:0] d, output logic [W-1:0] q);",
+    "  always_ff @(posedge clk) q <= d;",
+    "endmodule",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  child #(.W(2 ** 2)) u_c (.clk(clk), .d(data), .q(cnt));",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "constant arithmetic in parameters, ranges and a loop header",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  localparam int N = 8;",
+    "  localparam int H = (N / 2) % 5 * 1;",
+    "  typedef logic [(N / 2) - 1:0] t_t;",
+    "  t_t q;",
+    "  always_ff @(posedge clk) for (int i = 0; i < N / 2; i++) q[i] <= data[i];",
+    "  assign cnt = q;",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "empty output port connection",
+   "mode": "design",
+   "design": [
+    "module child (input logic clk, input logic [3:0] d, output logic [3:0] q, output logic [3:0] nq);",
+    "  always_ff @(posedge clk) q <= d;",
+    "  assign nq = ~q;",
+    "endmodule",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  child u_c (.clk(clk), .d(data), .q(cnt), .nq());",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "accept",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "omitted output port",
+   "mode": "design",
+   "design": [
+    "module child (input logic clk, input logic [3:0] d, output logic [3:0] q, output logic [3:0] nq);",
+    "  always_ff @(posedge clk) q <= d;",
+    "  assign nq = ~q;",
+    "endmodule",
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  child u_c (.clk(clk), .d(data), .q(cnt));",
+    "  always_ff @(posedge clk) ack <= req;",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   },
+   "variant": "every profile needs each port connected; the scan does not check this"
+  },
+  {
+   "rule": "T-15",
+   "name": "signal divided by three",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data / 4'd3; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-15",
+   "name": "signed signal divided by two",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  logic signed [3:0] sd;",
+    "  assign sd = data;",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= sd / 4'sd2; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "reject"
+   }
+  },
+  {
+   "rule": "T-50",
+   "name": "signal divided by eight",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data / 4'd8; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-50",
+   "name": "remainder by a power-of-two localparam",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  localparam logic [3:0] A = 4'd4;",
+    "  always_ff @(posedge clk) begin ack <= req; cnt <= data % A; end",
+    "  always_ff @(posedge clk) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(posedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(posedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "accept",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "accept",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  },
+  {
+   "rule": "T-00",
+   "name": "two falling-edge clocks",
+   "mode": "design",
+   "design": [
+    "module dut (input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,",
+    "  output logic ack, output logic [3:0] cnt, output logic [1:0] st);",
+    "  always_ff @(negedge clk) begin ack <= req; cnt <= data; end",
+    "  always_ff @(negedge clk2) st <= st + 2'd1;",
+    "  //PROP",
+    "endmodule"
+   ],
+   "property": "as_a: assert property (@(negedge clk) req |=> ack);",
+   "negative": "as_a: assert property (@(negedge clk) req |=> !ack);",
+   "expect": {
+    "Q3A-P0-R0.9.1": "reject",
+    "Q3A-P0-R0.10": "reject",
+    "Q3A-FOUR-STATE-DEVELOPMENT": "reject",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": "accept"
+   }
+  }
+ ]
+}

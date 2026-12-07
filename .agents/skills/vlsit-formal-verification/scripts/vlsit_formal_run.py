@@ -9,7 +9,8 @@
 
 Actions:
   find-tool  list the places where a formal tool may be installed (never installs anything)
-  probe      run one probe per profile rule through the tool and compare with the profile (R-017 to R-020)
+  probe      run one probe per profile rule through the tool and compare with the profile (R-017 to R-020);
+             a probe file holds SVA cases or design (RTL construct) cases
   approve    record the user's approval of the plan (R-028)
   run        run every assert and cover row of the inventory; refuses to run without a valid approval
   tools      print the built-in command templates and the download pointer of Q3AFORMAL
@@ -153,7 +154,7 @@ def write_probe_project(folder, case):
     folder.mkdir(parents=True, exist_ok=True)
     lines = ["Q3AFORMAL_PROJECT 2", "top dut", 'source systemverilog "dut.sv"']
     dut = DUT.replace("posedge clk)", "negedge clk)") if case.get("edge") == "negedge" else DUT
-    standalone_file = case["mode"] == "prove" or (case["mode"] == "events" and not case.get("inline"))
+    standalone_file = case["mode"] in ("prove", "events") and not case.get("inline")
     if standalone_file:
         (folder / "dut.sv").write_text(dut + "endmodule\n", encoding="utf-8")
         (folder / "sva.sv").write_text(standalone(case["property"]) + "\n", encoding="utf-8")
@@ -176,11 +177,58 @@ def probe_command(exe, case):
     return [exe, "prove", "p.q3a", "--engine", "bmc", "--property", label, "--frames", "4"]
 
 
+DESIGN_MODES = {
+    "Q3A-P0-R0.9.1": ("prove", None),
+    "Q3A-P0-R0.10": ("prove", "Q3A-P0-R0.10"),
+    "Q3A-FOUR-STATE-DEVELOPMENT": ("four-state", "Q3A-FOUR-STATE-DEVELOPMENT"),
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT": ("events", "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"),
+}
+
+
+def write_design_project(folder, case, profile_name, property_text):
+    """A design case carries the whole source with a //PROP line where the module-scope property goes."""
+    mode, option = DESIGN_MODES[profile_name]
+    folder.mkdir(parents=True, exist_ok=True)
+    source = "\n".join(case["design"]) + "\n"
+    lines = ["Q3AFORMAL_PROJECT 2", "top dut", 'source systemverilog "dut.sv"']
+    if mode == "prove":
+        (folder / "dut.sv").write_text(source.replace("  //PROP\n", ""), encoding="utf-8")
+        (folder / "sva.sv").write_text(standalone(property_text) + "\n", encoding="utf-8")
+        lines.append('property_source systemverilog "sva.sv"')
+    else:
+        (folder / "dut.sv").write_text(source.replace("//PROP", property_text), encoding="utf-8")
+    if option:
+        lines.append("option profile " + option)
+    (folder / "p.q3a").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def design_outcome(exe, folder, case, profile_name, timeout):
+    """reject, accept (property holds, its negation fails), accept-cex (both fail) or unmodeled (negation not failed)."""
+    command = probe_command(exe, {"mode": DESIGN_MODES[profile_name][0]})
+    if profile_name == "Q3A-FOUR-STATE-DEVELOPMENT" and case.get("async_reset"):
+        command.append("--assume-binary-async-reset")
+    statuses = []
+    for tag, key in (("pos", "property"), ("neg", "negative")):
+        write_design_project(folder / tag, case, profile_name, case[key])
+        code, out, err, _elapsed = run_tool(command, folder / tag, timeout)
+        if code not in (0, 1):
+            if code is None or code == 3:
+                return "error", err.strip()[:90]
+            return "reject", ""
+        statuses.append((parse_json(out) or {}).get("status", ""))
+    holds = classify(statuses[0]) in ("PROVEN", "BOUNDED_PASS") or statuses[0] == "BOUNDED_INCOMPLETE"
+    falsified = classify(statuses[1]) == "FAILED"
+    if not falsified:
+        return "unmodeled", "/".join(statuses)
+    return ("accept" if holds else "accept-cex"), "/".join(statuses)
+
+
 def action_probe(args):
     exe = args.exe
     if not Path(exe).is_file():
         print("ERROR tool not found: %s" % exe)
         return 2
+    exe = str(Path(exe).resolve())
     work = Path(args.work)
     if work.exists() and any(work.iterdir()):
         print("ERROR the work folder %s is not empty; choose a new folder" % work)
@@ -188,8 +236,19 @@ def action_probe(args):
     probes = json.loads(Path(args.probes).read_text(encoding="utf-8"))
     mismatches = 0
     rows = []
+    work = work.resolve()
+    total = 0
     for index, case in enumerate(probes["cases"]):
-        folder = work / ("c%02d" % index)
+        folder = work / ("c%03d" % index)
+        if case.get("mode") == "design":
+            for number, (profile_name, wanted) in enumerate(case["expect"].items()):
+                got, detail = design_outcome(exe, folder / ("p%d" % number), case, profile_name, args.timeout)
+                total += 1
+                mismatches += 0 if got == wanted else 1
+                rows.append("%-4s %-6s %-42s %-24s expect=%-10s got=%s %s" % (
+                    "ok" if got == wanted else "DIFF", case["rule"], case["name"][:42], profile_name[:24], wanted, got, detail))
+            continue
+        total += 1
         write_probe_project(folder, case)
         code, out, err, _elapsed = run_tool(probe_command(exe, case), folder, args.timeout)
         data = parse_json(out) or {}
@@ -205,7 +264,7 @@ def action_probe(args):
             "ok" if ok else "DIFF", case["rule"], case["name"][:42], case["expect"], code, status, diag))
     for row in rows:
         print(row)
-    print("PROBES: %d, MISMATCHES: %d (tool %s)" % (len(rows), mismatches, exe))
+    print("PROBES: %d, MISMATCHES: %d (tool %s)" % (total, mismatches, exe))
     print("RESULT: %s" % ("PASS" if not mismatches else "FAIL; correct the profile rule or the build (R-020)"))
     return 1 if mismatches else 0
 

@@ -10,13 +10,13 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-004, R
 
 - Where is the design specification, and which revision? (file path)
 - Where is the output folder? (a new folder; existing files are never replaced, R-002)
-- Is RTL available for binding? Options: A, no RTL yet (SVA is written against the specification's port names; recommended); B, RTL given (used only to bind signal names, R-003); C, other.
+- Is RTL available for binding? Options: A, no RTL yet (SVA is written against the specification's port names; recommended); B, RTL given (used to bind signal names and to choose the tool profile, never for expected behavior; R-003, R-038); C, other.
 
 ## Q2 Tool and profile
 
 - Which formal tool will run the proofs? Options: A, Q3AFORMAL (found by `vlsit_formal_run.py find-tool`, or the user gives the path); B, another tool (the user gives its documentation so that a profile is built, R-021); C, decide later (the skill writes the plan and the SVA now and runs nothing).
 - If Q3AFORMAL is not installed: offer the GitHub link and ask whether the user wants the skill to download and install it (state the file, source, size, licence; R-029).
-- Which development profiles does the installed build support? Options: A, baseline only (recommended), plus `Q3A-P0-R0.10` when properties need `* / % **`, reductions, `>>>`, casts or `===` (no special build); B, also the sampled-value profile; C, also four-state (a common falling edge, sequence operators) or liveness; D, the Event Mask profile for several clock domains, asynchronous reset and `disable iff` inside a module (R151 development build). C and D use other commands, so they form separate groups. The answer is recorded as the confirmation of R-019.
+- Which development profiles does the installed build support? Options: A, baseline only (recommended), plus `Q3A-P0-R0.10` when properties need `* / % **`, reductions, `>>>`, casts or `===` (no special build); B, also the sampled-value profile; C, also four-state (a common falling edge, sequence operators) or liveness; D, the Event Mask profile for several clock domains, asynchronous reset, a common falling edge and `disable iff` inside a module (R151 development build). C and D use other commands, so they form separate groups. The answer is recorded as the confirmation of R-019.
 
 ## Q3 Standards
 
