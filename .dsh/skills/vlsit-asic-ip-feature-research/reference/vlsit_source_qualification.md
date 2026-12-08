@@ -35,3 +35,9 @@ If full text is unavailable without credentials, do not bypass the access contro
 ## Minimum threshold audit
 
 Before describing the study as complete, confirm at least ten distinct, locally retained product-family documents and ten distinct, locally retained, full-text peer-reviewed papers. Confirm relevance and quality manually; the manifest checker verifies only metadata shape, keys, file presence and hashes. If either set is short, issue an `INCOMPLETE` status and state the exact shortfall.
+
+## RTL repositories (low and full profiles)
+
+Count a repository as an implementation reference (R-028) only when it contains hardware description language (HDL) source files of the studied block, declares a licence (an SPDX identifier or an explicit licence file), and is recorded at a pinned commit. Record the HDL languages and whether a testbench exists. Treat forks and mirrors of one repository as one; when a fork adds substantial work, record it as its own repository and note the relation. Stars, forks and search rank are context only. A repository without a licence may be read and cited as context but is not counted and its code is never copied into a deliverable.
+
+Assess each counted repository with the same rubric: authority (author, institution, course or company), relevance (the block and function asked for), currency (last commit, tool versions), evidence quality (testbench, coverage, FPGA or silicon evidence, documentation) and independence (not a copy of another counted repository). Read only the files that the study needs and cite them as `repository@commit:path:line`.
