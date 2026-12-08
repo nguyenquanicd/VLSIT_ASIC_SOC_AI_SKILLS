@@ -16,7 +16,7 @@ Reply in the language the user uses unless the user requests otherwise. Research
 Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
 
 - [ ] 1. Read the rules
-- [ ] 2. Find Python (rules: R-023)
+- [ ] 2. Find Python
 - [ ] 3. Define the research question and workspace
 - [ ] 3b. Choose the research profile (rules: R-027)
 - [ ] 4. Choose the source mode and freeze the protocol (rules: R-026, R-029)
@@ -38,7 +38,7 @@ Read [rule.md](rule.md) completely before doing anything else. Treat each rule a
 
 ### 2. Find Python
 
-Before any script, locate Python 3.8 or later using `scripts/vlsit_find_python.ps1` on Windows or `scripts/vlsit_find_python.sh` on Linux/macOS. If it reports `NOT FOUND`, follow rule R-023 and do not proceed with scripts until Python is available.
+Before any script, locate Python 3.8 or later using `scripts/vlsit_find_python.ps1` on Windows or `scripts/vlsit_find_python.sh` on Linux/macOS. It prints the full path of a working Python (called `<python>` below) and exits 0, or prints `NOT FOUND` and exits 3. Do not guess a path. When it reports `NOT FOUND`, tell the user that Python 3.8 or later is needed and let them choose: install it themselves from python.org, or let you run `scripts/vlsit_find_python.ps1 -Install` (uses winget, Windows). Run the install only after they agree, then run the locator again. Do not proceed with scripts until Python is available.
 
 ### 3. Define the research question and workspace
 
