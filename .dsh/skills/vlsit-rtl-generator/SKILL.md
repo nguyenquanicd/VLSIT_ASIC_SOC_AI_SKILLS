@@ -196,6 +196,7 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 | `scripts/vlsit_lint_rtl.py` (`tools`, `filelist`, `lint`) | Step 6: find lint tools, write `filelist.f`, run lint |
 | `scripts/vlsit_param_elab_check.py` | Step 6: elaborate the default, all-off, all-on and each inverted binary enable configuration with yosys-slang and report never-loaded registers (R-101) |
 | `scripts/vlsit_sim_evidence.py` (`plan`, `check`, `cdc`) | Step 8b: list the waveform plan, check the waveform evidence folder and the logs of both simulation branches of a crossing |
+| `scripts/vlsit_approved_packages.txt` | Not run: the record of the third-party packages the user approved (openpyxl for `vlsit_csr_generate.py`); `vlsit_skillkit.py validate` reads it |
 
 Exit codes: `vlsit_spec_gaps.py` 0 no BLOCK gap, 2 gaps; `vlsit_rtl_check.py` 0 pass, 1 errors, 2 bad input; `vlsit_lint_rtl.py` 0 pass, 1 lint errors, 2 bad input, 3 no lint tool; `vlsit_sim_evidence.py` 0 pass, 1 findings, 2 bad input; `vlsit_csr_generate.py` 0 done, 1 findings, 2 generator or file not found, 3 openpyxl missing; `vlsit_reuse_scan.py` 0 done, 2 library or specification not found.
 

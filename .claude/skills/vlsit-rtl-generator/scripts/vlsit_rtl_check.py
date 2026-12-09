@@ -120,7 +120,7 @@ COVERAGE = OrderedDict([
     ("FIL-04", ("script", "if / else branch statements on their own line, no alignment after the condition")),
     ("R-027", ("script", "only exception: simulation branch of VLSIT_SYNTHESIS, reported as WARN")),
     ("R-032", ("script", "cell model module name uses VLSIT_CELL_<FUNCTION>")),
-    ("R-103", ("script", "version register ports i_<prefix>_version_ver_major/minor are driven by an m_vlsit_tie output; the version question to the designer is manual")),
+    ("R-103", ("script", "version register ports i_<prefix>_version_ver_major/minor are connected on every CSR instance and driven by an m_vlsit_tie output; the version question to the designer is manual")),
     ("R-068", ("manual", "cell-model ports use permitted library pin names; the checker reports that ordinary naming checks are skipped")),
     ("R-069", ("script", "cell-model header identifies synthesizable RTL and use of the real synthesis-library cell")),
     ("R-040", ("manual", "generated CSR files are stored in csr and included in the full RTL rule check and lint")),
@@ -1054,6 +1054,27 @@ def check_index_range(code, name, f):
                   "index of '%s' (%d bits) can exceed its %d entries: guard it or size the vector to the full index range (COM-12, P35)" % (vec, idx_bits, widths[vec]))
 
 
+# R-103: module name -> version register inputs it declares, collected from every file of the run
+VERSION_PORTS = {}
+VERSION_PORT_RE = re.compile(r"\binput\b[^;,)]*?\b(i_\w+_version_ver_(?:major|minor))\b")
+
+
+def collect_version_ports(files):
+    """Pre-pass: the CSR module (often a generated file that check_file skips) declares the version inputs."""
+    VERSION_PORTS.clear()
+    for path in files:
+        try:
+            code, _ = strip_code(Path(path).read_text(encoding="utf-8-sig"))
+        except (UnicodeDecodeError, OSError):
+            continue
+        for m in re.finditer(r"\bmodule\s+([A-Za-z_]\w*)(.*?)\bendmodule\b", code, re.S):
+            header = m.group(2).split(";", 1)[0]          # ANSI port list, also "input logic [15:0] a, b"
+            ports = set(re.findall(r"\b(i_\w+_version_ver_(?:major|minor))\b", header))
+            ports |= set(VERSION_PORT_RE.findall(m.group(2)))  # non-ANSI input declarations in the body
+            if ports:
+                VERSION_PORTS[m.group(1)] = ports
+
+
 def check_file(path, f):
     raw = Path(path).read_text(encoding="utf-8-sig")
     name = Path(path).name
@@ -1466,6 +1487,12 @@ def check_file(path, f):
             f.add("ERROR", "NAM-TBL", name, ln, "instance '%s' must be named u_<function>" % inst)
         if conn.strip() and not re.search(r"\.\s*\w+\s*\(", conn):
             f.add("ERROR", "P13", name, ln, "positional connections on instance '%s'; connect by name (HIE-03)" % inst)
+        if mod in VERSION_PORTS and not re.search(r"\.\s*\*", conn):
+            f.mark("R-103")
+            named = set(re.findall(r"\.\s*(\w+)\s*\(", conn))
+            for port in sorted(VERSION_PORTS[mod] - named):
+                f.add("ERROR", "R-103", name, ln, "instance '%s' of '%s' does not connect version port '%s'; drive it "
+                      "from the o_tie output of an m_vlsit_tie instance" % (inst, mod, port))
     # --- R-103: the fields of the version register are driven by tie cells through m_vlsit_tie
     ver_conns = list(re.finditer(r"\.\s*(i_\w+_version_ver_(?:major|minor))\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)", body))
     if ver_conns:
@@ -1571,6 +1598,7 @@ def action_check(args):
         print("ERROR: no .sv file found in the given paths")
         return 2
     f = Findings()
+    collect_version_ports(files)
     for path in files:
         try:
             check_file(path, f)

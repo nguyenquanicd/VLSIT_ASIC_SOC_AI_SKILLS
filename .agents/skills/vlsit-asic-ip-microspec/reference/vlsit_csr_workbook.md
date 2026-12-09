@@ -64,10 +64,10 @@ they trust any other register.
 | Fields | `ver_major` in bits `[31:16]`, `ver_minor` in bits `[15:0]`, both type `ro` |
 | Reset | ask the user whether to change the version (question bank 27); `0x00010000` (`ver_major` 0x0001, `ver_minor` 0x0000, version 1.0) when the user keeps it |
 | Driver of the fields | library tie cells through `m_vlsit_tie` (one per bit), stated in section 11.3; never a register or constants on the ports |
-| Source of the numbers | the JSON key `ip_version`: `{"major": 1, "minor": 0}`; when absent, 1.0 |
+| Source of the numbers | the JSON key `ip_version`: `{"major": 1, "minor": 0}`, required, each number 0 to 65535 (`0xFFFF`) |
 
 `validate` reports a missing register at `0x0`, a wrong name, a field that is not `ro`, a field name or layout
-other than `ver_major` `[31:16]` / `ver_minor` `[15:0]`, and a reset value that disagrees with `ip_version`. An IP with no
+other than `ver_major` `[31:16]` / `ver_minor` `[15:0]`, a missing `ip_version`, a number outside 0 to `0xFFFF`, and a reset value that disagrees with `ip_version`; `vlsit_spec_tool.py check` reports a section 11.3 that does not name `m_vlsit_tie`. An IP with no
 software-visible register has no workbook, so the rule does not apply to it.
 
 ## Commands

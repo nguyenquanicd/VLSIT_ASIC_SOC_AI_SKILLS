@@ -1,0 +1,3 @@
+# Third-party packages that the user approved for this skill (rule R-022 of vlsit-create-skill).
+# One package per line; the text after '#' records who approved it and why. `vlsit_skillkit.py validate` reads this file.
+openpyxl   # approved by the user 2026-12-09: reads the CSR workbook before generation (vlsit_csr_generate.py)

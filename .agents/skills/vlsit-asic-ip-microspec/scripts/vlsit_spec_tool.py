@@ -565,6 +565,9 @@ def check_csr_sections(text, base, errors):
         body = subsection(text, n)
         if not body.strip() or NR_RE.search(body):
             errors.append("section %s is empty or Not required although a CSR workbook exists (rule R-031)" % n)
+    if "m_vlsit_tie" not in subsection(text, "11.3"):
+        errors.append("section 11.3 does not state that the version fields ver_major / ver_minor are driven by tie cells "
+                      "through m_vlsit_tie although a CSR workbook exists (rule R-067)")
 
 
 def section_status(body):

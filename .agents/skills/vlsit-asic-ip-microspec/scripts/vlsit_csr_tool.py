@@ -289,9 +289,19 @@ def version_register_errors(doc):
     if expected_name and name != expected_name:
         errors.append("%s: the register at offset 0x0 must be named %s (R-067)" % (name, expected_name))
 
-    declared = doc.get("ip_version") or {}
-    major = to_int(declared.get("major", VERSION_DEFAULT["major"]))
-    minor = to_int(declared.get("minor", VERSION_DEFAULT["minor"]))
+    declared = doc.get("ip_version")
+    if not isinstance(declared, dict) or "major" not in declared or "minor" not in declared:
+        errors.append("ip_version with keys major and minor is missing: record the version numbers the user chose, "
+                      "or the default 1.0 (R-067)")
+        declared = declared if isinstance(declared, dict) else {}
+    try:
+        major = to_int(declared.get("major", VERSION_DEFAULT["major"]))
+        minor = to_int(declared.get("minor", VERSION_DEFAULT["minor"]))
+    except (TypeError, ValueError):
+        return errors + ["ip_version: major and minor must be integers (R-067)"]
+    for key, number in (("major", major), ("minor", minor)):
+        if not 0 <= number <= 0xFFFF:
+            errors.append("ip_version.%s = %d is outside 0 to 65535 (0xFFFF); the field is 16 bits wide (R-067)" % (key, number))
     expected = ((major & 0xFFFF) << 16) | (minor & 0xFFFF)
 
     fields = at_zero.get("fields", [])
