@@ -16,8 +16,8 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 |---|---|---:|
 | General | R-001 .. R-002 | 2 |
 | Inputs and questions | R-003 .. R-061 | 20 |
-| Writing and changing RTL | R-008 .. R-045 | 30 |
-| CSR block | R-039 .. R-087 | 20 |
+| Writing and changing RTL | R-008 .. R-104 | 31 |
+| CSR block | R-039 .. R-087 | 21 |
 | Verification | R-012 .. R-089 | 8 |
 | Simulation testbench | R-022 .. R-098 | 18 |
 | Delivery | R-017 .. R-018 | 2 |
@@ -311,6 +311,11 @@ case (i_ahb_hburst)
   default:             w_is_single = 1'b0;
 endcase
 ```
+
+### R-104 Combinational depth within the specification target
+MUST read the frequency and combinational-depth target of every clock domain (section 13.1 of the specification, microspec R-079) and the decision for each deep path (section 13.2, microspec R-080) before writing RTL, build every data path so that no register-to-register stage exceeds its depth target (pipeline register, precompute, split or faster structure, as section 13.2 decides, without adding a cycle of latency visible at a port that the specification does not define), then measure the deepest path with `scripts/vlsit_logic_depth.py measure` for each clock domain and fix and measure again every stage above its target; when a target is missing, or a path cannot meet it within the specified latency, stop and ask the designer with options instead of choosing.
+- Why: a wide adder, comparator chain, priority encoder or mux tree can be functionally correct and still miss the target frequency; finding it after synthesis to the library costs pipeline changes in RTL, verification, latency and software.
+- Check: `scripts/vlsit_logic_depth.py measure` exits 0 for every clock domain (1 means a stage above its target, 3 means yosys is not available and the depth is reported as not measured); manual - the report shows, per clock domain, the target, the measured depth, the deepest path and the pipeline decisions, and states that generic-gate levels are an early estimate, not a timing result.
 
 ## CSR block
 

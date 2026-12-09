@@ -29,7 +29,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 5. Write the RTL (rules: see step 5)
 - [ ] 5b. CSR block (rules: see step 5b)
 - [ ] 5c. Record the decisions in the specification (rules: R-046, R-053 to R-061)
-- [ ] 6. Make the filelist and lint (rules: R-014, R-015, R-101, ELAB-395, R-100)
+- [ ] 6. Make the filelist and lint (rules: R-014, R-015, R-101, ELAB-395, R-100, R-104)
 - [ ] 7. Check the whole set
 - [ ] 8. Record deviations (rules: R-011)
 - [ ] 8b. Specification-based simulation testbench (rules: see step 8b)
@@ -97,6 +97,8 @@ The script ranks candidate modules by keywords; judge whether each is equivalent
 
 ### 5. Write the RTL
 
+Read the frequency and combinational-depth targets of section 13.1 and the deep-path decisions of section 13.2 first, and build each data path within its depth target as section 13.2 decides, without adding port-visible latency the specification does not define (R-104). A missing target is a BLOCK gap: ask the designer.
+
 Write the modules leaf first and the top last, one module per file, into the output folder (R-009, R-018). Before each module read the matching example in [reference/rtl_example/](reference/rtl_example/) and write the module in its structure and style (R-020): an FSM follows `m_moore_fsm_example.sv` when its outputs depend on the state only and `m_mealy_fsm_example.sv` when they also depend on the inputs. Start each file from [reference/templates/vlsit_rtl_skeletons.md](reference/templates/vlsit_rtl_skeletons.md) and follow the rule file. After each module run the rule check and correct it before the next one:
 
 ```powershell
@@ -137,6 +139,14 @@ Then elaborate every parameter configuration (R-101); lint and simulation see on
 ```
 
 Add `--define VLSIT_SYNTHESIS --file "<cells>\VLSIT_CELL_*.sv"` when the RTL has a synthesis branch with library cells, and `--param NAME` for a binary parameter whose name does not end in `_EN`. Correct every finding with the forms of R-100 and run it again until `RESULT: 0 findings`. Exit code 3 means yosys with the slang plugin is missing: say so in the report as for lint (R-015).
+
+Then measure the combinational depth for each clock domain of section 13.1 (R-104):
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_logic_depth.py" measure "<output folder>/filelist.f" --top <top module> --max-depth <target levels> --clock <clock ID> --out "<output folder>/logic_depth" --json "<output folder>/logic_depth/<clock ID>.json"
+```
+
+Exit 1 means a stage above its target: restructure or pipeline that path within the specified latency and measure again; if it cannot meet the target, ask the designer with options. Exit 3 means yosys is not available: report the depth as not measured. The level count of a generic-gate netlist is an early estimate, not a timing result.
 
 ### 7. Check the whole set
 
@@ -195,10 +205,11 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 | `scripts/vlsit_csr_generate.py` (`locate`, `generate`, `verify`, `ports`) | Step 5b: run APB-CSR-Generator on the CSR workbook, adapt its synchronizer, write the manifest, check the files are unedited |
 | `scripts/vlsit_lint_rtl.py` (`tools`, `filelist`, `lint`) | Step 6: find lint tools, write `filelist.f`, run lint |
 | `scripts/vlsit_param_elab_check.py` | Step 6: elaborate the default, all-off, all-on and each inverted binary enable configuration with yosys-slang and report never-loaded registers (R-101) |
+| `scripts/vlsit_logic_depth.py` (`measure`, `parse`) | Step 6: synthesize to generic gates with yosys, measure the deepest combinational path and compare it with the section 13.1 target (R-104) |
 | `scripts/vlsit_sim_evidence.py` (`plan`, `check`, `cdc`) | Step 8b: list the waveform plan, check the waveform evidence folder and the logs of both simulation branches of a crossing |
 | `scripts/vlsit_approved_packages.txt` | Not run: the record of the third-party packages the user approved (openpyxl for `vlsit_csr_generate.py`); `vlsit_skillkit.py validate` reads it |
 
-Exit codes: `vlsit_spec_gaps.py` 0 no BLOCK gap, 2 gaps; `vlsit_rtl_check.py` 0 pass, 1 errors, 2 bad input; `vlsit_lint_rtl.py` 0 pass, 1 lint errors, 2 bad input, 3 no lint tool; `vlsit_sim_evidence.py` 0 pass, 1 findings, 2 bad input; `vlsit_csr_generate.py` 0 done, 1 findings, 2 generator or file not found, 3 openpyxl missing; `vlsit_reuse_scan.py` 0 done, 2 library or specification not found.
+Exit codes: `vlsit_spec_gaps.py` 0 no BLOCK gap, 2 gaps; `vlsit_rtl_check.py` 0 pass, 1 errors, 2 bad input; `vlsit_lint_rtl.py` 0 pass, 1 lint errors, 2 bad input, 3 no lint tool; `vlsit_sim_evidence.py` 0 pass, 1 findings, 2 bad input; `vlsit_logic_depth.py` 0 within the target, 1 above, 2 bad input, 3 no yosys; `vlsit_csr_generate.py` 0 done, 1 findings, 2 generator or file not found, 3 openpyxl missing; `vlsit_reuse_scan.py` 0 done, 2 library or specification not found.
 
 ## Output
 

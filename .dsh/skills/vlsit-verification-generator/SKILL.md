@@ -33,7 +33,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 5b. Write the design verification specification (rules: see step 5b)
 - [ ] 6. Produce the level artifacts (rules: R-248, R-287, R-241, R-254, R-256, R-286, R-281, R-282)
 - [ ] 7. Assemble the evidence bundle (rules: R-283)
-- [ ] 8. Run and close measured obligations (rules: R-243, R-278, R-283, R-282)
+- [ ] 8. Run and close measured obligations (rules: R-243, R-278, R-283, R-282, R-208, R-205)
 - [ ] 8b. Issue the as-built design verification specification (rules: R-295)
 - [ ] 9. Verify against the rules and report (rules: R-259, R-244, R-284, R-285, R-272 to R-280)
 <!-- VLSIT_CHECKLIST_END -->
@@ -141,6 +141,8 @@ Read [reference/vlsit_closure_contract.md](reference/vlsit_closure_contract.md).
 ```sh
 <python> "<skill folder>/scripts/vlsit_verify_closure.py" --vplan vplan.csv --spec-index requirements.txt --contract closure_contract.json --observations closure_observations.json
 ```
+
+Measure code coverage on the final regression round and write the code-coverage report (R-208): every metric the simulator supports, merged and per instance, and every uncovered item marked reachable (with the planned test), unreachable (with the reason) or excluded (R-205). Show it to the human verification engineer and record their decision on the coverage level, with name, date and comment, at gate G5; never write that decision yourself. If the simulator cannot measure coverage, stop and ask for one that can.
 
 Default return code 0 means source-bound evidence meets the reviewed contract without waivers; conditional closure returns 3. --allow-waivers is explicit and never hides the JSON verdict. No accepted execution means no closure. This does not establish exhaustive state-space coverage or human sign-off. Failed runs, unknown baselines, unmeasured obligations and missed targets block measured closure.
 

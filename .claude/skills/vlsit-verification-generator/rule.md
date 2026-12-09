@@ -20,7 +20,7 @@ The rules are grouped by verification level and by cross-cutting concern. The ru
 | Testcase quality and human review | R-281–R-287 | Every run that creates, executes, assesses or reports testcases |
 | Verification strategy | R-240–R-249 | Every run that plans, implements, runs, reviews or reports verification |
 | Scalable verification | R-260–R-280 | Every run, with profile-specific applicability |
-| Coverage | R-200–R-207 | Every run that plans, measures or closes coverage |
+| Coverage | R-200–R-208 | Every run that plans, measures or closes coverage |
 | Regression | R-215–R-222 | Every run that selects, executes or reports regression tests |
 | AI | R-230–R-239 | Every run that uses an AI model for any verification artifact |
 
@@ -39,7 +39,7 @@ A rule is read in the slice of the selected level. `scripts/vlsit_verify_rules.p
 | Block rules (R-160–R-169) | R-160 .. R-169 | 10 |
 | SoC rules (R-180–R-189) | R-180 .. R-189 | 10 |
 | Test design and reporting rules (R-250–R-259) | R-250 .. R-259 | 10 |
-| Coverage rules (R-200–R-207) | R-200 .. R-207 | 8 |
+| Coverage rules (R-200–R-208) | R-200 .. R-208 | 9 |
 | Regression rules (R-215–R-222) | R-215 .. R-222 | 8 |
 | AI rules (R-230–R-239) | R-230 .. R-239 | 10 |
 | Verification strategy rules (R-240–R-249) | R-240 .. R-249 | 10 |
@@ -410,7 +410,7 @@ MUST deliver one verification report file that contains the test results, testca
 - Why: scattered reports go out of sync, and a reviewer cannot see the whole verification state in one place.
 - Check: manual - the report contains every section named by `reference/templates/vlsit_verification_report.md.tpl`.
 
-## Coverage rules (R-200–R-207)
+## Coverage rules (R-200–R-208)
 
 ### R-200 Coverage plan
 MUST approve a coverage contract before stimulus, with an authoritative requirement inventory, configurations, unique obligations, explicit bins, assertion kinds, separate metric denominators/targets, scope and exclusions.
@@ -451,6 +451,11 @@ MUST merge coverage across tests and seeds without averaging percentages from di
 MUST publish a closure report with covered and coverable counts, waivers and residual risk.
 - Why: a single percentage cannot show what remains uncovered or who accepted the risk.
 - Check: manual - gate G5 records the closure report and the residual-risk decision.
+
+### R-208 Code-coverage report reviewed by an engineer
+MUST produce, for every simulation run that closes a regression, a code-coverage report measured on the final regression round with every metric the simulator supports (line or statement, branch, condition or expression, toggle, FSM), merged and per instance, with covered and coverable counts, and every uncovered item analyzed as reachable with the planned test, unreachable with the specification or parameter reason, or excluded under R-205; present it to a human verification engineer and record the engineer's decision on the coverage level (accepted, or more tests required with the items) with name, date and comment, never filling in that decision; when the simulator cannot measure coverage, stop and ask for one that can, and do not report the coverage step as done.
+- Why: a coverage level is a risk decision that an accountable engineer makes on the full list of holes, and a report that is optional, partial or approved by the agent itself hides untested logic.
+- Check: manual - the coverage report of the final round lists every supported metric and every uncovered item with its analysis, and gate G5 records the engineer's decision, name and date.
 
 ## Regression rules (R-215–R-222)
 
