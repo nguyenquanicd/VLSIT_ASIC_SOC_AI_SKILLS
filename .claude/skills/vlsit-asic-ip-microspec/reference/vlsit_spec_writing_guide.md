@@ -38,7 +38,7 @@ Inventory every FSM and document its purpose, owning block, state functions, abs
 
 ## Version register (rule R-067)
 
-When an IP has a software-visible register block, the first register is a read-only 32-bit version register at offset `0x0`, named `<prefix>_version`. The `major` field occupies `[31:16]`, `minor` occupies `[15:0]`, and the default reset value is `0x00010000` for version 1.0 unless the user supplies different version numbers. Store those numbers in the CSR JSON `ip_version` key; the CSR checker confirms the name, layout, type, and reset value. The rule does not apply to IP without a software-visible register block.
+When an IP has a software-visible register block, the first register is a read-only 32-bit version register at offset `0x0`, named `<prefix>_version`. The `ver_major` field occupies `[31:16]` and `ver_minor` occupies `[15:0]`. Ask the user whether to change the version numbers (question bank 27); when they keep them, the default is `ver_major` = `0x0001` and `ver_minor` = `0x0000` (reset value `0x00010000`, version 1.0). Store the numbers in the CSR JSON `ip_version` key; the CSR checker confirms the name, field names, layout, type, and reset value. In section 11.3, write that both field inputs are driven by library tie cells through `m_vlsit_tie` (one tie-high cell for each 1 bit, one tie-low cell for each 0 bit), never by a register or by constants on the ports. The rule does not apply to IP without a software-visible register block.
 
 ## Programming and use flow, section 11.2 (rules R-043, R-060 to R-066, R-076 and R-077)
 

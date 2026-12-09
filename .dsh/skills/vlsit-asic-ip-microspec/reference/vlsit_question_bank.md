@@ -61,6 +61,7 @@ C. Other: write your own idea.
 
 25. Which keyword represents this design in register names (rule R-032)? (A: the short name of the design, 2 to 8 lower-case characters, example `axi2apb`, so registers are `axi2apb_ctrl`, `axi2apb_sts`, recommended; B: another keyword of the user; C: you decide.) The prefix also lengthens the generated port names `o_<register>_<field>`, which must stay within 30 characters, so a short prefix is better.
 26. For each field: when may software program it and when is it written or cleared? (Example: before enable only, any time, only while the IP is idle; written by software, cleared by hardware at completion.) The answer goes to line 2 "Usage: " of the field description (rule R-034), then the programmable values as hexadecimal value lines (rule R-037), the unit and the limits.
+27. Do you want to change the version numbers of the version register `<prefix>_version` at offset `0x0` (rule R-067)? (A: keep the default, `ver_major` = `0x0001` and `ver_minor` = `0x0000`, version 1.0, recommended for a new IP; B: change them, give the major and the minor number, for example 2 and 1 for a compatible update of version 2.0; C: other. The fields are driven by library tie cells, so a later change is a cell swap.)
 
 ## Software sequences (R-076 and R-077)
 

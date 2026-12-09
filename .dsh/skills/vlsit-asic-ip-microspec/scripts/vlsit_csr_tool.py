@@ -89,20 +89,20 @@ SAMPLE = {"module": "m_vlsit_csr_demo", "prefix": "demo", "async": 0,
     {"name": "demo_version", "offset": "0x0",
      "description": "Demo version register. Reports the major and minor version numbers of the IP.",
      "fields": [
-        {"name": "major", "bits": "[31:16]", "type": "ro", "reset": "0x1",
+        {"name": "ver_major", "bits": "[31:16]", "type": "ro", "reset": "0x0001",
          "description": "Major version number of the IP. It increments when a software-visible behavior changes incompatibly.\n\n"
                         "Usage: software reads it once at start-up and selects the driver path from it; it is never written.\n\n"
                         "Values:\n"
-                        "0x1 version 1 (reset value).\n\n"
+                        "0x0001 major version 1 (reset value, default when the user keeps the version).\n\n"
                         "Unit: none.\n\n"
-                        "Limits: none."},
-        {"name": "minor", "bits": "[15:0]", "type": "ro", "reset": "0x0",
+                        "Limits: tied by library tie cells (m_vlsit_tie), not a register."},
+        {"name": "ver_minor", "bits": "[15:0]", "type": "ro", "reset": "0x0000",
          "description": "Minor version number of the IP. It increments for a backward-compatible change of the map or behavior.\n\n"
                         "Usage: software reads it with the major number to log the exact revision; it is never written.\n\n"
                         "Values:\n"
-                        "0x0 version 1.0 (reset value).\n\n"
+                        "0x0000 minor version 0, version 1.0 (reset value, default when the user keeps the version).\n\n"
                         "Unit: none.\n\n"
-                        "Limits: none."}]},
+                        "Limits: tied by library tie cells (m_vlsit_tie), not a register."}]},
     {"name": "demo_ctrl", "offset": "0x4", "description": "Demo control register. Enables the demo block and selects its basic operation.", "fields": [
         {"name": "en", "bits": "[0]", "type": "rw", "reset": "0x0",
          "description": "Block enable. Turns the demo block on so that it starts to process its input data.\n\n"
@@ -261,7 +261,7 @@ def address_overlap_errors(doc):
 
 
 VERSION_OFFSET = 0x0
-VERSION_LAYOUT = (("major", "[31:16]"), ("minor", "[15:0]"))
+VERSION_LAYOUT = (("ver_major", "[31:16]"), ("ver_minor", "[15:0]"))
 VERSION_DEFAULT = {"major": 1, "minor": 0}
 
 

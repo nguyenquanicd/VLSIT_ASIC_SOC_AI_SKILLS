@@ -35,7 +35,7 @@ flowchart TD
 | No. | Step | Option (M/O) | Interface | CSR | Description |
 |---|---|---|---|---|---|
 | IN01 | Bring clocks and resets up | M | SoC clock and reset controls | N/A. Platform-owned controls | Establish the core and APB domains before issuing accesses. |
-| IN02 | Identify revision and capabilities | M | APB4 read | `dsig_version.major/minor`; `dsig_cap_alg`, `dsig_cap_kgen`, `dsig_cap_sign`, `dsig_cap_vrfy`, `dsig_cap_feat`, `dsig_cap_buf` | Select compatible driver behavior and usable operations, forms, paths and buffer capacity. |
+| IN02 | Identify revision and capabilities | M | APB4 read | `dsig_version.ver_major/ver_minor`; `dsig_cap_alg`, `dsig_cap_kgen`, `dsig_cap_sign`, `dsig_cap_vrfy`, `dsig_cap_feat`, `dsig_cap_buf` | Select compatible driver behavior and usable operations, forms, paths and buffer capacity. |
 | IN03 | Apply algorithm policy | M | APB4 write/read | Write required `dsig_alg_en` bits; read back `dsig_alg_act` | Enable and confirm only algorithms authorized for the deployment. |
 | IN04 | Lock algorithm policy | O, when built and required | APB4 write/poll | `dsig_lock.req = 1`; poll `dsig_lock.locked = 1` | Prevent later policy edits until reset. |
 | IN05 | Configure platform timeouts | O, when defaults are unsuitable | APB4 write | `dsig_tmo.ent`, `dsig_tmo.key` | Bound waits for the external entropy source and key store where used. |

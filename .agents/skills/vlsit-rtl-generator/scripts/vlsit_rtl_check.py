@@ -120,6 +120,7 @@ COVERAGE = OrderedDict([
     ("FIL-04", ("script", "if / else branch statements on their own line, no alignment after the condition")),
     ("R-027", ("script", "only exception: simulation branch of VLSIT_SYNTHESIS, reported as WARN")),
     ("R-032", ("script", "cell model module name uses VLSIT_CELL_<FUNCTION>")),
+    ("R-103", ("script", "version register ports i_<prefix>_version_ver_major/minor are driven by an m_vlsit_tie output; the version question to the designer is manual")),
     ("R-068", ("manual", "cell-model ports use permitted library pin names; the checker reports that ordinary naming checks are skipped")),
     ("R-069", ("script", "cell-model header identifies synthesizable RTL and use of the real synthesis-library cell")),
     ("R-040", ("manual", "generated CSR files are stored in csr and included in the full RTL rule check and lint")),
@@ -1465,6 +1466,17 @@ def check_file(path, f):
             f.add("ERROR", "NAM-TBL", name, ln, "instance '%s' must be named u_<function>" % inst)
         if conn.strip() and not re.search(r"\.\s*\w+\s*\(", conn):
             f.add("ERROR", "P13", name, ln, "positional connections on instance '%s'; connect by name (HIE-03)" % inst)
+    # --- R-103: the fields of the version register are driven by tie cells through m_vlsit_tie
+    ver_conns = list(re.finditer(r"\.\s*(i_\w+_version_ver_(?:major|minor))\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)", body))
+    if ver_conns:
+        f.mark("R-103")
+        tie_nets = set(re.findall(r"\bm_vlsit_tie\b[^;]*?\.\s*o_tie\s*\(\s*([A-Za-z_]\w*)", body))
+        for vm in ver_conns:
+            base = re.match(r"\s*([A-Za-z_]\w*)", vm.group(2))
+            if not base or base.group(1) not in tie_nets:
+                f.add("ERROR", "R-103", name, line_of(code, body_offset + vm.start()),
+                      "version port '%s' is connected to '%s'; drive it from the o_tie output of an m_vlsit_tie "
+                      "instance (one tie cell per bit)" % (vm.group(1), vm.group(2).strip()))
     if instances and re.search(r"\balways_(ff|comb)\b|\bassign\b", body):
         f.add("WARN", "HIE-02", name, header_line, "module has instances and also logic; a structural top should contain instances only (HIE-02)")
     for m in re.finditer(r"\bbegin\s*:\s*(gen_\w+|\w+)", code):

@@ -41,8 +41,8 @@ The workbook `templates/VLSIT_CSR_Specification_Template.xlsx` has three sheets:
   "ip_version": {"major": 1, "minor": 0},
   "registers": [
     {"name": "demo_version", "offset": "0x0", "description": "Demo version register. Reports the IP major and minor version numbers.", "fields": [
-      {"name": "major", "bits": "[31:16]", "type": "ro", "reset": "0x1", "description": "Major version number of the IP. Software reads it to select compatible driver behavior.\n\nUsage: Read after reset; software never writes this field.\n\nValues:\n0x1 major version 1 (reset value).\n\nUnit: none.\n\nLimits: 16-bit unsigned value."},
-      {"name": "minor", "bits": "[15:0]", "type": "ro", "reset": "0x0", "description": "Minor version number of the IP. Software reads it to identify compatible additions.\n\nUsage: Read after reset; software never writes this field.\n\nValues:\n0x0 minor version 0 (reset value).\n\nUnit: none.\n\nLimits: 16-bit unsigned value."}]},
+      {"name": "ver_major", "bits": "[31:16]", "type": "ro", "reset": "0x0001", "description": "Major version number of the IP. Software reads it to select compatible driver behavior.\n\nUsage: Read after reset; software never writes this field.\n\nValues:\n0x1 major version 1 (reset value).\n\nUnit: none.\n\nLimits: 16-bit unsigned value."},
+      {"name": "ver_minor", "bits": "[15:0]", "type": "ro", "reset": "0x0000", "description": "Minor version number of the IP. Software reads it to identify compatible additions.\n\nUsage: Read after reset; software never writes this field.\n\nValues:\n0x0 minor version 0 (reset value).\n\nUnit: none.\n\nLimits: 16-bit unsigned value."}]},
     {"name": "demo_ctrl", "offset": "0x4", "description": "Demo control register. Enables the demo block and selects its basic operation.", "fields": [
       {"name": "en", "bits": "[0]", "type": "rw", "reset": "0x0", "description": "Block enable. Starts the demo block when set.\n\nUsage: Write before programming active operation fields.\n\nValues:\n0x0 disabled (reset value);\n0x1 enabled.\n\nUnit: none.\n\nLimits: one-bit value."},
       {"name": "reserved", "bits": "[31:1]", "type": "ro", "reset": "0x0", "description": ""}]}
@@ -61,12 +61,13 @@ they trust any other register.
 |---|---|
 | Offset | `0x0`, always the first register; no other register may take it |
 | Name | `<prefix>_version`, for example `axi2apb_version` |
-| Fields | `major` in bits `[31:16]`, `minor` in bits `[15:0]`, both type `ro` |
-| Reset | `0x00010000` (version 1.0) when the user gives no IP version |
+| Fields | `ver_major` in bits `[31:16]`, `ver_minor` in bits `[15:0]`, both type `ro` |
+| Reset | ask the user whether to change the version (question bank 27); `0x00010000` (`ver_major` 0x0001, `ver_minor` 0x0000, version 1.0) when the user keeps it |
+| Driver of the fields | library tie cells through `m_vlsit_tie` (one per bit), stated in section 11.3; never a register or constants on the ports |
 | Source of the numbers | the JSON key `ip_version`: `{"major": 1, "minor": 0}`; when absent, 1.0 |
 
-`validate` reports a missing register at `0x0`, a wrong name, a field that is not `ro`, a layout
-other than `[31:16]`/`[15:0]`, and a reset value that disagrees with `ip_version`. An IP with no
+`validate` reports a missing register at `0x0`, a wrong name, a field that is not `ro`, a field name or layout
+other than `ver_major` `[31:16]` / `ver_minor` `[15:0]`, and a reset value that disagrees with `ip_version`. An IP with no
 software-visible register has no workbook, so the rule does not apply to it.
 
 ## Commands

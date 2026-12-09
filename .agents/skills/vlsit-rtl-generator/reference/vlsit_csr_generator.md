@@ -36,7 +36,7 @@ One APB4 slave module per workbook sheet: address decode, `PREADY` and `PSLVERR`
 |---|---|---|---|---|
 | `rw` | value of the flip-flop | stores the data | `o_<reg>_<field>` output | configuration and enable bits that the design reads |
 | `wo` | zero | stores the written data | `o_<reg>_<field>` output and active-high `i_hw_clr_<reg>_<field>` input; clear overrides a simultaneous software write | key or secret that software must not read back and that hardware must be able to zeroize |
-| `ro` | value of the input at the read | ignored | `i_<reg>_<field>` input, no flip-flop in the CSR | live status, version, counters sampled by software |
+| `ro` | value of the input at the read | ignored | `i_<reg>_<field>` input, no flip-flop in the CSR | live status, version, counters sampled by software; the version fields `ver_major` / `ver_minor` of `<prefix>_version` are driven by an `m_vlsit_tie` instance (tie cells, R-103) |
 | `rwi` | value of the flip-flop | stores the data | `o_` output, plus `i_hw_wdata_` and `i_hw_we_`: hardware can load a value | a field that software starts and hardware updates (for example a busy or done bit, a start bit cleared by hardware) |
 | `w1c` | value of the flip-flop | writing 1 clears the bit, writing 0 keeps it | `o_` output, plus `i_hw_wdata_` and `i_hw_we_`: hardware loads a value (normally 1 to set the bit) | sticky event, error and interrupt status |
 | `w0c` | value of the flip-flop | writing 0 clears the bit, writing 1 keeps it | as `w1c` | sticky flag that software acknowledges with a written 0 (rare; every write that does not carry a 1 clears it) |
