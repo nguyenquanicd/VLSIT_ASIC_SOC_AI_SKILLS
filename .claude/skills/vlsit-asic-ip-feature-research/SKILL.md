@@ -170,4 +170,4 @@ The user supplies the output directory. The bundle contains an English Markdown 
 
 ## FSM draw.io example
 
-Use the [Moore transfer controller](reference/examples/vlsit_fsm_moore_transfer.drawio) as a visual example when state behavior helps explain a feature. Derive any research figure from the cited sources and label any unknown behavior.
+Use the [Moore transfer controller](reference/examples/vlsit_fsm_moore_transfer.drawio) as a visual example when state behavior helps explain a feature. Derive any research figure from the cited sources and label any unknown behavior. Draw an FSM with `vlsit-asic-fsm-draw`: each transition arrow is straight or curved by context (straight where the path is clear, curved for self-loops, two-way pairs, skips and detours) so the diagram stays compact and passes its geometry checks.

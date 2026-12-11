@@ -30,6 +30,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 8. Write the specification (rules: R-013, R-078, R-079, R-080, R-015, R-012, R-044, R-045)
 - [ ] 9. Registers (rules: see step 9)
 - [ ] 10. Waveform plan, block diagram and waveforms (rules: see step 10)
+- [ ] 10b. Module specifications (rules: R-081, R-082, R-084, R-083)
 - [ ] 11. Check and review (rules: R-021)
 - [ ] 12. Export the selected deliverables (rules: R-045)
 - [ ] 13. Verify against the rules (rules: R-046 to R-066, R-076, R-077)
@@ -86,7 +87,7 @@ For section 11.2, agree on initialization, interrupt and DMA applicability, and 
 ### 8. Write the specification
 
 ```powershell
-<python> "<skill folder>/scripts/vlsit_spec_tool.py" init "<IP name>" --out "VLSIT_<DESIGN_FUNCTION>_HDS.md"
+<python> "<skill folder>/scripts/vlsit_spec_tool.py" init "<IP name>" --out "VLSIT_<DESIGN_FUNCTION>_HDS/VLSIT_<DESIGN_FUNCTION>_HDS.md"
 ```
 
 `init` also adds the `Signal type` column to the port table of 6.2 and the waveform plan table to 10.3. Fill every section (rule R-013) with REQ-IDs; specify every remainder or wrap-around behavior by its bounds, signedness and bounded implementation, never as `%` (R-078, ARI-05); ask for the target frequency and the maximum combinational logic depth of every clock domain, telling the user why (the depth sizes the architecture before RTL so that no large combinational block misses the frequency), record them in 13.1 and check every deep path of the architecture against them in 13.2, putting each added pipeline stage into the cycle tables of section 10 (R-079, R-080); and add a verification method and a traceability row for each requirement (rule R-015). Do not copy reference code (rule R-012). A complete worked example is in [example/apb_tlul_bridge/](example/apb_tlul_bridge/README.md).
@@ -108,9 +109,29 @@ Use the module name required by the selected project naming rule (R-026, R-054 t
 ### 10. Waveform plan, block diagram and waveforms
 
 1. **Agree the waveform plan first (rule R-024).** From sections 6.3 and 10.2 build a list with an ID (WF-001, ...), the function or operation, the scenario (success, error or corner case) and the signals shown. It must cover every operation of 10.2, the success and the error case of every interface, and the special cases of this IP (reset, backpressure, back-to-back, boundary, timeout). Show the list to the user and ask which waveforms are the minimum, with the question format of R-003: for example A, the proposed list (recommended); B, only one success and one error per interface; C, the proposed list plus extra corner cases; D, the user's own list. Record the answer in the table of section 10.3 with the date; a waveform the user declines gets a dated Not required line in its Figure cell. Draw nothing before the answer.
-2. Draw the IP top in section 5.2 and each required lower-level block diagram in its owning section (R-018 to R-020, R-027 to R-029, R-057, R-073, R-075). Fill and check a diagram JSON per level, then build it. Every functional block needs a genuine connector to another block and a function description. Review direction, purpose and signals for each interface. Use `BLOCK_DIAGRAM` for the figure and `BLOCK_INFORMATION` for the two tables and legend. Insert only the diagram SVG and its inline JSON. Use `vlsit_spec_diagram.py insert` for section 5.2. Follow [the block diagram guide](reference/vlsit_diagrams_and_waveforms.md) for detailed views.
+2. Draw the IP top in section 5.2 of the TOP file; the block diagram of each module goes into section 4.2 of its module specification (step 10b, R-083) (R-018 to R-020, R-027 to R-029, R-057, R-073, R-075). Fill and check a diagram JSON per level, then build it. Every functional block needs a genuine connector to another block and a function description. Review direction, purpose and signals for each interface. Use `BLOCK_DIAGRAM` for the figure and `BLOCK_INFORMATION` for the two tables and legend. Insert only the diagram SVG and its inline JSON. Use `vlsit_spec_diagram.py insert` for section 5.2. Follow [the block diagram guide](reference/vlsit_diagrams_and_waveforms.md) for detailed views.
 3. Reconcile the inventory of all FSMs against the approved architecture and configurations. In section 10.1, describe each FSM's purpose and each state's role, then document abstract transition events with precise condition mappings. Follow [all twenty drawing rules](reference/drawio/vlsit_fsm_drawing_rulebook.md) and [the FSM workflow](reference/drawio/vlsit_fsm_diagram_rules.md). Validate and build each view with `vlsit_fsm_diagram.py`, resolve all geometry findings, inspect its SVG, and use `insert` with a unique view identifier. Keep the complete source and preview bundle next to the figure (R-057, R-068 to R-071, R-073).
 4. Describe every planned waveform as WaveJSON, run `vlsit_waveform_svg.py check` until labels fit, render SVG, and put the `wavedrom` block immediately after its image link (R-017, R-057, R-058, R-073, R-074). Link the image in the Figure cell of the plan. Formats and commands are in [reference/vlsit_diagrams_and_waveforms.md](reference/vlsit_diagrams_and_waveforms.md).
+
+### 10b. Module specifications
+
+The specification is a folder (R-081): `VLSIT_<DESIGN_FUNCTION>_HDS/VLSIT_<DESIGN_FUNCTION>_HDS.md` is the TOP file, and every module of section 14.2 with Source `new` or `structural` gets `modules/M<NN>_<module>.md`. Fill the Source and Module specification columns of 14.2, then count the modules and tell the user before writing any module file (R-082):
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_spec_tool.py" modules "<folder>/VLSIT_<DESIGN_FUNCTION>_HDS.md"
+```
+
+Say, for example: "The IP has 7 modules; 5 need a module specification and a block diagram (m_x_ctrl, m_x_dp, ...); m_x_top is described by the TOP file, m_vlsit_sync is reused and m_x_csr is generated." Then create and fill each module file (R-084):
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_spec_tool.py" init-module m_x_ctrl --number 01 --top-spec ../VLSIT_<DESIGN_FUNCTION>_HDS.md --out "<folder>/modules/M01_m_x_ctrl.md"
+```
+
+Keep a module file shorter than the TOP format and refer to the TOP file for what it defines. In section 4.1 split the logic written directly in the module's RTL into function blocks by function (at most 10) and list the child instances; in section 4.2 draw them with `vlsit_spec_diagram.py`, giving each function block `"block_type": "function"` and the label line 2 `(function)` so that it is drawn dashed, and each child instance the default solid outline (R-083). Insert the figure with `vlsit_spec_diagram.py insert <module file> --section 4.2 ...`. Draw every FSM and every waveform of the module as in step 10, then run:
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_spec_tool.py" check-module "<folder>/modules/M01_m_x_ctrl.md"
+```
 
 ### 11. Check and review
 
@@ -160,7 +181,7 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>`.
 | Script | Run it when |
 |---|---|
 | `scripts/vlsit_find_python.ps1` (Windows), `scripts/vlsit_find_python.sh` (Linux, macOS) | Before the first Python script, and again after Python was installed |
-| `scripts/vlsit_spec_tool.py` | Steps 2, 8, and 11: `env`, `init` (adds the signal-type column and the waveform plan table), `check` (also checks the port table and the waveform plan), `sections`, `mark-not-required` |
+| `scripts/vlsit_spec_tool.py` | Steps 2, 8, and 11: `env`, `init` (adds the signal-type column and the waveform plan table), `check` (also checks the port table, the waveform plan and the module links of 14.2), `sections`, `mark-not-required`; step 10b: `modules` (module count, R-082), `init-module`, `check-module` (R-083, R-084) |
 | `scripts/vlsit_spec_export.py` | Step 12: export the Markdown source to selected DOCX/PDF formats with Pandoc |
 | `scripts/vlsit_protocol_docs.py` | Step 5: `list`, `toc`, `section`, `search`, `index`, `fetch` (only with approval) |
 | `scripts/vlsit_doc_to_md.py` | Step 5: convert DOCX, HTML, Markdown or text standards; `verify` the result |
@@ -168,7 +189,7 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>`.
 | `scripts/vlsit_pdf_render.py` | Step 10: turn a compiled PDF diagram into SVG or PNG (needs PyMuPDF) |
 | `scripts/vlsit_ip_search.py` | Step 6: `search` GitHub or Gitee, `evaluate` one page |
 | `scripts/vlsit_csr_tool.py` | Step 9: `validate`, `fill`, `dump` the CSR workbook and `ports` (the module ports that the generator builds) (needs openpyxl) |
-| `scripts/vlsit_spec_diagram.py` | Step 10: `template`, `from-spec`, `check`, `build`, `insert` (draw.io block diagram, with `vlsit_drawio_frame_diagram.py`, `vlsit_drawio_geometry_check.py`, `vlsit_drawio_to_svg.py`, `vlsit_layout_search.py`) |
+| `scripts/vlsit_spec_diagram.py` | Steps 10 and 10b: `template`, `from-spec`, `check`, `build`, `insert` (`--section 4.2` for a module file; `"block_type": "function"` draws a dashed function block, R-083) (draw.io block diagram, with `vlsit_drawio_frame_diagram.py`, `vlsit_drawio_geometry_check.py`, `vlsit_drawio_to_svg.py`, `vlsit_layout_search.py`) |
 | `scripts/vlsit_fsm_diagram.py` | Step 10: `template`, `check`, `build`, `insert` (VLSIT-library FSM diagrams and previews, with `vlsit_fsm_layout.py`, `vlsit_fsm_library_symbols.py` and `vlsit_fsm_to_svg.py`) |
 | `scripts/vlsit_block_diagram.py` | Step 10 fallback: `check`, `tex`, `build`, `drawio` |
 | `scripts/vlsit_waveform_svg.py` | Step 10: check label fit (`check`, honours `config.hscale`), then render WaveJSON to SVG; the interactive WaveDrom viewer is in `vlsit-wavedrom-waveform` |
@@ -177,8 +198,8 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>`.
 
 ## Output
 
-Save the authoritative specification as `VLSIT_<DESIGN_FUNCTION>_HDS.md` (uppercase function name, spaces and hyphens replaced by underscores; rule R-042) with a `figures/` folder (diagram/FSM JSON and `.drawio` sources, waveform WaveJSON, and linked SVG images) and, when registers exist, the CSR workbook beside it, in the folder the user names; ask when no folder was named. Save only the DOCX/PDF formats the user selected. Report the paths, the `vlsit_spec_tool.py check` result, the open items of section 20, the rules verified, and what is untested.
+Save the authoritative specification as the folder `VLSIT_<DESIGN_FUNCTION>_HDS/` (R-081) holding the TOP file `VLSIT_<DESIGN_FUNCTION>_HDS.md` (uppercase function name, spaces and hyphens replaced by underscores; rule R-042), one module specification per `new` or `structural` module under `modules/` (each with its own `figures/` folder), and a `figures/` folder for the TOP file (diagram/FSM JSON and `.drawio` sources, waveform WaveJSON, and linked SVG images) and, when registers exist, the CSR workbook beside it, in the folder the user names; ask when no folder was named. Save only the DOCX/PDF formats the user selected. Report the paths, the module count with the status of each module file (R-082), the `vlsit_spec_tool.py check` and `check-module` results, the open items of section 20, the rules verified, and what is untested.
 
 ## FSM draw.io example
 
-Use the [Moore transfer controller](reference/examples/vlsit_fsm_moore_transfer.drawio) to see how to present reset entry, hold loops and guarded transitions in an editable specification figure. Derive the actual figure from the approved specification.
+Use the [Moore transfer controller](reference/examples/vlsit_fsm_moore_transfer.drawio) to see how to present reset entry, hold loops and guarded transitions in an editable specification figure. Derive the actual figure from the approved specification. Choose each transition arrow from its context (FSM-007 of the rulebook): straight where the path is clear, curved for self-loops, two-way pairs, skips and detours, so the FSM stays compact while every drawing rule holds.

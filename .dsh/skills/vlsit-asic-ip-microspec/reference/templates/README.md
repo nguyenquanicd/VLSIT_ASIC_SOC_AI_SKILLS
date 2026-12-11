@@ -7,6 +7,7 @@
 ## Files
 
 - VLSIT_ASIC_IP_Design_Specification_Template.md — cấu trúc đặc tả IP / IP specification structure.
+- VLSIT_Module_Specification_Template.md — mẫu đặc tả từng module (13 mục, ngắn hơn TOP, block function nét đứt ở mục 4.2) / module specification template (13 sections, shorter than the TOP file, dashed function blocks in section 4.2), rules R-081 to R-084.
 - VLSIT_CSR_Specification_Template.xlsx — register map và field definitions / bản đồ thanh ghi và định nghĩa field.
 - VLSIT_RTL_Design_Rule.md — bộ quy tắc RTL v2 đầy đủ, đồng bộ với `vlsit-rtl-generator` / the complete v2 RTL coding rules, synchronized with `vlsit-rtl-generator`.
 

@@ -64,11 +64,11 @@ MUST label every state-changing transition and every explicit guarded self-trans
 Example: Use one label with two lines, `i_valid && i_ready` and `!i_flush`, instead of two detached text boxes. Keep its box clear of all states, arrows and other labels.
 
 ### R-007 — Choose a clear arrow route
-MUST use a straight arrow for a clear direct connection and a curved arrow for self-loops or when a curve avoids another state, arrow or label. Every arrow has a visible direction arrowhead.
-- Why: direct paths stay short; curves clarify holds and detours.
-- Check: inspect each edge in draw.io or SVG; confirm the route is direct where unobstructed and curved where needed.
+MUST choose the route of each transition arrow from its context, straight or curved, so that the FSM stays compact and every other rule still holds: a straight arrow for a direct connection with a clear path; a curved arrow for a self-loop, for the two arrows of a pair of states that transition both ways (two arcs bowing to opposite sides), for a transition that skips over a state, and wherever a curve avoids a state, arrow or label that a straight line would cross or touch. One diagram normally mixes both routes. Do not spread the states apart only so that every arrow can be straight, and do not curve an arrow that has a clear straight path. Record the chosen `route_type` on every transition of the JSON input, since an omitted value defaults to curved. Every arrow has a visible direction arrowhead.
+- Why: straight arrows keep direct paths short and easy to follow, and curves separate loops, two-way pairs and detours without enlarging the drawing; a compact layout keeps related states close (the compact-layout rule) while the separation, connector and label rules keep it readable.
+- Check: inspect each edge in draw.io or SVG: a straight arrow has a clear path, a curved arrow is a self-loop, one of a two-way pair, a skip or a detour around an obstacle, and every transition of the JSON input has `route_type`; the geometry check still reports `CROSSINGS: 0`, `CONNECTOR CONFLICTS: 0`, `LABEL CONFLICTS: 0` and `NODE HITS: 0`.
 
-Example: Draw adjacent `ST_REQ -> ST_WAIT` states with a straight arrow; route `ST_WAIT -> ST_WAIT` as a curved loop.
+Example: Draw adjacent `ST_REQ -> ST_WAIT` with a straight arrow; route `ST_WAIT -> ST_WAIT` as a curved loop; draw `ST_WAIT -> ST_IDLE` and `ST_IDLE -> ST_WAIT` as two arcs bowing apart; curve `ST_IDLE -> ST_DONE` around `ST_WAIT` that lies between them instead of moving `ST_DONE` far away.
 
 ### R-008 — Keep every transition arrow separate
 MUST arrange and route every transition so its path and arrowhead do not cross, touch, overlap or visually merge with another transition, a state oval or a label. This applies to arrows connected to the same state: a self-loop must have its own clear route and must not run across, through or along an entry or exit arrow. Keep distinct arrow paths at least 8 px apart and connector anchors at least 50 px apart on each shared state. Change the loop side, connector anchors or state layout and rerun the geometry check whenever either clearance fails.

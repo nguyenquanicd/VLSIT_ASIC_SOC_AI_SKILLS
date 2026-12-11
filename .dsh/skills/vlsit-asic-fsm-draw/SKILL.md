@@ -110,4 +110,4 @@ Read a reference file only when the current workflow step needs it. Run `scripts
 
 ## FSM draw.io example
 
-Open the [Moore transfer controller](reference/examples/vlsit_fsm_moore_transfer.drawio) for a worked example with reset entry, default hold loops, conditional branches and a condition-mapping page. Its [JSON input](reference/examples/vlsit_fsm_moore_transfer.json) records the state and transition data. The editable example uses manually placed routes.
+Open the [Moore transfer controller](reference/examples/vlsit_fsm_moore_transfer.drawio) for a worked example with reset entry, default hold loops, conditional branches and a condition-mapping page. Its [JSON input](reference/examples/vlsit_fsm_moore_transfer.json) records the state and transition data. The editable example uses manually placed routes. Choose each arrow from its context (R-007): straight where the path is clear, curved for self-loops, two-way pairs, skips and detours, so the FSM stays compact while every geometry rule holds.

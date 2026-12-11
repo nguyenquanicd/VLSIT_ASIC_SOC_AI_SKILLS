@@ -16,6 +16,13 @@ Actions :
   mark-not-required FILE SECTION --reason TEXT [--date YYYY-MM-DD]
                                    replace the body of section "7" or "7.4" with the Not required line
   sections FILE                    list sections with their status: filled, not-required, N/A, TBD, placeholder
+  modules TOP.md                   count the modules of section 14.2, list the module specifications required
+                                   (Source new or structural) and report missing files (R-081, R-082)
+  init-module MODULE --out FILE [--number NN] [--top-spec PATH]
+                                   copy the module specification template for one module (R-084)
+  check-module FILE                check a module specification: 13 sections in order, no placeholder, the
+                                   block diagram of 4.2 when the module has two or more blocks, at most 10
+                                   function blocks, FSM and waveform figures present (R-083, R-084)
 Checks  : all 22 sections present in order with the template titles; leftover template placeholders
           (<...>); "N/A" without a reason; "Not required" lines without date and reason; unique REQ-IDs
           in section 3 with a verification method; every REQ of section 3 appears in section 19;
@@ -53,6 +60,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "reference" / "templates" / "VLSIT_ASIC_IP_Design_Specification_Template.md"
+MODULE_TEMPLATE = ROOT / "reference" / "templates" / "VLSIT_Module_Specification_Template.md"
+MODULE_SOURCES = ("top", "new", "structural", "reused", "generated")
 PLACEHOLDER = r"<(?!/?(?:br|td|tr|th|table|p|strong|em|sup|sub|a|img|code|ul|li|details|summary)\b)[^<>\n]{1,80}>"
 NR = "**Not required (confirmed by user, %s):** %s"
 NR_RE = re.compile(r"\*\*Not required \(confirmed by user, (\d{4}-\d{2}-\d{2})\):\*\* \S")
@@ -644,10 +653,140 @@ def findings_for(text, base=None, naming="default"):
     check_csr_sections(text, base, errors)
     check_applications(text, errors)
     check_timing_targets(text, errors)
+    if base is not None and hierarchy_rows(text) is not None:
+        errors.extend(module_spec_findings(text, base)[1])
     tbd_secs = [n for n, _, s, e in secs if n != 20 and re.search(r"\bTBD\b", strip_code("\n".join(lines[s + 1:e])))]
     if tbd_secs and "TBD" not in s20:
         errors.append("TBD used in section(s) %s but section 20 records none" % tbd_secs)
     return errors
+
+
+def hierarchy_rows(text):
+    """Rows of the 14.2 hierarchy table as dicts with module, parent, source and spec; None without the columns."""
+    head, rows = table_rows(subsection(text, "14.2"))
+    if head is None:
+        return None
+    low = [h.lower() for h in head]
+    col = lambda word: next((i for i, h in enumerate(low) if h.startswith(word)), None)
+    mi, pi, si, ki = col("module"), col("parent"), col("source"), col("module spec")
+    if None in (mi, si, ki):
+        return None
+    out = []
+    for r in rows:
+        if len(r) <= max(mi, si, ki):
+            continue
+        out.append({"module": r[mi].strip("` "), "parent": r[pi] if pi is not None else "",
+                    "source": r[si].strip("` ").lower(), "spec": r[ki]})
+    return out
+
+
+def module_spec_findings(text, base):
+    """R-081, R-082: every new or structural module of 14.2 links an existing module specification."""
+    rows = hierarchy_rows(text)
+    if rows is None:
+        return None, ["section 14.2 has no Source and Module specification columns (rule R-081)"]
+    errors, required = [], []
+    for r in rows:
+        src = r["source"].split()[0] if r["source"] else ""
+        if src not in MODULE_SOURCES:
+            errors.append("section 14.2: module %s has Source '%s'; use one of %s (rule R-081)"
+                          % (r["module"], r["source"], ", ".join(MODULE_SOURCES)))
+            continue
+        if src in ("new", "structural"):
+            link = re.search(r"\]\(([^)\s]+\.md)\)", r["spec"])
+            required.append((r["module"], link.group(1) if link else None))
+            if not link:
+                errors.append("section 14.2: module %s has no link to its module specification (rule R-081)" % r["module"])
+            elif base is not None and not (Path(base) / link.group(1)).is_file():
+                errors.append("section 14.2: module specification %s of %s is missing (rule R-081)"
+                              % (link.group(1), r["module"]))
+        elif not r["spec"].strip() or re.fullmatch(r"<[^>]*>", r["spec"].strip()):
+            errors.append("section 14.2: module %s (%s) needs a link to its document or N/A with a reason (rule R-081)"
+                          % (r["module"], src))
+    return (rows, required), errors
+
+
+def action_modules(a):
+    text = read(a.file)
+    res, errors = module_spec_findings(text, Path(a.file).resolve().parent)
+    if res is not None:
+        rows, required = res
+        print("modules in section 14.2: %d" % len(rows))
+        print("module specifications and block diagrams required: %d" % len(required))
+        for mod, link in required:
+            print("  %-32s %s" % (mod, link or "(no link)"))
+        others = [r for r in rows if r["module"] not in {m for m, _ in required}]
+        if others:
+            print("no module specification (top, reused or generated): %d" % len(others))
+            for r in others:
+                print("  %-32s %-10s %s" % (r["module"], r["source"], r["spec"]))
+    for e in errors:
+        print("ERROR: " + e)
+    print("%s: %d error(s)" % ("PASS" if not errors else "FAIL", len(errors)))
+    return 1 if errors else 0
+
+
+def action_init_module(a):
+    out = Path(a.out)
+    if out.exists() and not a.force:
+        print("ERROR: %s already exists; pass --force to overwrite it" % out)
+        return 1
+    text = read(MODULE_TEMPLATE).replace("<m_module>", a.module).replace("M<NN>", "M" + a.number)
+    if a.top_spec:
+        text = text.replace("../VLSIT_<DESIGN_FUNCTION>_HDS.md", a.top_spec)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    print("OK: wrote %s from the module template (%d sections)" % (out, len(module_titles())))
+    return 0
+
+
+def module_titles():
+    return [(int(n), t.strip()) for n, t in re.findall(r"(?m)^## (\d+)\. (.+)$", read(MODULE_TEMPLATE))]
+
+
+def module_findings(text, base=None):
+    errors = []
+    got = [(int(n), t.strip()) for n, t in re.findall(r"(?m)^## (\d+)\. (.+)$", text)]
+    if got != module_titles():
+        errors.append("module sections differ from the template: expected %s (rule R-084)"
+                      % ", ".join("%d. %s" % s for s in module_titles()))
+    plain = strip_code(re.sub(r"(?s)^---.*?---", "", text)).replace("<br>", "")
+    hit = re.search(r"<[A-Za-z][^<>\n]{0,80}>", plain)
+    if hit:
+        errors.append("template placeholder left: %s (rule R-084)" % hit.group(0))
+    check_english(text, errors)
+    head, rows = table_rows(subsection(text, "4.1"))
+    kinds = [r[1].lower() for r in rows if len(r) > 1] if head else []
+    nfunc = sum(1 for k in kinds if k.startswith("function"))
+    if nfunc > 10:
+        errors.append("section 4.1: %d function blocks; at most 10, group the logic further (rule R-083)" % nfunc)
+    if not kinds:
+        errors.append("section 4.1: no function block or child instance listed (rule R-083)")
+    figs = re.findall(r"!\[[^\]]*\]\(([^)\s]+)\)", subsection(text, "4.2"))
+    if len(kinds) >= 2 and not figs:
+        errors.append("section 4.2: a module with two or more blocks needs its block diagram (rule R-083)")
+    for f in figs:
+        if base is not None and not (Path(base) / f).is_file():
+            errors.append("section 4.2: figure %s is missing (rule R-083)" % f)
+        elif base is not None and not (Path(base) / f).with_suffix(".drawio").is_file():
+            errors.append("section 4.2: draw.io source of %s is missing (rule R-057)" % f)
+    sec7 = text.split("## 7.", 1)[-1].split("\n## 8.", 1)[0]
+    if not re.search(r"!\[", sec7) and not re.search(r"(?m)^None\b", sec7):
+        errors.append("section 7: no FSM figure and no 'None: <reason>' line (rule R-084)")
+    sec8 = text.split("## 8.", 1)[-1].split("\n## 9.", 1)[0]
+    for f in re.findall(r"\(([^)\s]+\.svg)\)", sec8):
+        if base is not None and not (Path(base) / f).is_file():
+            errors.append("section 8: waveform figure %s is missing (rule R-084)" % f)
+    return errors
+
+
+def action_check_module(a):
+    text = read(a.file)
+    errors = module_findings(text, Path(a.file).resolve().parent)
+    for e in errors:
+        print("ERROR: " + e)
+    print("%s: %d error(s)" % ("PASS" if not errors else "FAIL", len(errors)))
+    return 1 if errors else 0
 
 
 def action_check(a):
@@ -713,6 +852,16 @@ def main():
                         "user = the user supplied another rule, check it by hand")
     s = sub.add_parser("sections")
     s.add_argument("file")
+    mo = sub.add_parser("modules")
+    mo.add_argument("file")
+    im = sub.add_parser("init-module")
+    im.add_argument("module")
+    im.add_argument("--out", required=True)
+    im.add_argument("--number", default="01")
+    im.add_argument("--top-spec")
+    im.add_argument("--force", action="store_true")
+    cm = sub.add_parser("check-module")
+    cm.add_argument("file")
     m = sub.add_parser("mark-not-required")
     m.add_argument("file")
     m.add_argument("section")
@@ -720,7 +869,8 @@ def main():
     m.add_argument("--date")
     a = parser.parse_args()
     return {"env": action_env, "init": action_init, "check": action_check, "sections": action_sections,
-            "mark-not-required": action_mark}[a.action](a)
+            "mark-not-required": action_mark, "modules": action_modules, "init-module": action_init_module,
+            "check-module": action_check_module}[a.action](a)
 
 
 if __name__ == "__main__":

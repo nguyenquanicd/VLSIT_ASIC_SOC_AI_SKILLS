@@ -13,9 +13,9 @@
 
 **VI** — Tạo sơ đồ FSM từ dữ liệu thiết kế đã được duyệt. Skill thể hiện đầy đủ state, đường vào do reset hoặc tiếp nối, các chuyển trạng thái có nhãn và self-loop giữ trạng thái. Self-loop giữ mặc định không có nhãn; self-loop được gán tường minh giữ nguyên điều kiện từ RTL. Công cụ kiểm tra bố cục và xuất draw.io có thể chỉnh sửa cùng các bản SVG, Markdown, HTML. Skill không kiểm chứng hành vi FSM.
 
-**EN** — Main-sequence states stay close. No transition arrow may cross, touch or overlap another arrow, including a self-loop and an exit arrow from the same state. Keep paths at least 8 px and shared-state anchors at least 50 px apart; the geometry check must report zero crossings.
+**EN** — Main-sequence states stay close. No transition arrow may cross, touch or overlap another arrow, including a self-loop and an exit arrow from the same state. Keep paths at least 8 px and shared-state anchors at least 50 px apart; the geometry check must report zero crossings. Each arrow is straight or curved by context (R-007): straight where the path is clear, curved for self-loops, the two arrows of a two-way pair, skips over a state and detours, so the FSM stays compact without breaking these rules; set `route_type` on every transition.
 
-**VI** — Các state trong luồng chính được bố trí gần nhau. Mũi tên không được giao nhau, chạm hoặc chồng lấn với mũi tên khác, kể cả self-loop và mũi tên thoát cùng state. Đường mũi tên cách nhau ít nhất 8 px, điểm neo trên cùng state cách nhau ít nhất 50 px; báo cáo hình học phải ghi không có giao cắt.
+**VI** — Các state trong luồng chính được bố trí gần nhau. Mũi tên không được giao nhau, chạm hoặc chồng lấn với mũi tên khác, kể cả self-loop và mũi tên thoát cùng state. Đường mũi tên cách nhau ít nhất 8 px, điểm neo trên cùng state cách nhau ít nhất 50 px; báo cáo hình học phải ghi không có giao cắt. Mỗi mũi tên là đường thẳng hoặc đường cong tùy ngữ cảnh (R-007): thẳng khi đường đi thông thoáng, cong cho self-loop, hai mũi tên của cặp state chuyển qua lại, mũi tên vượt qua một state và đường vòng tránh vật cản, để FSM gọn mà vẫn tuân thủ các rule trên; ghi `route_type` cho mọi chuyển trạng thái.
 
 ## Input / Đầu vào
 

@@ -17,7 +17,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | Reference IP | R-010 .. R-012 | 3 |
 | Specification content | R-013 .. R-056 | 27 |
 | Diagrams and waveforms | R-017 .. R-024 | 10 |
-| Scripts and tools | R-021 .. R-075 | 27 |
+| Scripts and tools | R-021 .. R-084 | 31 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## General
@@ -412,3 +412,22 @@ MUST create only the DOCX and/or PDF deliverables requested or selected by the u
 MUST apply the top IP diagram's documentation structure to every required block diagram. Every drawn functional block must connect to at least one distinct peer block through a genuine, labeled data or control interface documented in the specification. Self-connections, frame or boundary stubs alone, shared clock/reset distribution alone, and decorative lines do not satisfy this rule. Describe each block's function and each connection's endpoints, direction and purpose, with its interface or signal list and source. Use the block information tab for draw.io and equivalent companion tables for the permitted LaTeX fallback. If the approved architecture cannot supply a valid peer, resolve the scope or architecture with the designer before delivering the figure.
 - Why: an isolated box cannot explain how the block participates in the design.
 - Check: run the block JSON check for each view and review its rendered connectors against the information tables and source. Apply the same check to the source data for a fallback figure.
+### R-081 Specification folder with a TOP file and module files
+MUST deliver the specification as its own folder `VLSIT_<DESIGN_FUNCTION>_HDS/` holding the TOP specification `VLSIT_<DESIGN_FUNCTION>_HDS.md` (the full 22-section template, rule R-042), one module specification `modules/M<NN>_<module>.md` for every module of section 14.2 whose Source is `new` or `structural`, the figures of each file in a `figures/` folder beside it, and the CSR workbook when registers exist; section 14.2 of the TOP file gives every module a Source (`top`, `new`, `structural`, `reused` or `generated`) and links its module specification, or, for a `reused` or `generated` module, its own document or the workbook.
+- Why: one file per module lets the designer review, change and hand over a module on its own, while the TOP file keeps one place for the IP-level contract; a link from the hierarchy table makes a missing module file visible.
+- Check: `scripts/vlsit_spec_tool.py modules` and `check` report a module without a Source, a `new` or `structural` module without a linked file and a linked file that does not exist.
+
+### R-082 Tell the user how many modules need a specification
+MUST run, once the hierarchy of section 14.2 is agreed and before any module file is written, `scripts/vlsit_spec_tool.py modules` and tell the user how many modules the IP has, how many module specifications and module block diagrams will be written (with their names), and which modules get none and why (`top`, `reused` or `generated`); repeat the count, with the files written and the ones still missing, in the final report.
+- Why: the number of module files sets the size of the work and of the review, and the user can merge, split or exclude a module before effort is spent on it.
+- Check: manual - the conversation shows the module count and list before the first module file, and the final report repeats it with the status of each file.
+
+### R-083 Module block diagram with function blocks
+MUST draw, in section 4.2 of each module specification whose module has two or more blocks, a block diagram of that module in which the logic written directly in its RTL is split by function into function blocks (for example a counter, a comparator, a data multiplexer, a register decode, an interrupt logic) drawn with a dashed outline and the label `<function name>` / `(function)`, and each child module instance is drawn with a solid outline; use at most 10 function blocks per module, connect every block to a peer through labeled signals or interfaces (rule R-075), and describe in section 4.1 the function, the state elements, the inputs and the outputs of every block.
+- Why: a diagram of child instances alone leaves the logic inside a module invisible, and the designer needs to see what that logic is made of and how its parts exchange data before writing the RTL; the dashed outline tells at a glance which boxes are not module instances.
+- Check: `scripts/vlsit_spec_diagram.py check` reports a `block_type` other than instance or function, a function block whose label line 2 is not `(function)` and more than 10 function blocks; `scripts/vlsit_spec_tool.py check-module` reports a missing figure in 4.2 for a module with two or more blocks; manual - the function blocks cover all logic of the module and the dashed outline appears in the SVG.
+
+### R-084 Module specification content
+MUST write each module specification from `reference/templates/VLSIT_Module_Specification_Template.md` with its 13 sections in order: overview, features, functions, function blocks and block diagram, interface with a complete port table, parameters, FSMs with state tables and figures (rules R-068 to R-070), waveforms covering every function and the success and error case of every interface group (rules R-017, R-058, R-073, R-074), registers used, PPA (frequency and depth target from TOP section 13.1, the deepest path of the module and the decision, an area and power estimate), reset and errors, verification notes and open items; refer to the TOP specification for anything it already defines instead of copying it, and trace every behavior to a TOP requirement.
+- Why: a module file that is shorter than the TOP format but complete on function, FSM, waveform, interface and PPA is what an RTL author implements and a verifier checks; copied text drifts from the TOP file.
+- Check: `scripts/vlsit_spec_tool.py check-module` reports missing or reordered sections, a template placeholder, a missing FSM figure or `None: <reason>` line and a missing waveform figure; manual - every function of section 3 has a waveform and every behavior names a TOP requirement.

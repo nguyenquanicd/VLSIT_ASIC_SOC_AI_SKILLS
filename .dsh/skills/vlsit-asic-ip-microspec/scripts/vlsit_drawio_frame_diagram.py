@@ -40,6 +40,9 @@ G = 10                      # routing grid (px)
 DIRS = [(1, 0), (0, 1), (-1, 0), (0, -1)]   # 0 east, 1 south, 2 west, 3 north
 STYLE_BLOCK = ("rounded=0;whiteSpace=wrap;html=1;fontSize=18;strokeWidth=2;fontColor=#000000;"
                "strokeColor=#000000;fillColor=#FFFFFF;align=center;verticalAlign=middle;spacing=4;")
+# A function block (R-083) is logic written directly in the RTL of the drawn module, not a child instance:
+# the same library block (entry 32) with a dashed outline, an editable style of the library.
+STYLE_FUNCTION = STYLE_BLOCK + "dashed=1;dashPattern=8 4;"
 STYLE_TEXT = ("text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;"
               "rounded=0;fontSize=18;fontColor=#000000;spacing=2;")
 STYLE_EDGE = ("endArrow=block;html=1;rounded=0;fontSize=18;strokeWidth=2;endFill=1;fontColor=#000000;"
@@ -293,7 +296,8 @@ class Generator:
         self.B = {}
         for b in blocks:
             self.B[b["key"]] = p.block(b["key"], colx[b["col"]], rowy[b["row"]], b["width"], self.bh,
-                                       "<br>".join(b["label"]))
+                                       "<br>".join(b["label"]),
+                                       kind="function" if b.get("block_type") == "function" else "block")
         self.colx, self.rowy = colx, rowy
 
     def side_choice(self, conn):
@@ -674,7 +678,11 @@ class Generator:
         page.label("lg_title", 100, ly, ["Legend"], w=200, h=28, align="left", bold=True)
         page.edge("lg_func", None, None, [(100, ly + 55), (260, ly + 55)], kind="lg")
         page.label("lg_func_t", 280, ly + 38, ["Interface connector (one per signal group; arrow = active to passive)"], w=820, h=34, align="left")
-        page.label("lg_misc", 100, ly + 85, [self.spec.get("legend_note", "FG = functional group of the module own logic. [pulse] = one-cycle signal, [level] = held value.")], w=1500, h=90, align="left")
+        note = self.spec.get("legend_note", "FG = functional group of the module own logic. [pulse] = one-cycle signal, [level] = held value.")
+        if any(b.get("block_type") == "function" for b in self.spec["blocks"]):
+            note = ("Solid frame = child module instance. Dashed frame = function block: logic written directly in "
+                    "the RTL of this module, not an instance (R-083). " + note)
+        page.label("lg_misc", 100, ly + 85, [note], w=1500, h=90, align="left")
         page.h = ly + 400
 
     # ---------------------------------------------------------------- emission
@@ -696,7 +704,7 @@ class Generator:
             for b in blocks:
                 if b["kind"] == "pad":
                     continue
-                st = STYLE_BLOCK
+                st = STYLE_FUNCTION if b["kind"] == "function" else STYLE_BLOCK
                 out.append(f'        <mxCell id="{b["inst"]}__2" value="{esc(b["label"])}" style="{st}" vertex="1" parent="1" {prov(32, b["inst"])}>')
                 out.append(f'          <mxGeometry x="{b["x"]:g}" y="{b["y"]:g}" width="{b["w"]:g}" height="{b["h"]:g}" as="geometry" />')
                 out.append("        </mxCell>")

@@ -20,8 +20,11 @@ Actions :
   check DIAGRAM.json             validate the fields, mnemonics and cross references; exit 1 on errors
   build DIAGRAM.json --out-dir D draw a two-tab D/<out_name>.drawio, validate both pages, run the geometry
                                  check, write D/<out_name>.svg from BLOCK_DIAGRAM only (and .png when PyMuPDF is present); exit 1 on findings
-  insert SPEC.md --figure F.svg --source F.drawio [--caption TEXT]
-                                 replace the body of "### 5.2 Block diagram" with the figure and its caption
+  insert SPEC.md --figure F.svg --source F.drawio [--caption TEXT] [--section N]
+                                 replace the body of "### N Block diagram" (default 5.2; a module
+                                 specification uses 4.2) with the figure and its caption
+  A block has "block_type": "instance" (default, a child module) or "function" (logic written directly in the
+  RTL of the drawn module, label line 2 "(function)", drawn with a dashed outline, at most 10, rule R-083).
 Input   : diagram spec JSON, schema of reference/drawio/vlsit_diagram_spec.md; fields page_name, out_name and
           table_suffix are optional. "library_sha256" may be omitted: the SHA-256 of the bundled library is used. The Markdown insert always uses BLOCK_DIAGRAM only.
 Output  : files named above; messages in English.
@@ -107,12 +110,21 @@ def check_spec(spec):
                 err.append(f"block {b.get('key', '?')}: missing {f}")
         if int(b.get("width", 20)) % 20:
             err.append(f"block {b.get('key')}: the width must be a multiple of 20 px so that block edges lie on the routing grid")
+        btype = b.get("block_type", "instance")
+        if btype not in ("instance", "function"):
+            err.append(f"block {b.get('key')}: block_type must be instance or function (R-083)")
         if len(b.get("label", [])) != 2:
-            err.append(f"block {b.get('key')}: label needs exactly two lines (instance, (module)), RHD-043")
-        if not str(b.get("label", ["", ""])[-1]).startswith("("):
+            err.append(f"block {b.get('key')}: label needs exactly two lines (instance, (module)) or "
+                       "(function name, (function)), RHD-043, R-083")
+        elif btype == "function" and b["label"][1] != "(function)":
+            err.append(f"block {b.get('key')}: line 2 of a function-block label is (function) (R-083)")
+        elif not str(b.get("label", ["", ""])[-1]).startswith("("):
             err.append(f"block {b.get('key')}: line 2 of the label is (module_name)")
         if re.search(r"\b(i|o|io|w|reg)_[a-z0-9_]+\b", b.get("function", "")):
             err.append(f"block {b.get('key')}: the function text must not contain signal names, RHD-046")
+    nfunc = sum(1 for b in spec["blocks"] if b.get("block_type") == "function")
+    if nfunc > 10:
+        err.append(f"{nfunc} function blocks; at most 10 per module diagram, group the logic further (R-083)")
     ids = {i["id"] for i in spec["interfaces"]}
     if len(ids) != len(spec["interfaces"]):
         err.append("duplicate interface id")
@@ -300,9 +312,10 @@ def action_insert(a):
     text = path.read_text(encoding="utf-8")
     crlf = "\r\n" in text
     text = text.replace("\r\n", "\n")
-    m = re.search(r"(### 5\.2 Block diagram\n)(.*?)(\n### 5\.3 )", text, re.S)
+    num = a.section
+    m = re.search(r"(### %s Block diagram\n)(.*?)(\n##+ )" % re.escape(num), text, re.S)
     if not m:
-        print("error: section 5.2 / 5.3 headings not found", file=sys.stderr)
+        print(f"error: heading '### {num} Block diagram' and a following heading not found", file=sys.stderr)
         return 1
     fig = Path(a.figure).as_posix()
     src_path = Path(a.source)
@@ -317,15 +330,16 @@ def action_insert(a):
         print("\n".join(findings), file=sys.stderr)
         return 1
     json_text = json.dumps(diagram_spec, indent=2)
-    caption = a.caption or "Block diagram of the top module"
+    caption = a.caption or ("Block diagram of the top module" if num == "5.2" else "Block diagram of the module")
+    figno = "5-1" if num == "5.2" else num.replace(".", "-")
     body = (f"\n![{caption}]({fig})\n\n```json\n{json_text}\n```\n\n"
-            f"*Figure 5-1. {caption}. Source: `{src}` (draw.io, VLSIT library, drawn by "
+            f"*Figure {figno}. {caption}. Source: `{src}` (draw.io, VLSIT library, drawn by "
             f"`vlsit_spec_diagram.py`).*\n")
     text = text[:m.start(2)] + body + text[m.start(3):]
     if crlf:
         text = text.replace("\n", "\r\n")
     path.write_text(text, encoding="utf-8", newline="")
-    print(f"OK: section 5.2 of {a.spec} now shows {fig}")
+    print(f"OK: section {num} of {a.spec} now shows {fig}")
     return 0
 
 
@@ -352,6 +366,8 @@ def main():
     p.add_argument("--source", required=True)
     p.add_argument("--json-source", help="diagram specification JSON; defaults to the .json beside --source")
     p.add_argument("--caption")
+    p.add_argument("--section", default="5.2", help="number of the '### <n> Block diagram' heading; "
+                   "5.2 in the top specification, 4.2 in a module specification (R-083)")
     a = ap.parse_args()
     return {"template": action_template, "check": action_check, "from-spec": action_from_spec,
             "build": action_build, "insert": action_insert}[a.action](a)

@@ -64,7 +64,7 @@ It prints the full path of a working Python 3 (called `<python>` below) and exit
 
 Decide the mode from the request, and ask once for everything that is missing:
 
-- **Generate** new RTL: the specification file (it must follow the specification template), an optional external rule file path (see R-003; the bundled VLSIT rule is the default), the output folder, the project name and the user name for the file headers (R-007).
+- **Generate** new RTL: the specification file (it must follow the specification template; when it is a specification folder, read the TOP file and every module specification linked in its section 14.2, and build each module from its own file, function blocks of section 4.1 included), an optional external rule file path (see R-003; the bundled VLSIT rule is the default), the output folder, the project name and the user name for the file headers (R-007).
 - **Modify** existing RTL: the RTL folder, the request or the new specification, the old specification if there is one, the rule file path, the output folder and the same header values. Read [reference/vlsit_modify_existing_rtl.md](reference/vlsit_modify_existing_rtl.md) and continue at step 4b.
 
 Also ask once whether the specification may be edited in place when implementation decisions are recorded in it (R-046, R-061, R-002): A, edit in place after saving a copy of the original in the output folder (recommended); B, write the updated copy to the output folder and leave the original unchanged; C, other.
@@ -217,4 +217,4 @@ All deliverables are saved in the output folder the user names (R-018): the `.sv
 
 ## FSM draw.io example
 
-Compare the [Moore transfer controller](reference/examples/vlsit_fsm_moore_transfer.drawio) with [the bundled Moore SystemVerilog example](reference/rtl_example/m_moore_fsm_example.sv). The diagram shows normal state transitions and reset. The SystemVerilog example also defines recovery for an invalid state encoding.
+Compare the [Moore transfer controller](reference/examples/vlsit_fsm_moore_transfer.drawio) with [the bundled Moore SystemVerilog example](reference/rtl_example/m_moore_fsm_example.sv). The diagram shows normal state transitions and reset. The SystemVerilog example also defines recovery for an invalid state encoding. When you draw an FSM, draw it with `vlsit-asic-fsm-draw`: each transition arrow is straight or curved by context (straight where the path is clear, curved for self-loops, two-way pairs, skips and detours) so the diagram stays compact and passes its geometry checks.
