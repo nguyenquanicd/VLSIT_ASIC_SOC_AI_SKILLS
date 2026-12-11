@@ -4,18 +4,39 @@
 Terminology: Register-Transfer Level (RTL); SystemVerilog Assertions (SVA). See the [skill glossary](vlsit_glossary.md) for context and other abbreviations. Preserve identifiers and use the exact specification/tool revision.
 <!-- VLSIT_TERMINOLOGY_END -->
 
-Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-030 to R-033). `scripts/vlsit_formal_report.py generate` writes sections 1 to 8 from the inventory and the tool results; the assistant fills the marked holes, and `check` accepts the report only when no hole is left.
+Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-030 to R-033, R-039, R-041, R-043 to R-045). `scripts/vlsit_formal_report.py generate` writes sections 1 to 8 from the inventory and the tool results; the assistant fills the marked holes, and `check` accepts the report only when no hole is left.
 
 | Section | Content | Filled by |
 |---|---|---|
-| 1. Summary | tool, run date, plan, count of properties by status | script |
+| 1. Summary | tool, run date, plan, count of properties by status, run record | script |
 | 2. Results per property | plan ID, property, kind, status, raw tool status, exit code, evidence path | script |
-| 3. Verdict per requirement | `PROVEN`, `FAILED`, `BOUNDED (not proven)`, `INCONCLUSIVE`, `NOT_RUN` | script |
+| 3. Verdict per requirement | one of the verdict words below | script |
 | 4. Compliance with the standards | verdict per standard clause, or the limitation that excludes it | script and assistant |
 | 5. Failures and counterexamples | per failed property: the trace read step by step, the cause class, the action for the user | assistant |
 | 6. Assumptions used | assumptions the tool reported for the runs | script |
 | 7. Not run, inconclusive and excluded | every property without a conclusive result, with its reason | script and assistant |
 | 8. Limits of this report | bounds, configuration, assumptions, anything that narrows the conclusion | script and assistant |
+
+## Verdict words
+
+| Verdict | Meaning |
+|---|---|
+| `PROVEN` | every assertion proven and its activation covers reached |
+| `BOUNDED (not proven)` | every assertion passed up to a bound that reaches the required depth, covers reached |
+| `FAILED` | an assertion failed |
+| `INCONSISTENT ASSUMPTIONS` | the assumptions admit no execution, so nothing was checked |
+| `VACUOUS` | a paired cover is unreachable (R-039) |
+| `ACTIVATION UNCHECKED` | a paired cover is missing, not reached, reached beyond the bound or reached from any state (R-039, R-044) |
+| `BOUND SHORT` | the bound is below the required depth (R-043) |
+| `REACHED`, `NOT REACHABLE` | a requirement that has covers only |
+| `INCONCLUSIVE`, `NOT_RUN` | no conclusive result |
+
+Only the first two are passes. `report check --inventory` recomputes the verdicts, so a verdict edited by hand is found.
+
+## Comparison and mutation
+
+- When an earlier result file exists, add the output of `vlsit_formal_report.py compare` to section 8 and explain each weaker, missing or changed property; otherwise write that there is no earlier result (R-045).
+- When the mutation check was run, give its counts and surviving mutants in their own section, apart from the verdicts. It measures what the properties would not notice and is not evidence that the design is correct (R-041).
 
 ## Cause classes of a failed property (R-031)
 

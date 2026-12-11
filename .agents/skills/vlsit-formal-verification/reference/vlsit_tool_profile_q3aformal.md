@@ -13,21 +13,22 @@ Terminology: SystemVerilog Assertions (SVA); Register-Transfer Level (RTL); Boun
 - [RTL constructs and profile selection](#rtl-constructs-and-profile-selection)
 - [Incremental bounded model checking (bmc-sweep)](#incremental-bounded-model-checking-bmc-sweep)
 - [Startup reset fix and frame counting](#startup-reset-fix-and-frame-counting)
-- [Manifest directives that replace property workarounds](#manifest-directives-that-replace-property-workarounds)
+- [Start state and manifest directives](#start-state-and-manifest-directives)
+- [Event Mask behavior met on a real IP](#event-mask-behavior-met-on-a-real-ip)
 - [Reset without `disable iff`](#reset-without-disable-iff)
 - [Results and statuses of the tool](#results-and-statuses-of-the-tool)
 <!-- VLSIT_TOC_END -->
 
-Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-017 to R-022). The machine-readable profile is [vlsit_tool_profile_q3aformal.json](vlsit_tool_profile_q3aformal.json); `scripts/vlsit_sva_lint.py` (SVA keywords) and `scripts/vlsit_formal_rtl_profile.py` (RTL constructs) read it. This page explains it.
+Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-017 to R-022, R-044). The machine-readable profile is [vlsit_tool_profile_q3aformal.json](vlsit_tool_profile_q3aformal.json); `scripts/vlsit_sva_lint.py` (SVA keywords) and `scripts/vlsit_formal_rtl_profile.py` (RTL constructs) read it. This page explains it.
 
 ## Where the profile comes from
 
 | Item | Value |
 |---|---|
 | Tool | Q3AFORMAL, `https://github.com/nguyenquanicd/Q3AFORMAL` (Apache License 2.0) |
-| Documents | `q3aformal/prototype/corpus/conformance-matrix.csv`, `q3aformal/specs/003-phase1-block-mvp/plan.md`, `q3aformal/specs/005-phase3-profile-expansion/*`, `q3aformal/USER_GUIDE.md`, `q3aformal/docs/Q3AFORMAL_REVIEW_AND_OPTIMIZATION.md` (repository commit e66405a; R17 Preview, R151 and the latest source build) |
+| Documents | `q3aformal/prototype/corpus/conformance-matrix.csv`, `q3aformal/specs/003-phase1-block-mvp/plan.md`, `q3aformal/specs/005-phase3-profile-expansion/*`, `q3aformal/USER_GUIDE.md`, `q3aformal/docs/Q3AFORMAL_REVIEW_AND_OPTIMIZATION.md` (repository commits e66405a and 011ca5e) |
 | Released baseline profile | `Q3A-P0-R0.9.1`: two-valued data, one positive-edge clock, finite sequences. `option profile Q3A-P0-R0.10` is an opt-in two-state product profile that adds arithmetic and bit-vector operators with the same commands (`prove`, `bmc-sweep`) and no build flag |
-| Tested with the tool | Yes, on 2026-12-07: 119 SVA probes (`reference/vlsit_tool_probes_q3aformal.json`) and 121 RTL probe designs under four profiles (`reference/vlsit_tool_probes_rtl_q3aformal.json`, 484 runs) matched on the R17 Preview package of source commit 33f2e4a, build `d55ec8c1...5384`, with all five development profiles. Newer builds were not probed. Earlier builds (R151, R17 Preview `a0637da9...`, e66405a) matched the smaller probe sets of their date |
+| Tested with the tool | Yes, on 2026-12-09: 156 SVA probes (`reference/vlsit_tool_probes_q3aformal.json`) and 121 RTL probe designs under four profiles (`reference/vlsit_tool_probes_rtl_q3aformal.json`, 484 runs) matched on a source build of commit 011ca5e (g++ 16.2.0, build `d5eeed3a...452d`, all five development profiles). This is a source build, not a released package. The R17 Preview package of commit 33f2e4a (`d55ec8c1...5384`) matched on 2026-12-07 but rejects O-03 in Event Mask. Earlier builds matched the smaller probe sets of their date |
 | User confirmed | `pending`: the user confirms the profile once per project (R-019) |
 
 Run the probes again for another build or version with `scripts/vlsit_formal_run.py probe` (workflow step 3), and always before relying on a row marked from the documents only; a mismatch means the profile row or the build is wrong, and the profile is corrected before any SVA is written (R-020).
@@ -42,12 +43,13 @@ Run the probes again for another build or version with `scripts/vlsit_formal_run
 | A-02 | `@(posedge <clock>)` | One clock, the clock of the design registers |
 | A-03 | `\|->`, `\|=>` | Overlapped and non-overlapped implication |
 | A-04 | `##N`, `##[m:n]` | Constant delay and finite range; N, m, n are literals or parameters |
-| A-05 | `[*N]`, `[*m:n]` | Positive exact and bounded repetition, 1 <= m <= n; at most 10000 lowered terms |
+| A-05 | `[*N]`, `[*m:n]` | Positive exact and bounded repetition, 1 <= m <= n; the bounded checks reject ranges that expand to more than 4096 paths |
 | A-06 | `$past(e)`, `$past(e, N)` | N a positive constant; no gating or clock argument |
 | A-07 | named property without formal arguments | Explicit clock, referenced by its bare name |
-| A-08 | `bind` of an input-only monitor, `$root.<top>.<signal>` | Standalone SVA files |
+| A-08 | `bind` of an input-only monitor, `$root.<top>.<signal>` | Standalone SVA files and reference models. A property inside a bound monitor is addressed as `<instance>.<label>` (inventory column `instance`); the bare label gives `SETUP_ERROR`. `dev-prove-four-state` rejects standalone assertions and binds, so its properties are written inside the top module (A-11) |
 | A-09 | packed logic expressions | `+ - & \| ^ ~ ! && \|\| == != < <= > >= ?:`, concatenation, constant selects, constant-distance `<<` `>>`, parameters. **Not** reductions, `>>>`, `<<<`, casts, `* / % **`, `=== !==` (opt-in, see below; corrected 2026-12-03 after the probes) |
 | A-10 | `$clog2(constant)`, `$signed`, `$unsigned` | Tool-verified |
+| A-11 | wrapper module as the top, with the design instantiated inside | The standard form (R-047): read by every profile, the design untouched |
 
 ### OPT-IN (development profiles; R-019)
 
@@ -55,7 +57,7 @@ Run the probes again for another build or version with `scripts/vlsit_formal_run
 |---|---|---|---|---|
 | O-01 | `$rose $fell $stable $changed` | `Q3A-SAMPLED-VALUE-DEVELOPMENT`, four-state or Event Mask | the flag of the profile | `prove`, `dev-prove-four-state` or `dev-*-events` |
 | O-02 | `$onehot $onehot0 $countones` | `Q3A-SAMPLED-VALUE-DEVELOPMENT`, four-state or Event Mask | same | same |
-| O-03 | `and or intersect throughout within first_match` | `Q3A-FOUR-STATE-DEVELOPMENT` | `-EnableDevelopmentFourState` | `dev-prove-four-state` |
+| O-03 | `and or intersect first_match` | `Q3A-FOUR-STATE-DEVELOPMENT` or Event Mask (commit 011ca5e or later) | the flag of the profile | `dev-prove-four-state` or `dev-*-events` |
 | O-04 | named `sequence` | `Q3A-FOUR-STATE-DEVELOPMENT` | same | `dev-prove-four-state` |
 | O-05 | `s_eventually` after `\|->` or `\|=>` | `Q3A-LIVENESS-DEVELOPMENT` | `-EnableDevelopmentLiveness` | `dev-check-liveness` |
 | O-06 | `'x`, `'z` literals, `==?`, `!=?` | `Q3A-FOUR-STATE-DEVELOPMENT` | same | `dev-prove-four-state` |
@@ -69,13 +71,16 @@ Run the probes again for another build or version with `scripts/vlsit_formal_run
 | O-14 | `**` (integral power) | `Q3A-P0-R0.10` | none | `prove` |
 | O-15 | `>>>`, `<<<` | `Q3A-P0-R0.10`, four-state or Event Mask | none for R0.10 | `prove`, `dev-prove-four-state` or `dev-*-events` |
 | O-16 | unary reductions `&v ~&v \|v ~\|v ^v ~^v` | `Q3A-P0-R0.10`, Event Mask or four-state | none for R0.10 | `prove`, `dev-*-events` or `dev-prove-four-state` |
-| O-17 | size casts `N'(e)`, `$bits(s)'(e)` (the `$bits` form only inside a module) | `Q3A-P0-R0.10`, four-state or Event Mask | none for R0.10 | `prove`, `dev-prove-four-state` or `dev-*-events` |
+| O-17 | size casts `N'(e)`, `$bits(s)'(e)` (the `$bits` form only inside a module) | `Q3A-P0-R0.10`, sampled-value, four-state or Event Mask | none for R0.10 | `prove`, `dev-prove-four-state` or `dev-*-events` |
 | O-18 | action block `else $error(...)` with literal or `$time` arguments only; diagnostic, it changes no verdict | four-state or Event Mask | the flag of the profile | `dev-prove-four-state` or `dev-*-events` |
 | O-19 | `inside` | four-state or Event Mask | same | same |
 | O-20 | unsized based literal such as `'h3` | four-state or Event Mask | same | same |
 | O-21 | indexed part select `[b +: w]`, `[b -: w]` | `Q3A-P0-R0.10`, four-state or Event Mask | none for R0.10 | `prove`, `dev-prove-four-state` or `dev-*-events` |
+| O-22 | `throughout within` | `Q3A-FOUR-STATE-DEVELOPMENT` | `-EnableDevelopmentFourState` | `dev-prove-four-state` |
+| O-23 | unpacked array in a reference model | four-state or Event Mask | the flag of the profile | `dev-prove-four-state` or `dev-*-events` |
+| O-24 | a property inside a `generate` loop | four-state or Event Mask | same | same |
 
-O-11 and O-13 were rejected by the earlier R17 Preview build `a0637da9...` (2026-12-02); the package of commit 33f2e4a accepts both. Run the probes on the user's build before planning with them (R-019, R-020). Two limits of the current build: Event Mask rejects the sequence operators of O-03, and it accepts `/` and `%` in a property only with constant operands or an unsigned power-of-two divisor.
+O-11 and O-13 were rejected by the earlier R17 Preview build `a0637da9...` (2026-12-02); the package of commit 33f2e4a accepts both. Run the probes on the user's build before planning with them (R-019, R-020). Two limits of the current build: Event Mask rejects `throughout` and `within` (O-22), and it accepts `/` and `%` in a property only with constant operands or an unsigned power-of-two divisor. Its unbounded proof (`dev-prove-events`) also rejects a sequence whose last sample lies more than 128 samples after the first.
 
 The Event Mask profile adds several clock domains and asynchronous reset: each property samples on its own clock, the RTL may use `always_ff @(posedge clk or negedge rst_n)`, the manifest declares `initial_reset` or a per-domain `reset ... clock DOMAIN` sequence, and `disable iff` is accepted for a property written inside a module, as in the tool's AXI2TLUL `axi2tlul_sva_eventmask.sv`. The probes showed that the same `disable iff` in a standalone `$root` property file is rejected. A common falling edge is also accepted in this profile, with one clock or several (O-13). The build does not reject properties of mixed edges, so R-025 and the lint do. Its properties are checked with `dev-check-events` (bounded, `--frames N`) and `dev-prove-events` (unbounded) and revalidated with `dev-verify-events` and `dev-verify-event-proof`.
 
@@ -83,7 +88,7 @@ The four-state, liveness and Event Mask profiles are checked by their own comman
 
 ### FORBIDDEN (R-018)
 
-`accept_on`/`reject_on`, and `disable iff` outside O-12; goto repetition `[->`; nonconsecutive repetition `[=`; unbounded repetition or delay (`[*]`, `[+]`, `$`); zero-count or zero-minimum repetition; `negedge` clocks outside O-13; event lists and qualifiers (`or`, `iff`, a comma in the clock event); a second clock outside O-11; a mixture of rising and falling edges; local variables; a property with formal arguments; `until`, `s_until`, `always`, `nexttime`, `eventually`, `strong`, `weak`, `implies`, `not`; property-level `if` and `case`; `.triggered` and `.matched`; immediate assertions, `cover sequence`, `restrict`, `expect`; action blocks other than `else $error` under O-18; clocking blocks, `checker`, `let`; `->` and `<->`; real numbers.
+`accept_on`/`reject_on`, and `disable iff` outside O-12; goto repetition `[->`; nonconsecutive repetition `[=`; unbounded repetition or delay (`[*]`, `[+]`, `$`); zero-count or zero-minimum repetition; `negedge` clocks outside O-13; event lists and qualifiers (`or`, `iff`, a comma in the clock event); a second clock outside O-11; a mixture of rising and falling edges; local variables; two implication operators in one property; `$past(e, 0)`; a select of a function result; an unsized `1` as a sequence term; `endproperty : name`; `.*`; a declaration initializer in a reference model; a property with formal arguments; `until`, `s_until`, `always`, `nexttime`, `eventually`, `strong`, `weak`, `implies`, `not`; property-level `if` and `case`; `.triggered` and `.matched`; immediate assertions, `cover sequence`, `restrict`, `expect`; action blocks other than `else $error` under O-18; clocking blocks, `checker`, `let`; `->` and `<->`; real numbers.
 
 ### UNLISTED (R-020)
 
@@ -152,7 +157,7 @@ Give the whole design, including the cells and libraries outside the IP folder. 
 | T-42 | non-automatic or void function, non-automatic task | - | - | - | - |
 | T-43 | enum methods and $cast | - | - | - | - |
 | T-44 | variable declaration initializer (logic q = 1'b0;) | - | - | - | - |
-| T-45 | initial block that assigns a value | - | - | - | - |
+| T-45 | initial block other than a static immediate assertion | - | - | - | - |
 | T-46 | power `**` in a value expression or an override | - | yes | - | - |
 | T-47 | X or Z literal used as a value | - | - | yes | - |
 | T-48 | constant division or remainder outside a parameter, range or loop header | - | yes | yes | yes |
@@ -171,7 +176,7 @@ Notes:
 - T-33: Found by different clock names; confirm that they are different clocks.
 - T-34: Only a separate display-only always_ff @(negedge ...) block; the scan does not evaluate `ifdef.
 - T-44: A wire initializer and a port default are accepted.
-- T-45: Use the manifest directives initial or reset to set the start state.
+- T-45: An initial block that only checks parameters with `$fatal` is rejected too. Set the start state with the manifest directives.
 - T-46: Applies to constant operands too. The scan also reports a `**` in a generate-if condition here, although four-state and Event Mask accept that position.
 - T-47: Event Mask accepts it only in a case default that it proves unreachable.
 - T-49: The baseline rejects `**` everywhere, also in `[2**AW-1:0]`.
@@ -186,17 +191,51 @@ A "yes" means that a small probe design with the construct was accepted and a ne
 
 `--frames N` means N transitions and N+1 sampled frames. A fix after R151 (commit ffdbaef) corrected startup-reset witnesses (manifest `reset ... cycles N`) and the verification of bounded bundles; regenerate startup-reset bundles produced by R151 or earlier with a build that contains it. `--version` of current source builds also reports `pdr_invariant_schema` (3) next to `proof_artifact_schema` (2); record both in the report.
 
-## Manifest directives that replace property workarounds
+## Start state and manifest directives
 
-The released profile now accepts, in a version 2 manifest:
+Without a start-state directive the tool begins in any state: in the probes a true property failed and a cover that the design can never reach was `COVERED`. Every run on a design with state declares one (R-044). Which directive a profile accepts was probed on commit 011ca5e:
 
-| Directive | Effect |
+| Profile | `reset S active_low\|active_high cycles N` | `initial STATE VALUE` | Other |
+|---|---|---|---|
+| baseline and `Q3A-P0-R0.10` | accepted (1 to 32 cycles) | accepted | - |
+| sampled-value | rejected | accepted | - |
+| Event Mask | rejected in this form | accepted | `reset S active_low cycles N clock DOMAIN` followed by `reset_step DOMAIN` lines (`DOMAIN:fall` for a falling edge); `initial_reset` only for an asynchronous reset |
+| four-state | rejected | the line is read, but the design still starts in any state | no usable directive: covers of these runs are not activation evidence |
+| liveness | not probed | not probed | confirm on the build before planning |
+
+`source_root "DIR"` (baseline) lets sources outside the manifest folder be used, from declared roots only.
+
+`initial` names a sequential signal of the top module only; it cannot name a register inside an instance. In the wrapper form use `reset`; when a design register must be set with `initial` (the sampled-value profile rejects `reset`), keep the design as the top and bind a monitor.
+
+A declared start state removes only the start-up part of the reset problem; a reset asserted later is still a free input, so a property that must hold across a later reset still needs the explicit conditions below or an assumption that the plan justifies (R-014, R-022).
+
+## Event Mask behavior met on a real IP
+
+Found on an APB I2S controller with two clocks and checked again on small designs with the source build of commit 011ca5e. Confirm them on another build.
+
+| Behavior | What to do |
 |---|---|
-| `reset SIGNAL active_low\|active_high cycles N` | Every proof starts from the states reached after N reset edges (1 to 32); properties start sampling after the sequence |
-| `initial STATE_SIGNAL VALUE` | Constrains a sequential state at frame zero for BMC, induction and PDR; it does not imply a reset |
-| `source_root "DIR"` | Lets sources outside the manifest folder be used, from declared roots only |
+| `dev-check-events` answers `BOUNDED_INCOMPLETE` for any assertion with `\|=>` or `##`; a multi-cycle assumption also gives `WITNESS_PENDING_ASSUMPTION` | one-cycle checks (R-049) |
+| `--model cone` gave the same verdicts as the full model and ran a property in about one second with 57 MB where the full model had stopped at its memory budget; it does not rescue every large property | the runner's default |
+| the memory budget is the lower of the configured limit and half of the free memory at the start, so other programs change the result | check free memory; rerun only the stopped rows |
+| `dev-check-events` and `dev-prove-events` take `--timeout-ms` but no `--parameter` | `parameter NAME VALUE` in the project |
+| an unbounded proof of a whole IP with FIFO memories may not finish | plan a bounded check with its depth reason |
+| an asynchronous reset can pulse between clock edges despite an `assume` | R-050 |
+| an instance that leaves an output port out is an elaboration error | `.port()` in a copy (R-048) |
+| simulation-only code (a `string` argument of a function) is not read, even in an unused branch of the elaboration | `define` the synthesis macro and add the cell models |
+| `--elaborate-project` refuses an Event Mask project | load it with `properties PROJECT --json` |
+| `dev-export-event-vcd PROJECT --property P --evidence-dir DIR` prints the witness as VCD | the runner saves it for a failure |
+| one APB-like cycle takes two global steps when both clocks are free | include it in `depth_reason` |
 
-A declared reset sequence removes the start-up part of the reset problem; a reset asserted later is still a free input, so a property that must hold across a later reset still needs the explicit conditions below or an assumption that the plan justifies (R-014, R-022).
+Two clocks with asynchronous resets start from lines such as these (reset held for two edges of each clock):
+
+```text
+reset i_rst_n_a active_low cycles 2 clock i_clk_a
+reset i_rst_n_b active_low cycles 2 clock i_clk_b
+reset_step i_clk_a i_clk_b
+reset_step none
+reset_step i_clk_a i_clk_b
+```
 
 ## Reset without `disable iff`
 
@@ -207,8 +246,8 @@ as_x: assert property (@(posedge $root.top.i_clk)
     $root.top.i_rst_n && <trigger> |=> !$root.top.i_rst_n || (<effects>));
 ```
 
-The leading `i_rst_n` stops the check from starting during reset, and `!i_rst_n ||` in the consequent releases it when reset is asserted before the consequent completes. State in the plan which reset values the profile samples (the tool models the synchronous reset in each transition; the RTL initial state is unconstrained and the history of `$past` starts invalid).
+The leading `i_rst_n` stops the check from starting during reset, and `!i_rst_n ||` in the consequent releases it when reset is asserted before the consequent completes. State in the plan which reset values the profile samples (the tool models the synchronous reset in each transition; without a start-state directive the initial state is unconstrained, and the history of `$past` starts invalid).
 
 ## Results and statuses of the tool
 
-`prove` writes JSON on standard output. Exit code 0 is conclusive, 1 incomplete, 2 invalid input or an unsupported construct, 3 an engine or evidence error. Statuses seen: `PROVEN`, `COVERED`, `UNREACHABLE`, `BOUNDED_PASS`, `FAIL` (PDR counterexample), `BOUNDED_FAIL`, `BOUNDED_COVER_MISS`, `UNKNOWN`, `TIMEOUT`, `RESOURCE_LIMIT`, `UNSUPPORTED`, `SETUP_ERROR`, `ELABORATION_ERROR`; the four-state command reports `BOUNDED_PASS` and `COUNTEREXAMPLE`, the liveness command `NO_VIOLATION`; the Event Mask commands report `BOUNDED_COMPLETE`, `BOUNDED_INCOMPLETE`, `COVERED`, `INCONCLUSIVE` or `REJECTED`. Equivalence and composition commands, which this skill does not use, report `EQUIVALENT`, `NOT_EQUIVALENT` and `UNPROVEN`. `vlsit_formal_run.py` maps them to the report classes `PROVEN`, `COVERED`, `UNREACHABLE`, `BOUNDED_PASS`, `NO_VIOLATION`, `FAILED`, `COVER_NOT_FOUND`, `INCONCLUSIVE`, `ERROR` and keeps the raw status next to the class.
+`prove` writes JSON on standard output. Exit code 0 is conclusive, 1 incomplete, 2 invalid input or an unsupported construct, 3 an engine or evidence error. Statuses seen: `PROVEN`, `COVERED`, `UNREACHABLE`, `BOUNDED_PASS`, `FAIL` (PDR counterexample), `BOUNDED_FAIL`, `BOUNDED_COVER_MISS`, `UNKNOWN`, `TIMEOUT`, `RESOURCE_LIMIT`, `UNSUPPORTED`, `SETUP_ERROR`, `ELABORATION_ERROR`; the four-state command reports `BOUNDED_PASS` and `COUNTEREXAMPLE`, the liveness command `NO_VIOLATION`; contradictory assumptions give `INCONSISTENT_MODEL_OR_ASSUMPTIONS`; the Event Mask commands report `BOUNDED_COMPLETE`, `BOUNDED_INCOMPLETE`, `COVERED`, `WITNESS_PENDING_ASSUMPTION`, `INCONCLUSIVE` or `REJECTED`. Equivalence and composition commands, which this skill does not use, report `EQUIVALENT`, `NOT_EQUIVALENT` and `UNPROVEN`. `vlsit_formal_run.py` maps them to the report classes `PROVEN`, `COVERED`, `UNREACHABLE`, `BOUNDED_PASS`, `NO_VIOLATION`, `FAILED`, `COVER_NOT_FOUND`, `INCONSISTENT_ASSUMPTIONS`, `INCONCLUSIVE`, `ERROR` and keeps the raw status next to the class.

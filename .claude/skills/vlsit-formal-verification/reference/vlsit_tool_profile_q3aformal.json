@@ -3,16 +3,17 @@
  "tool": "Q3AFORMAL",
  "baseline_profile": "Q3A-P0-R0.9.1",
  "verified_against": {
-  "source": "Q3AFORMAL repository documents listed in each row, and the probes of the installed R17 Preview package, source commit 33f2e4a",
-  "repository_commit": "33f2e4a",
-  "date": "2026-12-07",
+  "source": "Q3AFORMAL repository documents listed in each row, and the probes of a build of repository commit 011ca5e",
+  "repository_commit": "011ca5e",
+  "date": "2026-12-09",
   "tested_with_the_tool": true,
   "tool_builds": {
    "R151 development, all profiles": "411196afdbc2d04f3ca1358d0a0d5ff4bccb0563242e978988455a51e8f7af61 (q3aformal-sourcecheck-r151-compact.exe, base commit 445cd66, source_dirty)",
    "R151 baseline": "f1802c3688d78211b57d7ed3eeee47622f4ff0a6c023b4256e339745039a772b (q3aformal-sourcecheck-r151-baseline.exe)",
    "R17 Preview, all profiles": "a0637da928eb9021da245e9102e860af14f998cacf06afb4d7950e284c5cf7a0",
    "latest source build (incremental BMC)": "d479a763f713e895b04a32821a26c3b8e213e89aa994dd0ef45455e096d428c2 (build/incremental-bmc-final, source_commit e66405a, source_dirty)",
-   "R17 Preview package 33f2e4a, all development profiles (current)": "d55ec8c1abb051728e43d3844249073ca25dcd3d0ae1e88a0130c8a31ae75384 (source_dirty false)"
+   "R17 Preview package 33f2e4a, all development profiles (rejects O-03 in Event Mask)": "d55ec8c1abb051728e43d3844249073ca25dcd3d0ae1e88a0130c8a31ae75384 (source_dirty false)",
+   "source build of 011ca5e, g++ 16.2.0 -O2, all development profiles (current)": "d5eeed3ac9c1111215ee03e194e652c53964ea9f3c0a6a56f97621a68879452d (built from an exported source tree, so --version reports no source_commit)"
   },
   "note": "Rows confirmed by vlsit_tool_probes_q3aformal.json (SVA) and vlsit_tool_probes_rtl_q3aformal.json (RTL constructs) on the current build; run vlsit_formal_run.py probe for another build. A probe shows what the build accepts on a small design; it is not a qualification of the construct.",
   "correction": "2026-12-03: unary reductions, arithmetic shifts and size casts were listed as allowed from the conformance matrix; the probes show that the baseline profile rejects them and that they need Q3A-P0-R0.10. They moved to the opt-in group.",
@@ -75,7 +76,7 @@
   {
    "id": "A-05",
    "keyword": "[*N] and [*m:n]",
-   "meaning": "Positive exact and bounded consecutive repetition, 1 <= m <= n, constant bounds; expansion is limited to 10000 lowered terms.",
+   "meaning": "Positive exact and bounded consecutive repetition, 1 <= m <= n, constant bounds; the bounded checks reject a property whose ranges expand to more than 4096 paths (for example ##[1:70] twice).",
    "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-007, SVA-008",
    "example": "(a ##1 b)[*2:3]"
   },
@@ -113,6 +114,13 @@
    "meaning": "Accepted in a property expression of the baseline profile (tool-verified).",
    "source": "probe of the source build e66405a (incremental-bmc), 2026-12-03",
    "example": "$clog2(PARA_DEPTH)"
+  },
+  {
+   "id": "A-11",
+   "keyword": "wrapper module as the top of the project",
+   "meaning": "A new top that instantiates the design and holds the reference models and properties; read by every profile, four-state and liveness included, and the design stays untouched.",
+   "source": "probe of commit 011ca5e, 2026-12-09",
+   "example": "top m_x_formal"
   }
  ],
  "forbidden": [
@@ -205,7 +213,8 @@
    "keyword": "immediate assertion, cover sequence, restrict, expect",
    "regex": "\\b(?:assert|assume|cover)\\s*(?:#|\\()|\\bcover\\s+sequence\\b|\\brestrict\\b|\\bexpect\\b",
    "reason": "Only concurrent assert/assume/cover property are supported.",
-   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-002"
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-002",
+   "scope": "file"
   },
   {
    "id": "F-14",
@@ -219,14 +228,16 @@
    "keyword": "clocking block or default clocking",
    "regex": "\\bclocking\\b",
    "reason": "The clock is bound explicitly in each property.",
-   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-001"
+   "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv SVA-001",
+   "scope": "file"
   },
   {
    "id": "F-16",
    "keyword": "checker or let",
    "regex": "\\b(?:checker|let)\\b",
    "reason": "Not supported.",
-   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile"
+   "source": "Q3AFORMAL q3aformal/specs/003-phase1-block-mvp/plan.md, Supported Phase 1 language profile",
+   "scope": "file"
   },
   {
    "id": "F-17",
@@ -241,6 +252,66 @@
    "regex": "\\b\\d+\\.\\d+\\b",
    "reason": "Real values are rejected in every profile; integral ** is opt-in (O-14).",
    "source": "Q3AFORMAL q3aformal/prototype/corpus/conformance-matrix.csv RTL-018"
+  },
+  {
+   "id": "F-19",
+   "keyword": "two implication operators in one property",
+   "regex": "\\x01{3}[\\s\\S]*\\x01{3}",
+   "reason": "Chained or nested implications are rejected; join the conditions with && or ## in one antecedent.",
+   "source": "probe of commit 011ca5e, 2026-12-09"
+  },
+  {
+   "id": "F-20",
+   "keyword": "$past with a delay of 0",
+   "regex": "\\$past\\s*\\((?:[^()]|\\([^()]*\\))*,\\s*0\\s*\\)",
+   "reason": "The delay of $past is positive; write the signal itself.",
+   "source": "probe of commit 011ca5e, 2026-12-09"
+  },
+  {
+   "id": "F-21",
+   "keyword": "select of a function result, such as $past(d)[0]",
+   "regex": "\\$(?:past|signed|unsigned)\\s*\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*\\)\\s*\\[",
+   "reason": "Select inside the call: $past(d[0]).",
+   "source": "probe of commit 011ca5e, 2026-12-09"
+  },
+  {
+   "id": "F-22",
+   "keyword": "unsized 1 or 0 as a sequence term",
+   "regex": "(?:\\)|\\x01)\\s*\\b[01]\\b\\s*(?=\\x01|##)",
+   "reason": "A sequence term is one bit wide; write 1'b1.",
+   "source": "probe of commit 011ca5e, 2026-12-09"
+  },
+  {
+   "id": "F-23",
+   "keyword": "end label of a property declaration",
+   "regex": "\\bendproperty\\s*:",
+   "reason": "The tool does not read the end label; write endproperty.",
+   "source": "probe of commit 011ca5e, 2026-12-09",
+   "scope": "file"
+  },
+  {
+   "id": "F-24",
+   "keyword": ".* connection",
+   "regex": "\\.\\*(?=\\s*[,)])",
+   "reason": "Implicit connections are rejected; name every port.",
+   "source": "probe of commit 011ca5e, 2026-12-09",
+   "scope": "file"
+  },
+  {
+   "id": "F-25",
+   "keyword": "local variable of a property",
+   "regex": "\\bproperty\\s+[A-Za-z_]\\w*\\s*(?:\\([^)]*\\))?\\s*;\\s*(?:logic|bit|int|integer)\\b",
+   "reason": "Local variables are not supported; remember the value in a reference model.",
+   "source": "probe of commit 011ca5e, 2026-12-09",
+   "scope": "file"
+  },
+  {
+   "id": "F-26",
+   "keyword": "declaration initializer in a reference model",
+   "regex": "(?m)^\\s*(?:logic|bit|reg)\\b\\s*(?:signed\\s+)?(?:\\[[^\\]]*\\]\\s*)*[A-Za-z_]\\w*\\s*=",
+   "reason": "Initializers are rejected; set the value in the reset branch of the model.",
+   "source": "probe of commit 011ca5e, 2026-12-09",
+   "scope": "file"
   }
  ],
  "opt_in": [
@@ -276,13 +347,18 @@
   },
   {
    "id": "O-03",
-   "keyword": "sequence operators and, or, intersect, throughout, within, first_match",
-   "regex": "(?<![\\w$.])(?:and|or|intersect|throughout|within|first_match)(?![\\w$])",
+   "keyword": "sequence operators and, or, intersect, first_match",
+   "regex": "(?<![\\w$.])(?:and|or|intersect|first_match)(?![\\w$])",
    "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
    "build_flag": "-EnableDevelopmentFourState",
    "command": "dev-prove-four-state",
-   "meaning": "Finite sequence composition in the development profile. The Event Mask profile of the current build rejects them (a later repository commit, 011ca5e, adds finite composition there and is not in this build).",
-   "source": "Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md"
+   "meaning": "Finite sequence composition. Accepted by the four-state profile and, from repository commit 011ca5e, by Event Mask (dev-check-events as the USER_GUIDE states; dev-prove-events accepted them in the probe of the same build).",
+   "source": "Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md; Q3AFORMAL q3aformal/USER_GUIDE.md, finite sequence composition in Event Mask (commit 011ca5e)",
+   "profiles": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "min_build": "Event Mask needs commit 011ca5e or later"
   },
   {
    "id": "O-04",
@@ -360,7 +436,7 @@
   {
    "id": "O-10",
    "keyword": "$isunknown",
-   "regex": "\\$isunknown\b",
+   "regex": "\\$isunknown\\b",
    "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
    "build_flag": "-EnableDevelopmentFourState",
    "command": "dev-prove-four-state",
@@ -434,7 +510,7 @@
   {
    "id": "O-16",
    "keyword": "unary reduction operators &v ~&v |v ~|v ^v ~^v",
-   "regex": "(?:[(,!?:]|&&|\\|\\||==|!=|<=|>=|^)\\s*(?:~&|~\\||~\\^|\\^~|&(?!&)|\\|(?!\\|)|\\^)\\s*[A-Za-z_$(]",
+   "regex": "(?:[(,!?:\\x01]|&&|\\|\\||==|!=|<=|>=|@\\s*\\([^()]*\\)|^)\\s*(?:~&|~\\||~\\^|\\^~|&(?!&)|\\|(?!\\|)|\\^)\\s*[A-Za-z_$(]",
    "profiles": [
     "Q3A-P0-R0.10",
     "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
@@ -448,12 +524,13 @@
   },
   {
    "id": "O-17",
-   "keyword": "size casts N'(expr) and $bits(signal)'(expr)",
-   "regex": "\\b\\d+'\\s*\\(|\\)\\s*'\\s*\\(",
+   "keyword": "size casts N'(expr), $bits(signal)'(expr) and int'(expr)",
+   "regex": "\\b\\d+'\\s*\\(|\\)\\s*'\\s*\\(|\\bint\\s*'\\s*\\(",
    "profiles": [
     "Q3A-P0-R0.10",
     "Q3A-FOUR-STATE-DEVELOPMENT",
-    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+    "Q3A-SAMPLED-VALUE-DEVELOPMENT"
    ],
    "profile": "Q3A-P0-R0.10 or Q3A-FOUR-STATE-DEVELOPMENT or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
    "build_flag": "none for Q3A-P0-R0.10",
@@ -518,6 +595,46 @@
    "command": "prove, dev-prove-four-state or dev-check-events / dev-prove-events, by the profile",
    "meaning": "R0.10 accepts a constant base in a property; a base that is a signal needs four-state or Event Mask and a property inside a module.",
    "source": "probe of the R17 Preview package, source commit 33f2e4a, 2026-12-07"
+  },
+  {
+   "id": "O-22",
+   "keyword": "sequence operators throughout, within",
+   "regex": "(?<![\\w$.])(?:throughout|within)(?![\\w$])",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "build_flag": "-EnableDevelopmentFourState",
+   "command": "dev-prove-four-state",
+   "meaning": "Accepted by the four-state profile only; Event Mask rejects them.",
+   "source": "Q3AFORMAL q3aformal/specs/005-phase3-profile-expansion/conformance-matrix.md; probe of commit 011ca5e"
+  },
+  {
+   "id": "O-23",
+   "keyword": "unpacked array in a reference model",
+   "regex": "(?m)^\\s*(?:logic|bit|reg)\\b\\s*(?:\\[[^\\]]*\\]\\s*)*[A-Za-z_]\\w*\\s*\\[",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "profiles": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "build_flag": "-EnableDevelopmentFourState or -EnableDevelopmentEventMask",
+   "command": "dev-prove-four-state or dev-*-events",
+   "meaning": "The released profiles reject it; use a packed two-dimensional signal (Q3A-P0-R0.10) or one register per entry.",
+   "source": "probe of commit 011ca5e, 2026-12-09",
+   "scope": "file"
+  },
+  {
+   "id": "O-24",
+   "keyword": "property inside a generate loop",
+   "regex": "\\bfor\\s*\\(\\s*genvar\\b[^)]*\\)\\s*begin\\b(?:(?!\\bend\\b)[\\s\\S])*?\\b(?:assert|assume|cover)\\s+property\\b",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT or Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "profiles": [
+    "Q3A-FOUR-STATE-DEVELOPMENT",
+    "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT"
+   ],
+   "build_flag": "-EnableDevelopmentFourState or -EnableDevelopmentEventMask",
+   "command": "dev-prove-four-state or dev-*-events",
+   "meaning": "The released profiles reject a property inside generate; write one property per index.",
+   "source": "probe of commit 011ca5e, 2026-12-09",
+   "scope": "file"
   }
  ],
  "review": [
@@ -545,13 +662,13 @@
  "manifest_directives": [
   {
    "directive": "reset SIGNAL active_low|active_high cycles N",
-   "profile": "baseline",
-   "use": "start every proof from the states reachable after N reset edges (1 to 32); properties start sampling after the sequence"
+   "profile": "baseline and Q3A-P0-R0.10",
+   "use": "start state: every proof starts from the states reachable after N reset edges (1 to 32); properties start sampling after the sequence. Rejected by the sampled-value and four-state profiles"
   },
   {
    "directive": "initial STATE_SIGNAL VALUE",
-   "profile": "baseline",
-   "use": "constrain a sequential state at frame zero for BMC, induction and PDR; does not imply reset"
+   "profile": "baseline, Q3A-P0-R0.10, sampled-value and Event Mask",
+   "use": "start state: constrain one sequential state at frame zero; does not imply reset. The four-state profile reads the line but the probe design still started unconstrained"
   },
   {
    "directive": "source_root \"DIR\"",
@@ -561,12 +678,12 @@
   {
    "directive": "initial_reset SIGNAL active_low|active_high",
    "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
-   "use": "asynchronous reset asserted at frame zero"
+   "use": "start state: asynchronous reset asserted at frame zero; rejected for a reset that is only synchronous"
   },
   {
-   "directive": "reset SIGNAL ... cycles N clock DOMAIN, reset_step ...",
+   "directive": "reset SIGNAL active_low|active_high cycles N clock DOMAIN, followed by one 'reset_step DOMAIN...' line per step",
    "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
-   "use": "reset sequence per clock domain; DOMAIN:fall for a falling edge"
+   "use": "start state: reset sequence per clock domain, also for a synchronous reset; DOMAIN:fall for a falling edge"
   }
  ],
  "rtl_profiles": [
@@ -972,10 +1089,10 @@
   },
   {
    "id": "T-45",
-   "construct": "initial block that assigns a value",
+   "construct": "initial block other than a static immediate assertion",
    "support": [],
    "regex": "\\binitial\\s+(?!assert\\b)(?:begin\\b|[A-Za-z_]\\w*)",
-   "note": "Use the manifest directives initial or reset to set the start state."
+   "note": "Assigns a value or only checks parameters ($fatal): both are rejected. Set the start state with the manifest directives reset or initial."
   },
   {
    "id": "T-46",

@@ -6,9 +6,12 @@
 # GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 # ---------------------------------------------------------------------------
 """Run: python vlsit_test_formal.py   (standard library only; no formal tool is needed; exit 0 when every test passes)."""
+import argparse
 import contextlib
 import io
 import json
+import os
+import re
 import sys
 import tempfile
 import unittest
@@ -17,9 +20,11 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SKILL / "scripts"))
 import vlsit_formal_inventory as INV  # noqa: E402
+import vlsit_formal_mutate as MUT  # noqa: E402
 import vlsit_formal_report as REP  # noqa: E402
 import vlsit_formal_rtl_profile as RTL  # noqa: E402
 import vlsit_formal_run as RUN  # noqa: E402
+import vlsit_formal_sva as SVA  # noqa: E402
 import vlsit_spec_review as REVIEW  # noqa: E402
 import vlsit_sva_lint as LINT  # noqa: E402
 
@@ -305,7 +310,8 @@ class ReportAndGateTests(unittest.TestCase):
                                   "out": str(folder / "r.md"), "title": "x", "plan_name": "p", "force": False})()
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(REP.action_generate(args), 0)
-            check = type("A", (), {"report": str(folder / "r.md"), "results": str(folder / "results.json")})()
+            check = type("A", (), {"report": str(folder / "r.md"), "results": str(folder / "results.json"),
+                                   "inventory": str(folder / "inv.csv")})()
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(REP.action_check(check), 1)
             text = (folder / "r.md").read_text(encoding="utf-8")
@@ -316,29 +322,382 @@ class ReportAndGateTests(unittest.TestCase):
                 self.assertEqual(REP.action_check(check), 0)
 
     def test_requirement_verdict_never_calls_a_bounded_pass_proven(self):
-        verdict = REP.requirement_verdict([{"kind": "assert", "status": "BOUNDED_PASS"}, {"kind": "cover", "status": "COVERED"}])
+        verdict = REP.requirement_verdict([
+            {"kind": "assert", "status": "BOUNDED_PASS", "bound": "20", "required_depth": "12"},
+            {"kind": "cover", "status": "COVERED", "engine": "bmc", "bound": "20"}])
         self.assertEqual(verdict, "BOUNDED (not proven)")
 
-    def test_run_refuses_without_a_valid_approval(self):
-        with tempfile.TemporaryDirectory() as folder:
-            folder = Path(folder)
-            plan = folder / "plan.md"
-            plan.write_text("plan", encoding="utf-8")
-            args = type("A", (), {"approval": str(folder / "approval.json"), "plan": str(plan)})()
+    def approval_fixture(self, folder):
+        (folder / "plan.md").write_text("plan", encoding="utf-8")
+        (folder / "sva.sv").write_text("as_a: assert property (@(posedge c) a |=> b);\n", encoding="utf-8")
+        helper = InventoryTests()
+        INV.write_rows(folder / "inv.csv", [helper.row(), helper.row(property="c_a", kind="cover")])
+        (folder / "p.q3a").write_text('Q3AFORMAL_PROJECT 2\ntop t\nsource systemverilog "dut.sv"\n'
+                                      'property_source systemverilog "sva.sv"\n', encoding="utf-8")
+        (folder / "dut.sv").write_text("module t; endmodule\n", encoding="utf-8")
+        args = type("A", (), {"approval": str(folder / "approval.json"), "plan": str(folder / "plan.md"),
+                              "inventory": str(folder / "inv.csv"), "project": str(folder / "p.q3a"),
+                              "tool": "q3aformal", "sva": None})()
+        approve = type("A", (), {"plan": str(folder / "plan.md"), "sva": [str(folder / "sva.sv")],
+                                 "inventory": str(folder / "inv.csv"), "approver": "u", "statement": "s",
+                                 "out": str(folder / "approval.json"), "force": False,
+                                 "compile": [str(folder / "compile.json")], "not_compiled": None,
+                                 "load": None, "not_loaded": "no RTL in this test"})()
+        self.compile_record(folder)
+        return args, approve
+
+    def compile_record(self, folder, result="PASS", properties=("as_a", "c_a")):
+        (folder / "compile.json").write_text(json.dumps({
+            "result": result, "build_id": "b", "property_files": [{"name": "sva.sv", "sha256": RUN.sha256_file(folder / "sva.sv")}],
+            "inventory_planned_sha256": INV.planned_digest(folder / "inv.csv"),
+            "results": [{"property": p} for p in properties]}), encoding="utf-8")
+
+    def test_approval_needs_a_compile_record_that_covers_everything(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            args, approve = self.approval_fixture(folder)
             with contextlib.redirect_stdout(io.StringIO()):
-                self.assertIsNone(RUN.check_approval(args))
-            approve = type("A", (), {"plan": str(plan), "approver": "u", "statement": "s", "out": str(folder / "approval.json"), "force": False})()
-            with contextlib.redirect_stdout(io.StringIO()):
+                for result, properties in (("FAIL", ("as_a", "c_a")), ("PASS", ("as_a",))):
+                    self.compile_record(folder, result, properties)
+                    self.assertEqual(RUN.action_approve(approve), 1, result)
+                self.compile_record(folder)
+                (folder / "sva.sv").write_text("// changed after the compile\n", encoding="utf-8")
+                self.assertEqual(RUN.action_approve(approve), 1)
+                approve.compile = None
+                self.assertEqual(RUN.action_approve(approve), 1)
+                approve.not_compiled = "no tool"
+                self.assertEqual(RUN.action_approve(approve), 0)
+                self.assertIsNone(RUN.check_approval(args), "code that was not compiled never runs in Q3AFORMAL")
+
+    def load_record(self, folder, result="PASS"):
+        files = [{"name": n, "sha256": RUN.sha256_file(folder / n)} for n in ("dut.sv", "sva.sv")]
+        (folder / "load.json").write_text(json.dumps({"result": result, "files": files, "problem": "p",
+                                                      "project_sha256": RUN.sha256_file(folder / "p.q3a")}), encoding="utf-8")
+
+    def test_approval_needs_the_load_check_and_binds_the_project_file(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            args, approve = self.approval_fixture(folder)
+            approve.not_loaded = None
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(RUN.action_approve(approve), 1, "neither a load record nor a reason")
+                approve.load = str(folder / "load.json")
+                self.load_record(folder, "FAIL")
+                self.assertEqual(RUN.action_approve(approve), 1)
+                self.load_record(folder)
                 self.assertEqual(RUN.action_approve(approve), 0)
                 self.assertIsNotNone(RUN.check_approval(args))
-                plan.write_text("plan edited", encoding="utf-8")
+                (folder / "dut.sv").write_text("module t; /* fixed */ endmodule\n", encoding="utf-8")
+                self.assertIsNotNone(RUN.check_approval(args), "an RTL fix is rerun under the same approval")
+                with (folder / "p.q3a").open("a", encoding="utf-8") as handle:
+                    handle.write("define EXTRA\n")
                 self.assertIsNone(RUN.check_approval(args))
+            self.assertIn("RTL differs", out.getvalue())
+            self.assertIn("project file", out.getvalue())
+
+    def test_event_commands_carry_the_time_limit_and_the_cone_model(self):
+        args = argparse.Namespace(exe="t", project="p", tool="q3aformal", engine="pdr", frames=20, timeout_ms=7000,
+                                  parameter=[], command_template=None, event_model="cone")
+        row = {"property": "as_a", "kind": "assert", "mode": "events", "engine": "bmc", "bound": "12"}
+        command = RUN.build_command(args, row, Path("ev"), Path("w"))
+        self.assertEqual(command[-4:], ["--timeout-ms", "7000", "--model", "cone"])
+        args.event_model = "full"
+        self.assertNotIn("--model", RUN.build_command(args, row, Path("ev"), Path("w")))
+        proof = RUN.build_command(args, dict(row, engine="pdr"), Path("ev"), Path("w"))
+        self.assertIn("dev-prove-events", proof)
+        self.assertIn("--timeout-ms", proof)
+        self.assertNotIn("--model", proof)
+
+    def test_bounded_event_checks_must_fit_in_one_cycle(self):
+        text = ("property p_two; @(posedge c) a ##1 b |-> d; endproperty\n"
+                "as_next: assert property (@(posedge c) a |=> b);\n"
+                "as_named: assert property (p_two);\n"
+                "as_one: assert property (@(posedge c) disable iff (!r) ref_q |-> b[1:0] == 2'b01);\n"
+                "c_seq: cover property (@(posedge c) a ##1 b);\n"
+                "am_seq: assume property (@(posedge c) a |=> a);\n")
+        rows = [{"property": n, "kind": "assert", "mode": "events", "engine": "bmc"} for n in ("as_next", "as_named", "as_one")]
+        self.assertEqual(sorted(SVA.multi_cycle([text], rows)), ["am_seq", "as_named", "as_next"])
+        self.assertEqual(SVA.multi_cycle([text], [dict(r, engine="pdr") for r in rows]), [])
+        self.assertEqual(SVA.multi_cycle([text], [dict(r, mode="prove") for r in rows]), [])
+
+    def test_run_refuses_without_a_valid_approval(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            args, approve = self.approval_fixture(folder)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertIsNone(RUN.check_approval(args))
+                self.assertEqual(RUN.action_approve(approve), 0)
+                self.assertIsNotNone(RUN.check_approval(args))
+                for edited in ("plan.md", "sva.sv"):
+                    original = (folder / edited).read_text(encoding="utf-8")
+                    (folder / edited).write_text(original + "// edited\n", encoding="utf-8")
+                    self.assertIsNone(RUN.check_approval(args), edited)
+                    (folder / edited).write_text(original, encoding="utf-8")
+                self.assertIsNotNone(RUN.check_approval(args))
+
+    def test_approval_covers_the_planned_columns_only(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            args, approve = self.approval_fixture(folder)
+            helper = InventoryTests()
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(RUN.action_approve(approve), 0)
+                INV.write_rows(folder / "inv.csv", [helper.row(status="PROVEN", evidence="e"), helper.row(property="c_a", kind="cover")])
+                self.assertIsNotNone(RUN.check_approval(args))
+                INV.write_rows(folder / "inv.csv", [helper.row(bound="3"), helper.row(property="c_a", kind="cover")])
+                self.assertIsNone(RUN.check_approval(args))
+
+    def test_start_directives_and_instance_names(self):
+        with tempfile.TemporaryDirectory() as name:
+            project = Path(name) / "p.q3a"
+            project.write_text('Q3AFORMAL_PROJECT 2\ntop t\n# reset in a comment\n', encoding="utf-8")
+            self.assertEqual(RUN.start_directives(project), [])
+            project.write_text('Q3AFORMAL_PROJECT 2\nreset r active_low cycles 2\nreset_step clk\n', encoding="utf-8")
+            self.assertEqual(RUN.start_directives(project), ["reset r active_low cycles 2"])
+        self.assertEqual(RUN.tool_name({"property": "as_a", "instance": "u_mon"}), "u_mon.as_a")
+        self.assertEqual(RUN.tool_name({"property": "as_a"}), "as_a")
 
     def test_status_classes(self):
         self.assertEqual(RUN.classify("FAIL"), "FAILED")
         self.assertEqual(RUN.classify("BOUNDED_PASS"), "BOUNDED_PASS")
         self.assertEqual(RUN.classify("TIMEOUT"), "INCONCLUSIVE")
+        self.assertEqual(RUN.classify("INCONSISTENT_MODEL_OR_ASSUMPTIONS"), "INCONSISTENT_ASSUMPTIONS")
         self.assertTrue(RUN.classify("SOMETHING_NEW").startswith("OTHER:"))
+
+
+class VerdictTests(unittest.TestCase):
+    def item(self, kind, status, **kw):
+        return dict({"kind": kind, "status": status, "plan_id": "F-1"}, **kw)
+
+    def verdict(self, *items):
+        return REP.requirement_verdict(list(items))
+
+    def test_a_proof_with_an_unreachable_cover_is_vacuous(self):
+        self.assertEqual(self.verdict(self.item("assert", "PROVEN"), self.item("cover", "UNREACHABLE")), "VACUOUS")
+
+    def test_open_missing_or_any_state_covers_leave_activation_unchecked(self):
+        proven = self.item("assert", "PROVEN")
+        self.assertEqual(self.verdict(proven), "ACTIVATION UNCHECKED")
+        self.assertEqual(self.verdict(proven, self.item("cover", "NOT_RUN")), "ACTIVATION UNCHECKED")
+        self.assertEqual(self.verdict(proven, self.item("cover", "COVERED", plan_id="F-2")), "ACTIVATION UNCHECKED")
+        self.assertEqual(self.verdict(proven, self.item("cover", "COVERED", start_state="any: r")), "ACTIVATION UNCHECKED")
+        unconstrained = self.item("cover", "COVERED", start_state="the profile accepts no start-state directive")
+        self.assertEqual(self.verdict(proven, unconstrained), "ACTIVATION UNCHECKED")
+        self.assertEqual(self.verdict(proven, self.item("cover", "COVERED")), "PROVEN")
+        self.assertEqual(self.verdict(self.item("assert", "PROVEN", notes="cover_na=constant")), "PROVEN")
+
+    def test_bounded_pass_needs_depth_and_a_cover_inside_the_bound(self):
+        short = self.item("assert", "BOUNDED_PASS", bound="4", required_depth="12")
+        self.assertEqual(self.verdict(short, self.item("cover", "COVERED", engine="bmc", bound="4")), "BOUND SHORT")
+        deep = self.item("assert", "BOUNDED_PASS", bound="12", required_depth="12")
+        self.assertEqual(self.verdict(deep, self.item("cover", "COVERED", engine="bmc", bound="20")), "ACTIVATION UNCHECKED")
+        self.assertEqual(self.verdict(deep, self.item("cover", "COVERED", engine="pdr", bound="")), "ACTIVATION UNCHECKED")
+        self.assertEqual(self.verdict(deep, self.item("cover", "COVERED", engine="bmc", bound="12")), "BOUNDED (not proven)")
+
+    def test_inconsistent_assumptions_and_failures(self):
+        self.assertEqual(self.verdict(self.item("assert", "INCONSISTENT_ASSUMPTIONS")), "INCONSISTENT ASSUMPTIONS")
+        self.assertEqual(self.verdict(self.item("assert", "FAILED"), self.item("cover", "UNREACHABLE")), "FAILED")
+
+    def test_inventory_rejects_a_vacuous_pass_and_a_short_bound(self):
+        helper = InventoryTests()
+        code, text = helper.run_check([helper.row(status="PROVEN"), helper.row(property="c_a", kind="cover", status="UNREACHABLE")])
+        self.assertEqual(code, 1)
+        self.assertIn("VACUOUS", text)
+        code, text = helper.run_check([helper.row(engine="bmc", bound="4"), helper.row(property="c_a", kind="cover")])
+        self.assertIn("required_depth", text)
+        code, text = helper.run_check([helper.row(engine="bmc", bound="4", required_depth="9", depth_reason="wrap"),
+                                       helper.row(property="c_a", kind="cover")])
+        self.assertIn("below the required depth", text)
+
+    def test_old_inventory_without_the_new_columns_is_read(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / "old.csv"
+            old = [c for c in INV.COLUMNS if c not in INV.OPTIONAL]
+            path.write_text(",".join(old) + "\n" + ",".join("x" for _ in old) + "\n", encoding="utf-8")
+            self.assertEqual(INV.read_rows(path)[0]["required_depth"], "")
+
+    def test_vplan_does_not_call_a_vacuous_pass_passing(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            helper = InventoryTests()
+            INV.write_rows(folder / "inv.csv", [helper.row(status="PROVEN"), helper.row(property="c_a", kind="cover", status="UNREACHABLE")])
+            args = type("A", (), {"inventory": str(folder / "inv.csv"), "out": str(folder / "v.csv"), "level": "block",
+                                  "owner": "o", "force": False})()
+            with contextlib.redirect_stdout(io.StringIO()):
+                INV.action_to_vplan(args)
+            self.assertNotIn(",passing,", (folder / "v.csv").read_text(encoding="utf-8"))
+
+    def test_compare_flags_weaker_and_missing_results(self):
+        def results(*pairs):
+            return {"results": [{"property": n, "status": s, "engine": "pdr"} for n, s in pairs]}
+        weaker, changed = REP.compare_results(results(("as_a", "PROVEN"), ("as_b", "PROVEN")), results(("as_a", "BOUNDED_PASS")))
+        self.assertEqual(len(weaker), 2)
+        weaker, changed = REP.compare_results(results(("as_a", "BOUNDED_PASS")), results(("as_a", "PROVEN"), ("as_c", "PROVEN")))
+        self.assertEqual((weaker, len(changed)), ([], 2))
+
+
+class CoverAndMutationTests(unittest.TestCase):
+    def test_cover_shapes(self):
+        for body in ("a |-> b", "a |=> b", "!a || b", "i_r && (!a || b)"):
+            self.assertIn(("ERROR", "COVER-SHAPE"), findings("c_a: cover property (%s %s);" % (CLK, body)), body)
+        for body in ("i_r && o_a ##1 o_b", "o_a || o_b", "i_r && !o_a"):
+            self.assertNotIn(("ERROR", "COVER-SHAPE"), findings("c_a: cover property (%s %s);" % (CLK, body)), body)
+
+    def test_input_only_cover_and_duplicate_property_warn(self):
+        self.assertIn(("WARN", "INPUT-ONLY"), findings("c_a: cover property (%s $root.t.i_a && $root.t.i_b);" % CLK))
+        self.assertNotIn(("WARN", "INPUT-ONLY"), findings("c_a: cover property (%s $root.t.i_a ##1 $root.t.o_b);" % CLK))
+        two = "as_a: assert property (%s a |=> b);\nas_b: assert property (%s a  |=>  b);" % (CLK, CLK)
+        self.assertIn(("WARN", "DUPLICATE"), findings(two, min_terms=0))
+
+    def test_mutants_leave_comments_ranges_parameters_and_assertions_alone(self):
+        source = ("module m #(parameter W = 4+1) (input logic c, input logic [W-1:0] d, output logic [W-1:0] q);\n"
+                  "  // a == b\n  always_ff @(posedge c) begin\n    if (d == 4'd3) q <= d;\n    else q <= q + 4'd1;\n  end\n"
+                  "  for (genvar i = 0; i < W; i++) begin end\n"
+                  "  as_a: assert property (@(posedge c) d == q);\nendmodule\n")
+        found = MUT.mutants_of(source)
+        self.assertEqual({m[1] for m in found}, {4, 5})
+        names = {m[0] for m in found}
+        for name in ("cond_neg", "eq_flip", "off_by_one", "stuck_reg", "arith"):
+            self.assertIn(name, names)
+        self.assertEqual(len(MUT.choose([{"operator": m[0]} for m in found], 3)), 3)
+
+    def test_mutant_run_names_the_project_of_the_copy(self):
+        args = argparse.Namespace(exe="tool", project="/approved/p.q3a", tool="q3aformal", engine="pdr", frames=20,
+                                  timeout_ms=1000, parameter=[], command_template=None)
+        seen = []
+        original = RUN.run_tool
+        RUN.run_tool = lambda command, cwd, timeout: seen.append(command) or (0, '{"status":"PROVEN"}', "", 0.0)
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                copy = Path(folder)
+                MUT.run_row(args, {"property": "as_a", "kind": "assert"}, copy, copy / "p.q3a")
+        finally:
+            RUN.run_tool = original
+        self.assertIn(str(copy / "p.q3a"), seen[0])
+        self.assertNotIn("/approved/p.q3a", seen[0])
+        self.assertEqual(args.project, "/approved/p.q3a")
+
+
+PORTS = [{"name": "i_clk", "direction": "Input", "width": "1"}, {"name": "i_d", "direction": "Input", "width": "PARA_W"},
+         {"name": "o_q", "direction": "Output", "width": "[3:0]"}]
+FACTS = {"ports": PORTS, "clocks": ["i_clk"]}
+
+
+class WrapperAndStubTests(unittest.TestCase):
+    def scaffold(self, folder, params):
+        (folder / "facts.json").write_text(json.dumps(FACTS), encoding="utf-8")
+        argv = ["scaffold", "--facts", str(folder / "facts.json"), "--design", "m_x", "--out", str(folder / "w.sv")]
+        for name, value in params:
+            argv += ["--param", name, value]
+        with contextlib.redirect_stdout(io.StringIO()):
+            return SVA.main(argv)
+
+    def test_scaffold_connects_every_port_and_needs_the_width_parameters(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            self.assertEqual(self.scaffold(folder, []), 2)
+            self.assertEqual(self.scaffold(folder, [("PARA_W", "8")]), 0)
+            text = (folder / "w.sv").read_text(encoding="utf-8")
+            for part in ("module m_x_formal #(", "m_x #(.PARA_W(PARA_W)) u_dut", ".o_q(o_q)", "logic [(PARA_W)-1:0] i_d"):
+                self.assertIn(part, text)
+            self.assertEqual(self.scaffold(folder, [("PARA_W", "8")]), 2, "never replaces property code")
+            self.assertEqual(SVA.find_wrapper([SVA.strip_comments(text)], "m_x")[0], "m_x_formal")
+            stub = SVA.stub_source(FACTS, "m_x", SVA.find_wrapper([text], "m_x"), [])
+            self.assertIn("parameter int PARA_W = 8", stub)
+            self.assertIn("assign o_q = r_stub_0;", stub)
+
+    def test_the_design_is_the_top_without_a_wrapper(self):
+        self.assertIsNone(SVA.find_wrapper(["bind m_x mon u_mon(.a(a));"], "m_x"))
+        with self.assertRaises(SVA.InputError):
+            SVA.stub_source(FACTS, "m_x", None, [])
+        self.assertIn("PARA_W = 4", SVA.stub_source(FACTS, "m_x", None, [("PARA_W", "4")]))
+
+    def test_lint_rejects_the_forms_the_tool_rejects(self):
+        for body, code in (("a |-> b |-> c", "FORBIDDEN"), ("1 |-> b", "FORBIDDEN"), ("a == $past(b, 0)", "FORBIDDEN"),
+                           ("$past(d)[0] |-> a", "FORBIDDEN"), ("!$isunknown(d)", "OPT-IN"), ("|d |-> a", "OPT-IN"),
+                           ("int'(d) < 3", "OPT-IN")):
+            self.assertIn(("ERROR", code), findings("as_a: assert property (%s %s);" % (CLK, body), min_terms=0), body)
+        for body in ("1'b1 |-> b", "a ##1 b |=> c", "(a | b) |-> c", "a == $past(d[0])"):
+            self.assertNotIn("ERROR", [s for s, _ in findings("as_a: assert property (%s %s);" % (CLK, body), min_terms=0)], body)
+        for text in ("  logic m [4];", "  logic m = 1'b0;", "bind t m u(.*);"):
+            self.assertIn("ERROR", [s for s, _ in findings(text, min_terms=0)], text)
+        self.assertNotIn("ERROR", [s for s, _ in findings("  localparam logic [3:0] L = 4'd9;\n  logic [3:0] m;", min_terms=0)])
+
+
+@unittest.skipUnless(os.environ.get("Q3AFORMAL_EXE"), "set Q3AFORMAL_EXE to compile the documented example with the tool")
+class ToolTests(unittest.TestCase):
+    def test_the_example_of_the_style_guide_compiles(self):
+        guide = (Path(__file__).resolve().parent.parent / "reference" / "vlsit_sva_style_guide.md").read_text(encoding="utf-8")
+        source = [b for b in re.findall(r"```systemverilog\n(.*?)```", guide, re.S) if "module t_formal" in b][0]
+        wide = {"i_data": "4", "o_cnt": "4"}
+        ports = [{"name": m.group(2), "direction": m.group(1), "width": wide.get(m.group(2), "1")}
+                 for m in re.finditer(r"(?m)^\s*(input|output)\s+logic\s+(?:\[3:0\]\s+)?(\w+)", source)]
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            (folder / "facts.json").write_text(json.dumps({"ports": ports, "clocks": ["i_clk"]}), encoding="utf-8")
+            (folder / "t_formal.sv").write_text(source, encoding="utf-8")
+            helper = InventoryTests()
+            rows = [helper.row(property=n, kind=k, engine="pdr", bound="unbounded")
+                    for n, k in (("as_func_001", "assert"), ("c_func_001", "cover"), ("as_empty", "assert"), ("c_empty", "cover"))]
+            INV.write_rows(folder / "inv.csv", rows)
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                code = SVA.main(["compile", "--exe", os.environ["Q3AFORMAL_EXE"], "--facts", str(folder / "facts.json"),
+                                 "--design", "t", "--sva", str(folder / "t_formal.sv"), "--inventory", str(folder / "inv.csv"),
+                                 "--out-dir", str(folder / "c")])
+            self.assertEqual(code, 0, output.getvalue())
+
+
+@unittest.skipUnless(os.environ.get("Q3AFORMAL_EXE"), "set Q3AFORMAL_EXE to load and run sample projects with the tool")
+class ToolRunTests(unittest.TestCase):
+    DUT = ("module m_d (input logic clk, input logic rst_n, input logic a, output logic y, output logic z);\n"
+           "  assign z = a;\n  always_ff @(posedge clk or negedge rst_n) begin\n    if (!rst_n) y <= 1'b0;\n"
+           "    else        y <= a;\n  end\nendmodule\n")
+    TOP = ("module m_d_formal (input logic clk, input logic rst_n, input logic a, output logic y);\n"
+           "  logic w_z;\n  m_d u_dut (.clk(clk), .rst_n(rst_n), .a(a), .y(y), .z(w_z));\n  logic ref_q;\n"
+           "  always_ff @(posedge clk or negedge rst_n) begin\n    if (!rst_n) ref_q <= 1'b0;\n"
+           "    else        ref_q <= a;\n  end\n"
+           "  as_hold: assert property (@(posedge clk) disable iff (!rst_n) ref_q |-> y);\n"
+           "  as_bad: assert property (@(posedge clk) disable iff (!rst_n) ref_q |-> !y);\n"
+           "  c_hold: cover property (@(posedge clk) disable iff (!rst_n) ref_q);\nendmodule\n")
+
+    def test_load_approve_and_run_an_event_mask_project(self):
+        exe = os.environ["Q3AFORMAL_EXE"]
+        helper = InventoryTests()
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            (folder / "dut.sv").write_text(self.DUT, encoding="utf-8")
+            (folder / "top.sv").write_text(self.TOP.replace(", .z(w_z)", ""), encoding="utf-8")
+            (folder / "plan.md").write_text("plan", encoding="utf-8")
+            (folder / "p.q3a").write_text('Q3AFORMAL_PROJECT 2\ntop m_d_formal\nsource systemverilog "dut.sv"\n'
+                                          'property_source systemverilog "top.sv"\noption profile %s\n'
+                                          "initial_reset rst_n active_low\n" % MASK, encoding="utf-8")
+            rows = [helper.row(property=n, kind=k, mode="events", engine="bmc", bound="8")
+                    for n, k in (("as_hold", "assert"), ("as_bad", "assert"), ("c_hold", "cover"))]
+            INV.write_rows(folder / "inv.csv", rows)
+            load = argparse.Namespace(exe=exe, project=str(folder / "p.q3a"), inventory=str(folder / "inv.csv"),
+                                      out=str(folder / "load.json"), parameter=[], timeout_ms=60000, force=True)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(RUN.action_load(load), 1, "an omitted output port is found before the approval")
+                (folder / "top.sv").write_text(self.TOP, encoding="utf-8")
+                self.assertEqual(RUN.action_load(load), 0)
+            self.assertIn(".name()", out.getvalue())
+            (folder / "approval.json").write_text(json.dumps({
+                "plan_sha256": RUN.sha256_file(folder / "plan.md"), "compiled": [],
+                "property_files": [{"name": "top.sv", "sha256": RUN.sha256_file(folder / "top.sv")}],
+                "inventory_planned_sha256": INV.planned_digest(folder / "inv.csv")}), encoding="utf-8")
+            run = argparse.Namespace(exe=exe, project=str(folder / "p.q3a"), inventory=str(folder / "inv.csv"),
+                                     plan=str(folder / "plan.md"), approval=str(folder / "approval.json"), sva=None,
+                                     no_state=False, any_start_state=None, out_dir=str(folder / "r"), tool="q3aformal",
+                                     engine="pdr", frames=8, timeout_ms=60000, parameter=[], only=None,
+                                     command_template=None, pass_regex=None, fail_regex=None, event_model="cone")
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(RUN.action_run(run), 0, out.getvalue())
+            results = {r["property"]: r for r in json.loads((folder / "r" / "results.json").read_text(encoding="utf-8"))["results"]}
+            self.assertEqual({n: r["status"] for n, r in results.items()},
+                             {"as_hold": "BOUNDED_PASS", "as_bad": "FAILED", "c_hold": "COVERED"}, out.getvalue())
+            self.assertTrue(Path(results["as_bad"]["waveform"]).is_file())
 
 
 class SpecReviewTests(unittest.TestCase):
@@ -398,6 +757,17 @@ Parameter PARA_DEPTH sets the depth.
             report.write_text(text, encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(REVIEW.action_check(args), 0)
+
+    def test_unknown_owner_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            report = self.write_report(folder)
+            import re
+            text = re.sub(r"<<FILL[^>]*>>", "this design", report.read_text(encoding="utf-8"))
+            report.write_text(text.replace("- Owner: spec", "- Owner: somebody"), encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(REVIEW.action_check(type("A", (), {"report": str(report)})()), 1)
+            self.assertIn("owner", out.getvalue())
 
     def test_short_reason_is_rejected(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -341,7 +341,7 @@
    "property": "as_a: assert property (@(posedge clk) (req ##1 1'b1) intersect (ack ##1 1'b1) |-> 1'b1);"
   },
   {
-   "rule": "O-03",
+   "rule": "O-22",
    "name": "throughout with the four-state profile",
    "expect": "accept",
    "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
@@ -349,7 +349,7 @@
    "property": "as_a: assert property (@(posedge clk) req throughout (ack ##2 1'b1) |-> 1'b1);"
   },
   {
-   "rule": "O-03",
+   "rule": "O-22",
    "name": "within with the four-state profile",
    "expect": "accept",
    "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
@@ -908,11 +908,64 @@
   {
    "rule": "O-03",
    "name": "and in Event Mask",
-   "expect": "reject",
+   "expect": "accept",
    "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
    "mode": "events",
    "property": "as_a: assert property (@(posedge clk) (req ##1 ack) and (req ##1 1'b1) |-> 1'b1);",
    "inline": true
+  },
+  {
+   "rule": "O-03",
+   "name": "or in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) (req ##1 1'b1) or (ack ##2 1'b1) |-> 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-03",
+   "name": "intersect in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) (req ##1 1'b1) intersect (ack ##1 1'b1) |-> 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-03",
+   "name": "first_match in Event Mask",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) first_match(req ##[1:2] ack) |-> 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-22",
+   "name": "throughout in Event Mask",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) req throughout (ack ##2 1'b1) |-> 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-22",
+   "name": "within in Event Mask",
+   "expect": "reject",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "as_a: assert property (@(posedge clk) (req) within (ack ##2 1'b1) |-> 1'b1);",
+   "inline": true
+  },
+  {
+   "rule": "O-22",
+   "name": "throughout in the released profile",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req throughout (ack ##2 1'b1) |-> 1'b1);"
   },
   {
    "rule": "O-07",
@@ -958,6 +1011,26 @@
    "property": "as_a: assert property (@(posedge clk) req |-> $bits(data) == 4);"
   },
   {
+   "rule": "A-08",
+   "name": "bound monitor called by its instance path",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "module mon(input logic clk, input logic req, input logic ack);\n  as_a: assert property (@(posedge clk) req |=> ack);\nendmodule\nbind dut mon u_mon(.clk(clk), .req(req), .ack(ack));",
+   "verbatim": true,
+   "label": "u_mon.as_a"
+  },
+  {
+   "rule": "A-08",
+   "name": "bound monitor called by the bare label",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "module mon(input logic clk, input logic req, input logic ack);\n  as_a: assert property (@(posedge clk) req |=> ack);\nendmodule\nbind dut mon u_mon(.clk(clk), .req(req), .ack(ack));",
+   "verbatim": true,
+   "label": "as_a"
+  },
+  {
    "rule": "O-19",
    "name": "inside in the released profile",
    "expect": "reject",
@@ -996,6 +1069,261 @@
    "profile": "Q3A-P0-R0.10",
    "mode": "prove",
    "property": "as_a: assert property (@(posedge clk) req |-> data[1 +: 2] == data[2:1]);"
+  },
+  {
+   "rule": "F-19",
+   "name": "chained implication",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> ack |-> cnt == 4'd0);"
+  },
+  {
+   "rule": "F-19",
+   "name": "one antecedent with && (replacement)",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req && ack |-> cnt == 4'd0);"
+  },
+  {
+   "rule": "F-20",
+   "name": "$past with delay 0",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) ack == $past(req, 0));"
+  },
+  {
+   "rule": "F-21",
+   "name": "select of a $past result",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) cnt == 4'd0 || $past(data)[0]);"
+  },
+  {
+   "rule": "F-21",
+   "name": "select inside $past (replacement)",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) cnt == 4'd0 || $past(data[0]));"
+  },
+  {
+   "rule": "F-22",
+   "name": "unsized 1 as the antecedent",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) 1 |-> cnt <= 4'd15);"
+  },
+  {
+   "rule": "F-22",
+   "name": "1'b1 as the antecedent (replacement)",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) 1'b1 |-> cnt <= 4'd15);"
+  },
+  {
+   "rule": "F-23",
+   "name": "end label of a property",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "property p_a; @(posedge clk) req |=> ack; endproperty : p_a\nas_a: assert property (p_a);"
+  },
+  {
+   "rule": "F-25",
+   "name": "local variable",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "property p_a; logic v; @(posedge clk) (req, v = ack) |=> v; endproperty\nas_a: assert property (p_a);"
+  },
+  {
+   "rule": "A-04",
+   "name": "constant delay above 1",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> ##2 ack);"
+  },
+  {
+   "rule": "A-05",
+   "name": "ranges above 4096 paths",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> ##[1:70] ack ##[1:70] ack);"
+  },
+  {
+   "rule": "A-05",
+   "name": "ranges at 4096 paths",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) req |-> ##[1:64] ack ##[1:64] ack);"
+  },
+  {
+   "rule": "A-09",
+   "name": "vector used as a condition",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) cnt |-> ack);"
+  },
+  {
+   "rule": "A-09",
+   "name": "vector compared with a constant (replacement)",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) cnt != 4'd0 |-> ack);"
+  },
+  {
+   "rule": "A-09",
+   "name": "bit select with a variable index",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) data[st] |-> ack);"
+  },
+  {
+   "rule": "A-09",
+   "name": "reduction right after the clock",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) |cnt |-> ack);"
+  },
+  {
+   "rule": "O-10",
+   "name": "$isunknown in the baseline",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) !$isunknown(cnt));"
+  },
+  {
+   "rule": "F-24",
+   "name": "bind with .*",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "module mon(input logic clk, input logic req, input logic ack);\n  as_a: assert property (@(posedge clk) req |=> ack);\nendmodule\nbind dut mon u_mon(.*);",
+   "verbatim": true,
+   "label": "u_mon.as_a"
+  },
+  {
+   "rule": "F-26",
+   "name": "declaration initializer in a model",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "module mon(input logic clk, input logic req, input logic ack);\n  logic m = 1'b0;\n  as_a: assert property (@(posedge clk) req |=> ack);\nendmodule\nbind dut mon u_mon(.clk(clk), .req(req), .ack(ack));",
+   "verbatim": true,
+   "label": "u_mon.as_a"
+  },
+  {
+   "rule": "O-23",
+   "name": "unpacked array in a model",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "module mon(input logic clk, input logic req, input logic ack);\n  logic m [4];\n  as_a: assert property (@(posedge clk) req |=> ack);\nendmodule\nbind dut mon u_mon(.clk(clk), .req(req), .ack(ack));",
+   "verbatim": true,
+   "label": "u_mon.as_a"
+  },
+  {
+   "rule": "O-24",
+   "name": "property inside generate",
+   "expect": "reject",
+   "profile": null,
+   "mode": "prove",
+   "property": "module mon(input logic clk, input logic req, input logic ack);\n  for (genvar g = 0; g < 2; g++) begin : gb\n    as_a: assert property (@(posedge clk) req |=> ack);\n  end\nendmodule\nbind dut mon u_mon(.clk(clk), .req(req), .ack(ack));",
+   "verbatim": true,
+   "label": "u_mon.gb[0].as_a"
+  },
+  {
+   "rule": "A-11",
+   "name": "wrapper top, baseline",
+   "expect": "accept",
+   "profile": null,
+   "mode": "prove",
+   "property": "module wrap(input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,\n            output logic ack, output logic [3:0] cnt, output logic [1:0] st);\n  dut u_dut(.clk(clk), .clk2(clk2), .rst_n(rst_n), .req(req), .data(data), .ack(ack), .cnt(cnt), .st(st));\n  as_a: assert property (@(posedge clk) req |=> ack);\nendmodule",
+   "verbatim": true,
+   "top": "wrap"
+  },
+  {
+   "rule": "A-11",
+   "name": "wrapper top, Q3A-P0-R0.10",
+   "expect": "accept",
+   "profile": "Q3A-P0-R0.10",
+   "mode": "prove",
+   "property": "module wrap(input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,\n            output logic ack, output logic [3:0] cnt, output logic [1:0] st);\n  dut u_dut(.clk(clk), .clk2(clk2), .rst_n(rst_n), .req(req), .data(data), .ack(ack), .cnt(cnt), .st(st));\n  as_a: assert property (@(posedge clk) req |=> ack);\nendmodule",
+   "verbatim": true,
+   "top": "wrap"
+  },
+  {
+   "rule": "A-11",
+   "name": "wrapper top, Q3A-SAMPLED-VALUE-DEVELOPMENT",
+   "expect": "accept",
+   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+   "mode": "prove",
+   "property": "module wrap(input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,\n            output logic ack, output logic [3:0] cnt, output logic [1:0] st);\n  dut u_dut(.clk(clk), .clk2(clk2), .rst_n(rst_n), .req(req), .data(data), .ack(ack), .cnt(cnt), .st(st));\n  as_a: assert property (@(posedge clk) req |=> ack);\nendmodule",
+   "verbatim": true,
+   "top": "wrap"
+  },
+  {
+   "rule": "A-11",
+   "name": "wrapper top, Q3A-FOUR-STATE-DEVELOPMENT",
+   "expect": "accept",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "module wrap(input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,\n            output logic ack, output logic [3:0] cnt, output logic [1:0] st);\n  dut u_dut(.clk(clk), .clk2(clk2), .rst_n(rst_n), .req(req), .data(data), .ack(ack), .cnt(cnt), .st(st));\n  as_a: assert property (@(posedge clk) req |=> ack);\nendmodule",
+   "verbatim": true,
+   "top": "wrap"
+  },
+  {
+   "rule": "A-11",
+   "name": "wrapper top, Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "expect": "accept",
+   "profile": "Q3A-FREE-EVENT-MASK-SYNTHESIS-DEVELOPMENT",
+   "mode": "events",
+   "property": "module wrap(input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,\n            output logic ack, output logic [3:0] cnt, output logic [1:0] st);\n  dut u_dut(.clk(clk), .clk2(clk2), .rst_n(rst_n), .req(req), .data(data), .ack(ack), .cnt(cnt), .st(st));\n  as_a: assert property (@(posedge clk) req |=> ack);\nendmodule",
+   "verbatim": true,
+   "top": "wrap"
+  },
+  {
+   "rule": "A-11",
+   "name": "wrapper top, Q3A-LIVENESS-DEVELOPMENT",
+   "expect": "accept",
+   "profile": "Q3A-LIVENESS-DEVELOPMENT",
+   "mode": "liveness",
+   "property": "module wrap(input logic clk, input logic clk2, input logic rst_n, input logic req, input logic [3:0] data,\n            output logic ack, output logic [3:0] cnt, output logic [1:0] st);\n  dut u_dut(.clk(clk), .clk2(clk2), .rst_n(rst_n), .req(req), .data(data), .ack(ack), .cnt(cnt), .st(st));\n  as_a: assert property (@(posedge clk) req |-> s_eventually ack);\nendmodule",
+   "verbatim": true,
+   "top": "wrap"
+  },
+  {
+   "rule": "A-08",
+   "name": "bind is outside four-state",
+   "expect": "reject",
+   "profile": "Q3A-FOUR-STATE-DEVELOPMENT",
+   "mode": "four-state",
+   "property": "module mon(input logic clk, input logic req, input logic ack);\n  as_a: assert property (@(posedge clk) req |=> ack);\nendmodule\nbind dut mon u_mon(.clk(clk), .req(req), .ack(ack));",
+   "verbatim": true,
+   "label": "u_mon.as_a",
+   "separate": true
+  },
+  {
+   "rule": "O-17",
+   "name": "size cast in the sampled-value profile",
+   "expect": "accept",
+   "profile": "Q3A-SAMPLED-VALUE-DEVELOPMENT",
+   "mode": "prove",
+   "property": "as_a: assert property (@(posedge clk) 8'(cnt) <= 8'd15);"
   }
  ]
 }

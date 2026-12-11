@@ -29,8 +29,9 @@ import vlsit_formal_spec as SPEC  # noqa: E402
 HOLE = "<<FILL"
 SEVERITIES = ("Blocker", "Major", "Minor")
 RESOLUTIONS = ("OPEN", "ANSWERED", "ASSUMPTION ACCEPTED", "WITHDRAWN")
+OWNERS = ("spec", "rtl", "engineer")
 FIELDS = ("Category", "Locator", "Finding", "Why it matters for the SVA", "Risk if the specification is not updated",
-          "Information requested", "Suggested specification text", "Interim handling", "Resolution")
+          "Information requested", "Owner", "Suggested specification text", "Interim handling", "Resolution")
 
 # category -> (default severity, why it matters, risk if not updated, request)
 CATEGORIES = {
@@ -188,6 +189,7 @@ def action_init(args):
                   "- Why it matters for the SVA: %s <<FILL name the property or the group of properties that this blocks or distorts>>" % c["why"],
                   "- Risk if the specification is not updated: %s <<FILL the concrete wrong result for this design>>" % c["risk"],
                   "- Information requested: %s <<FILL the exact question for the designer>>" % c["request"],
+                  "- Owner: spec",
                   "- Suggested specification text: <<FILL a sentence or a table row that would close the finding>>",
                   "- Interim handling: <<FILL what the plan assumes if the user does not answer, and where the assumption is recorded>>",
                   "- Resolution: OPEN", ""]
@@ -237,6 +239,9 @@ def action_check(args):
             value = block["fields"].get(name)
             if value and HOLE not in value and len(value) < minimum:
                 errors.append("%s field '%s' is too short to be a reason (%d characters, minimum %d, R-036)" % (ident, name, len(value), minimum))
+        owner = (block["fields"].get("Owner") or "").split("(")[0].strip().lower()
+        if block["fields"].get("Owner") and owner not in OWNERS:
+            errors.append("%s owner %r is not one of %s (R-036)" % (ident, owner, ", ".join(OWNERS)))
         resolution = (block["fields"].get("Resolution") or "").split("(")[0].strip().upper()
         if block["fields"].get("Resolution") and resolution not in RESOLUTIONS:
             errors.append("%s resolution %r is not one of %s" % (ident, resolution, ", ".join(RESOLUTIONS)))

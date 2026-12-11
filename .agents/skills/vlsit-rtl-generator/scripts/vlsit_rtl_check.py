@@ -115,6 +115,7 @@ COVERAGE = OrderedDict([
     ("PRT-01", ("manual", "protocol port names")), ("SCP-02", ("manual", "synthesis environment record")),
     ("CHK-11", ("manual", "tapeout checklist of section 11")),
     ("NAM-09", ("script", "cell and macro instances are named u_dont_touch_<function>")),
+    ("NAM-10", ("manual", "group prefixes of integration boundary ports")),
     ("FIL-05", ("script", "port list aligned in columns: direction, type, width, name")),
     ("FIL-06", ("script", "ports declared in functional groups with a comment per group")),
     ("FIL-04", ("script", "if / else branch statements on their own line, no alignment after the condition")),

@@ -10,12 +10,12 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | Section | Rules | Count |
 |---|---|---:|
 | General | R-001 .. R-002 | 2 |
-| Inputs and scope | R-003 .. R-038 | 5 |
+| Inputs and scope | R-003 .. R-006, R-038 | 5 |
 | Specification review | R-035 .. R-037 | 3 |
 | Industry standards | R-007 .. R-011 | 5 |
-| Test plan | R-012 .. R-016 | 5 |
-| Writing the SVA | R-017 .. R-027 | 11 |
-| Approval and execution | R-028 .. R-033 | 6 |
+| Test plan | R-012 .. R-016, R-043 | 6 |
+| Writing the SVA | R-017 .. R-027, R-040, R-042, R-046 .. R-047, R-049 .. R-050 | 17 |
+| Approval and execution | R-028 .. R-033, R-039, R-041, R-044 .. R-045, R-048 | 11 |
 | Language and terms | R-034 | 1 |
 <!-- VLSIT_RULE_MAP_END -->
 
@@ -34,7 +34,7 @@ MUST ask the user before overwriting or deleting a file that this skill did not 
 ## Inputs and scope
 
 ### R-003 The specification is the only source of design behavior
-MUST take every statement about what the design does from the design specification the user supplies, and treat any RTL the user also supplies only as the place where signals are bound and as the input of the tool profile check (R-038), never as the source of expected behavior.
+MUST take every statement about what the design does from the design specification the user supplies, and treat any RTL the user also supplies only as the place where signals are bound and as the input of the tool profile check (R-038) and of the fault injection (R-041), never as the source of expected behavior.
 - Why: a property derived from the RTL proves that the RTL equals itself, so only the specification can define what is correct.
 - Check: manual - every property of the inventory cites a specification locator (section, table or requirement ID) and none cites an RTL file.
 
@@ -65,10 +65,10 @@ MUST review the specification in depth for what an exact SVA needs (clocks and r
 - Why: a property is only as exact as the sentence it formalizes, and a gap found after the proof costs a rerun and may already have produced a false conclusion.
 - Check: `scripts/vlsit_spec_review.py scan <spec>` lists the candidates and `check <report>` passes; manual - the report covers each category of `reference/vlsit_spec_review_guide.md` or states why a category does not apply.
 
-### R-036 Each finding gives the reason, the risk and the request
-MUST give each finding its locator, what is missing or ambiguous, why it matters for the SVA (which property it blocks or distorts), the risk if the specification is not updated (the wrong result that follows), the information requested, a suggested specification text, the interim handling and a severity of Blocker, Major or Minor.
-- Why: the designer updates the specification only when the request shows its cost, and a request without a reason or a risk is easy to postpone.
-- Check: `scripts/vlsit_spec_review.py check <report>` reports every finding with all fields, a reason and a risk of real length and no hole; manual - the reason and the risk name this design's signals and properties, not only a general statement.
+### R-036 Each finding gives the reason, the risk, the request and the owner
+MUST give each finding its locator, what is missing or ambiguous, why it matters for the SVA (which property it blocks or distorts), the risk if the specification is not updated (the wrong result that follows), the information requested, the owner who can supply it (`spec`, `rtl` or `engineer`), a suggested specification text, the interim handling and a severity of Blocker, Major or Minor.
+- Why: the designer updates the specification only when the request shows its cost, and a request without a reason, a risk or an owner is easy to postpone.
+- Check: `scripts/vlsit_spec_review.py check <report>` reports every finding with all fields, a known owner, a reason and a risk of real length and no hole; manual - the reason and the risk name this design's signals and properties, not only a general statement.
 
 ### R-037 No property rests on an open blocker
 MUST NOT write a property whose behavior depends on a Blocker finding that is still open, until the user answers it or accepts its interim assumption, and record the resolution in the review report.
@@ -115,19 +115,24 @@ MUST give every requirement that can be expressed as a finite single-clock behav
 - Check: `scripts/vlsit_formal_inventory.py check <inventory> --requirements <ids>` reports no uncovered requirement.
 
 ### R-014 Environment assumptions are limited and sourced
-MUST limit `assume property` to constraints on design inputs that the specification or a standard states, with design outputs read only in the antecedent, and give each assumption its source and the reason it is legal.
-- Why: an assumption that constrains an output or invents an input rule removes the behavior that the proof should find.
-- Check: manual - each assumption row names its source and the lint reports no assumption that constrains a design output.
+MUST limit `assume property` to constraints on design inputs that the specification or a standard states, with design outputs read only in the antecedent, give each assumption its source and the reason it is legal, and, when the block that drives those inputs is part of the design the user supplied, plan an assertion of the same rule on that block.
+- Why: an assumption that constrains an output or invents an input rule removes the behavior that the proof should find, and a rule assumed on one side of an internal interface is proven by nobody until the other side asserts it.
+- Check: manual - each assumption row names its source and either the assertion that guarantees it or why its driver is outside the design, and the lint reports no assumption that constrains a design output.
 
 ### R-015 Every checked behavior has a cover
-MUST pair every behavior that an assertion checks with a cover property that shows the antecedent can occur.
+MUST pair every behavior that an assertion checks with a cover property that shows the antecedent can occur, or record on the assertion why no cover is possible (`cover_na=<reason>` in the inventory notes).
 - Why: an assertion whose antecedent never occurs passes without checking anything.
 - Check: `scripts/vlsit_formal_inventory.py check` reports an assertion without a paired cover or a reasoned exception.
 
 ### R-016 State the claim of each property
-MUST state for each property the formal configuration (parameter values), the engine, the bound or the unbounded claim, and what a pass means, keeping a bounded pass separate from an unbounded proof.
-- Why: a bounded pass says nothing about longer behavior, and the user must not read it as a proof.
-- Check: manual - each property row of the plan has configuration, engine, bound and claim, and no bounded row says proven.
+MUST state for each property the formal configuration (parameter values), the engine, the bound or the unbounded claim, what a pass means and which behavior the configuration leaves unchecked, keeping a bounded pass separate from an unbounded proof.
+- Why: a bounded pass says nothing about longer behavior, and a configuration narrowed to make a proof finish says nothing about the values it dropped.
+- Check: manual - each property row of the plan has configuration, engine, bound and claim, no bounded row says proven, and each narrowed parameter names what is not checked.
+
+### R-043 A bounded result needs a justified depth
+MUST NOT report a bounded result of an assertion as passing unless the depth that its behavior needs (`required_depth`) is derived from the specification with its reason and the bound reaches that depth.
+- Why: a bounded run that stops before the behavior can happen passes a wrong design, and a depth chosen from how far the tool got proves nothing about the requirement.
+- Check: `scripts/vlsit_formal_inventory.py check` reports a bounded assertion without `required_depth` and `depth_reason` or with a smaller bound, and the report gives `BOUND SHORT`; manual - the reason follows from the specification.
 
 ## Writing the SVA
 
@@ -156,10 +161,10 @@ MUST build a keyword profile for a tool other than Q3AFORMAL from that tool's do
 - Why: SVA subsets differ between tools, so the Q3AFORMAL profile says nothing about another tool.
 - Check: manual - the profile file names the tool, its version, its documentation source and the user's confirmation.
 
-### R-022 Reset behavior is written as explicit conditions
-MUST write the reset behavior of a property as explicit conditions on the reset signal in the antecedent or the consequent, or start the proof after a declared reset sequence (manifest `reset ... cycles N`), whenever the confirmed profile does not admit `disable iff` for that property.
-- Why: dropping `disable iff` without replacing it makes a property fail during reset, and reinterpreting it silently changes the semantics.
-- Check: manual - each property that spans a reset names the reset condition, or the plan names the manifest reset sequence it relies on, and the sampled reset values of the profile.
+### R-022 Reset effects are written as explicit conditions
+MUST write every obligation that a reset cancels or changes with explicit conditions on the reset signal in the antecedent or the consequent, whenever the confirmed profile does not admit `disable iff` for that property.
+- Why: a declared start state covers only the start-up reset, the reset stays a free input afterwards, and dropping `disable iff` without replacing it changes what the property means.
+- Check: manual - each property whose obligation a reset can cancel names the reset condition.
 
 ### R-023 Integrate each behavior into one long property
 MUST write one property per specified behavior that chains all of its conditions (the trigger, every timing step and every checked effect) in the longest single sequence or implication that the profile accepts, instead of a separate small property for each signal.
@@ -167,7 +172,7 @@ MUST write one property per specified behavior that chains all of its conditions
 - Check: the lint reports `SMALL` for a property with fewer terms than `--min-terms`; manual - each split has a recorded reason.
 
 ### R-024 Split a property only for a recorded reason
-MUST record the reason for splitting a behavior into several properties, which is a tool limit, a different clock or reset scope, or the separation of assert, assume and cover.
+MUST record the reason for splitting a behavior into several properties, which is a tool limit, a different clock or reset scope, the separation of assert, assume and cover, or an obligation that the specification states as its own requirement or clause and that needs its own verdict.
 - Why: unrecorded splitting brings back the small properties that R-023 avoids.
 - Check: manual - every group of properties that share a requirement has a split reason in the inventory.
 
@@ -182,16 +187,56 @@ MUST label every property with a unique name that has the prefix `as_` (assert),
 - Check: `scripts/vlsit_formal_inventory.py check` reports no unlabeled property, duplicate label or property without a plan ID and requirement.
 
 ### R-027 Use the specification's signal names
-MUST name signals in the SVA as the specification names its ports, bound through the path `$root.<top>.<port>`, and ask the user for a mapping table when the RTL uses other names.
+MUST name design signals in the property code as the specification names its ports, reached through `$root.<top>.<port>` in a standalone property file or through a port of the same name of a monitor or wrapper around the design, and ask the user for a mapping table when the RTL uses other names.
 - Why: the SVA stays tied to the specification, and a mapping table makes the binding reviewable.
-- Check: manual - every signal in the SVA appears in the port table of the plan or in the mapping table.
+- Check: manual - every design signal in the property code appears in the port table of the plan or in the mapping table.
+
+### R-040 A cover shows that something happens
+MUST write each cover as events that happen together or in sequence, without an implication operator or a negated alternative such as `!a || b`, give each behavior that has covers at least one cover that reads a design output or a reference model, and write a scenario that must never happen as an assertion instead of a cover.
+- Why: an implication or a negated alternative is reached by traces in which nothing of interest occurs, and a cover of inputs alone shows only that the assumptions admit the stimulus.
+- Check: the lint reports `COVER-SHAPE` as an error and `INPUT-ONLY` as a warning; manual - each behavior has a cover that reads an output or a model.
+
+### R-042 Reference models are declared and driven from the interface
+MUST list each reference model (an auxiliary register or logic added for the properties) in the plan with the specification locator of the rule it encodes, drive it only from design ports, parameters and other reference models, and start it from the same start state as the design.
+- Why: a model that reads internal design state compares the design with itself, and a model that starts elsewhere fails a correct design.
+- Check: manual - the plan lists every model with its locator, and no model reads an internal signal of the design.
+
+### R-046 Property code is compiled before it is called ready
+MUST NOT describe property code as ready, or run it, unless a Q3AFORMAL build has compiled every one of its properties, on a stub of the design before the approval; for another tool, or when no build is available, state that the code is not compiled.
+- Why: the lint reads text and does not know widths or types, one rejected property stops the whole file from loading, and a user who approves code that cannot run has approved nothing.
+- Check: `scripts/vlsit_formal_sva.py compile` reports PASS, `scripts/vlsit_formal_run.py approve` refuses without that record (or records `--not-compiled`, which `run` refuses for Q3AFORMAL), and `run` loads the real project before any proof.
+
+### R-047 Properties live in a wrapper around the design
+MUST write the properties and reference models in a wrapper module that instantiates the design, unless the start state needs the design as the top (`initial` on a design register) or the user confirmed another form, which R-046 then compiles too.
+- Why: the wrapper is the one form that every Q3AFORMAL profile reads, and it leaves the RTL untouched.
+- Check: manual - the compile output names the wrapper as the top, or the plan states why another form is used.
+
+### R-049 A bounded Event Mask check fits in one cycle
+MUST write every assertion that a bounded Event Mask check runs, and every assumption of such a run, as a check of one clock cycle, holding what happened in earlier cycles in reference registers that are reset like the design; covers may span several cycles, and where this rule applies the behavior of R-023 is integrated through those registers.
+- Why: with `|=>` or `##` anywhere in an assertion or an assumption, `dev-check-events` finds an obligation still open at the bound and answers `BOUNDED_INCOMPLETE` or `WITNESS_PENDING_ASSUMPTION`, so a correct design can never pass.
+- Check: `scripts/vlsit_formal_sva.py compile` reports FAIL for a multi-cycle assertion of a bounded `events` row and for a multi-cycle assumption of such a run.
+
+### R-050 A clock-sampled assumption does not hold an asynchronous reset
+MUST NOT state that an assumption keeps an asynchronous reset released in an Event Mask run; state in the plan that a reset pulse between two clock samples stays possible, and reset every reference model with the reset that resets the logic it watches.
+- Why: the assumption is read at clock edges only, the tool offers no constraint between them, and a model that misses a pulse disagrees with the design and reports a false failure.
+- Check: manual - the environment section of the plan states the limit, and each reference model has the asynchronous reset of its domain.
 
 ## Approval and execution
 
 ### R-028 Nothing runs on the design before the plan is approved
-MUST NOT run a formal tool until the user has approved the test plan in this conversation and the approval, with its date, is recorded in the plan, except the build probe (`scripts/vlsit_formal_run.py probe` with the probe files of this skill, on the tool the user chose).
-- Why: the plan decides what is claimed, and the user must approve it before results on their design depend on it; the build probe reads only the small sample designs of this skill and tells which keywords the plan may use.
-- Check: `scripts/vlsit_formal_run.py run` refuses to run without the approval record; manual - the approval is dated after the final plan, and no tool command before it read the user's RTL or SVA.
+MUST NOT run a formal tool until the user has approved the test plan, the property code and the property inventory in this conversation and the approval, with its date, is recorded, except the build probe (`scripts/vlsit_formal_run.py probe` with the probe files of this skill), the compile check (`scripts/vlsit_formal_sva.py compile`) and the load check (`scripts/vlsit_formal_run.py load`), all on the tool the user chose, and ask for a new approval after the plan, the property code, the inventory or the project file changes.
+- Why: the plan decides what is claimed and the property code and inventory decide what is checked, so a change to any of them after the approval is not what the user approved; the build probe reads only the small sample designs of this skill, the compile check reads the property files with a stub made from the specification's ports, and the load check elaborates the user's RTL without checking any property, so it gives no result about the design.
+- Check: `scripts/vlsit_formal_run.py run` refuses without the approval record or when the plan, an approved property file, the planned columns of the inventory or the loaded project file differ from it; manual - no tool command before the approval, other than the load check, read the user's RTL.
+
+### R-044 Every run starts from a declared state
+MUST give every run on a design with state a declared start state through a directive that the active profile accepts (a startup reset sequence or initial state values), and where the profile accepts none, or the user approves a run from any state for a recorded reason, state that limit in the plan and the report and count no cover of that run as activation.
+- Why: without it the tool starts from any state, so a correct property can fail and a cover can be reached from a state the design never enters.
+- Check: `scripts/vlsit_formal_run.py run` refuses a project without a start-state directive for the proof and Event Mask commands unless `--no-state` (no state element) or `--any-start-state <reason>` is given, and records a four-state run as having no start state; the report gives `ACTIVATION UNCHECKED` for a pass whose cover comes from such a run; manual - the reason was approved and the limit is stated.
+
+### R-048 The real project loads before the approval is asked
+MUST load the project with `scripts/vlsit_formal_run.py load` before asking for the approval when RTL exists, record in the plan every difference between the loaded sources and the user's file list (added library or cell files, defines, parameters, edited copies), and edit only a copy, in a way that keeps the behavior of the design, such as naming an unconnected output.
+- Why: the compile check uses a stub, so a missing file, simulation-only code or an omitted port shows only when the real design is loaded; found after the approval, it changes what was approved and forces a second one.
+- Check: `approve` refuses without `--load` (or `--not-loaded REASON`) and `run` refuses a changed project file; manual - the formal configuration section lists the differences and no file of the user changed.
 
 ### R-029 The tool comes from the user
 MUST ask the user which formal tool to run, accept any tool the user provides, suggest Q3AFORMAL with its GitHub link when the user has none, and download or install a tool only after the user agrees to the stated file, source, size and licence.
@@ -199,9 +244,19 @@ MUST ask the user which formal tool to run, accept any tool the user provides, s
 - Check: manual - the report names the tool and its version, and the approval of any download or install precedes it.
 
 ### R-030 Report results exactly as the tool gives them
-MUST report each property result with the status, the exit code and the evidence path that the tool produced, label an unfinished or bounded result as such and a property that was not run as `NOT_RUN`.
-- Why: a bounded pass or a missing run reported as proven misleads the decision that follows.
-- Check: `scripts/vlsit_formal_report.py check <report>` finds every property with its tool status; manual - no bounded or missing result is called proven.
+MUST report each property result with the status, the exit code, the evidence path and the run record (build, profile, source and project digests, start state) that the run produced, label an unfinished or bounded result as such and a property that was not run as `NOT_RUN`.
+- Why: a bounded pass or a missing run reported as proven misleads the decision that follows, and a result that cannot be tied to a build and a source set cannot be repeated.
+- Check: `scripts/vlsit_formal_report.py check <report> --results <file>` finds every property with its tool status; manual - no bounded or missing result is called proven.
+
+### R-039 A pass without activation is not evidence
+MUST NOT count a passing assertion as evidence for a requirement unless it has a cover with the same plan ID (or the recorded `cover_na` reason for having none) and every such cover was reached in the same run setup (configuration, start state, assumptions and profile), and for a bounded pass reached by a bounded check at a bound no larger than that of the assertion.
+- Why: an assertion whose trigger never occurs passes whatever its consequent says, and a trigger that occurs only beyond the bound was never checked.
+- Check: `scripts/vlsit_formal_report.py generate` gives `VACUOUS`, `ACTIVATION UNCHECKED` or `INCONSISTENT ASSUMPTIONS` instead of a pass, and `check --inventory` rejects a verdict edited by hand; manual - an assertion without a cover has a recorded `cover_na` reason.
+
+### R-045 Compare with the earlier run
+MUST compare the new results with those of an earlier run of the same design, when such a file is available, and report every property that became weaker, disappeared or was checked with another engine, bound or profile.
+- Why: a proof that silently turns into a bounded pass, or a property that is dropped, hides a regression behind an unchanged headline.
+- Check: `scripts/vlsit_formal_report.py compare <old results> <new results>` lists the changes; manual - the report states them or says that no earlier result exists.
 
 ### R-031 The detailed report
 MUST write a detailed report that gives, for every property, the result and the evidence, for every requirement the verdict, for every standard the compliance conclusion, and for every failure the counterexample trace and a classified likely cause.
@@ -214,9 +269,14 @@ MUST NOT weaken, delete or reclassify a failing property, or loosen an assumptio
 - Check: manual - each property edited after its first failing run has the cause, the approval and the old text in the inventory notes.
 
 ### R-033 Do not modify the design
-MUST NOT modify the RTL or the specification, and report a suspected design or specification error as a finding for the user.
+MUST NOT modify the user's RTL or specification files, and report a suspected design or specification error as a finding for the user.
 - Why: this skill verifies the design, and changing it would invalidate the evidence.
 - Check: manual - no RTL or specification file changed in the run.
+
+### R-041 Mutation works on copies and is not verification evidence
+MUST confine fault injection, which measures the strength of the properties, to copies of the RTL after the approval of R-028, and report each surviving mutant as a candidate missing property or an equivalent mutant, never the mutation score as proof of the design.
+- Why: a mutation shows what the properties would not notice, which is useful only while the real RTL stays untouched and nobody reads the score as correctness.
+- Check: `scripts/vlsit_formal_mutate.py` writes only inside its new work folder; manual - the report keeps the mutation result apart from the verdicts.
 
 ## Language and terms
 

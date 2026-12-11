@@ -9,7 +9,8 @@
 
 Actions:
   init        write an empty inventory with the standard header
-  check       check labels, traceability, covers, splits and requirement coverage (R-010, R-013 to R-016, R-024, R-026)
+  check       check labels, traceability, covers, splits, bounded depths, activation of passing rows and
+              requirement coverage (R-010, R-013 to R-016, R-024, R-026, R-039, R-043)
   check-plan  check that the test plan has the sections of R-012 and no placeholder left
   to-vplan    export the assert rows as a vplan CSV for vlsit_verify_plan.py of vlsit-verification-generator
   update      write a new inventory whose status and evidence come from a results.json of vlsit_formal_run.py
@@ -18,6 +19,7 @@ Exit codes: 0 pass, 1 findings, 2 bad input. Standard library only (Python 3.8 o
 """
 import argparse
 import csv
+import hashlib
 import json
 import re
 import sys
@@ -26,10 +28,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 COLUMNS = ["plan_id", "property", "kind", "requirement", "source", "clause", "config", "engine", "bound", "claim",
-           "mode", "justice", "split_reason", "status", "evidence", "notes"]
+           "mode", "justice", "split_reason", "status", "evidence", "notes", "instance", "required_depth", "depth_reason"]
+# added later: an older inventory without them is still read
+OPTIONAL = ("instance", "required_depth", "depth_reason")
+# written after the run, so they are not part of what the user approves (R-028)
+RUN_COLUMNS = ("status", "evidence")
 KINDS = {"assert": "as_", "assume": "am_", "cover": "c_"}
 STATUSES = {"PLANNED", "WRITTEN", "PROVEN", "FAILED", "COVERED", "UNREACHABLE", "BOUNDED_PASS", "NO_VIOLATION",
-            "COVER_NOT_FOUND", "INCONCLUSIVE", "ERROR", "NOT_RUN", "NOT_REQUIRED", "TOOL_PASS", "TOOL_FAIL"}
+            "COVER_NOT_FOUND", "INCONCLUSIVE", "INCONSISTENT_ASSUMPTIONS", "ERROR", "NOT_RUN", "NOT_REQUIRED", "TOOL_PASS", "TOOL_FAIL"}
 SECTIONS = [
     ("summary", r"summary"),
     ("specification facts", r"specification facts|facts from the specification"),
@@ -51,10 +57,10 @@ PLACEHOLDER = re.compile(r"<[^<>\n]{1,80}>|TODO|TBD")
 def read_rows(path):
     with open(str(path), encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
-        missing = [c for c in COLUMNS if c not in (reader.fieldnames or [])]
+        missing = [c for c in COLUMNS if c not in OPTIONAL and c not in (reader.fieldnames or [])]
         if missing:
             raise SystemExit("ERROR the inventory %s lacks the column(s): %s" % (path, ", ".join(missing)))
-        return [{k: (v or "").strip() for k, v in row.items()} for row in reader]
+        return [dict({c: "" for c in OPTIONAL}, **{k: (v or "").strip() for k, v in row.items()}) for row in reader]
 
 
 def write_rows(path, rows):
@@ -62,6 +68,78 @@ def write_rows(path, rows):
         writer = csv.DictWriter(handle, fieldnames=COLUMNS, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
+
+
+def planned_digest(path):
+    """SHA-256 of what the user approves in an inventory: every column except the ones a run fills in."""
+    rows = read_rows(path)
+    planned = [[row.get(c, "") for c in COLUMNS if c not in RUN_COLUMNS] for row in rows]
+    return hashlib.sha256(json.dumps(planned, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+PASSING = ("PROVEN", "BOUNDED_PASS", "NO_VIOLATION", "TOOL_PASS")
+REACHED = ("COVERED", "TOOL_PASS")
+BOUNDED_ENGINES = ("bmc", "sweep")
+
+
+def as_depth(value):
+    value = str(value or "").strip()
+    return int(value) if value.isdigit() else None
+
+
+# start_state texts of a run that began in any state: a cover reached there shows no real activation (R-044)
+UNKNOWN_START = ("any:", "the profile accepts no start-state directive")
+
+
+def activation_gate(item, covers):
+    """None when the passing assertion counts as evidence, else the reason it does not (R-039, R-043).
+
+    item and covers are dicts with kind, status, and optionally notes, bound, engine, required_depth, start_state.
+    """
+    bounded = item["status"] == "BOUNDED_PASS"
+    bound = as_depth(item.get("bound"))
+    if any(c["status"] == "UNREACHABLE" for c in covers):
+        return "VACUOUS"
+    if not covers and "cover_na=" not in (item.get("notes") or ""):
+        return "ACTIVATION UNCHECKED"
+    for cover in covers:
+        if cover["status"] not in REACHED or str(cover.get("start_state") or "").startswith(UNKNOWN_START):
+            return "ACTIVATION UNCHECKED"
+        if bounded and cover["status"] == "COVERED":
+            reached_at = as_depth(cover.get("bound"))
+            if (cover.get("engine") or "").lower() not in BOUNDED_ENGINES or reached_at is None or bound is None or reached_at > bound:
+                return "ACTIVATION UNCHECKED"
+    if bounded:
+        needed = as_depth(item.get("required_depth"))
+        if needed is None or bound is None or bound < needed:
+            return "BOUND SHORT"
+    return None
+
+
+def requirement_verdict(items):
+    """Verdict of one requirement or standard clause from its assert and cover items."""
+    statuses = [i["status"] for i in items]
+    asserts = [i for i in items if i["kind"] == "assert"]
+    covers = [i for i in items if i["kind"] == "cover"]
+    if any(i["status"] in ("FAILED", "TOOL_FAIL") for i in (asserts or items)):
+        return "FAILED"
+    if "INCONSISTENT_ASSUMPTIONS" in statuses:
+        return "INCONSISTENT ASSUMPTIONS"
+    if not items or all(s == "NOT_RUN" for s in statuses):
+        return "NOT_RUN"
+    if not asserts:
+        if all(s in REACHED for s in statuses):
+            return "REACHED"
+        return "NOT REACHABLE" if "UNREACHABLE" in statuses else "INCONCLUSIVE"
+    if not all(i["status"] in PASSING for i in asserts):
+        return "INCONCLUSIVE"
+    reasons = [activation_gate(a, [c for c in covers if c.get("plan_id") == a.get("plan_id")]) for a in asserts]
+    for reason in ("VACUOUS", "ACTIVATION UNCHECKED", "BOUND SHORT"):
+        if reason in reasons:
+            return reason
+    if all(i["status"] in ("PROVEN", "TOOL_PASS") for i in asserts):
+        return "PROVEN"
+    return "BOUNDED (not proven)"
 
 
 def action_init(args):
@@ -121,6 +199,16 @@ def action_check(args):
             for column in ("config", "engine", "bound", "claim"):
                 if not row[column]:
                     add("WARN", where, "%s is empty; state configuration, engine, bound and claim (R-016)" % column)
+        mode = row.get("mode", "").lower()
+        is_bounded = row["engine"].lower() in BOUNDED_ENGINES or mode == "four-state"
+        if kind == "assert" and is_bounded and row["status"].upper() != "NOT_REQUIRED":
+            needed, bound = as_depth(row.get("required_depth")), as_depth(row["bound"])
+            if needed is None or not row.get("depth_reason"):
+                add("ERROR", where, "a bounded assertion needs required_depth and depth_reason from the specification (R-043)")
+            elif bound is None or bound < needed:
+                add("ERROR", where, "the bound %r is below the required depth %d (R-043)" % (row["bound"], needed))
+        if row.get("instance") and not re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*", row["instance"]):
+            add("ERROR", where, "instance is the instance path of a bound monitor, such as u_mon (R-027)")
         plan_groups.setdefault((row["plan_id"], row["requirement"]), []).append(row)
     for (plan_id, requirement), group in plan_groups.items():
         asserts = [r for r in group if r["kind"].lower() == "assert"]
@@ -132,6 +220,14 @@ def action_check(args):
                 if not row["split_reason"]:
                     add("WARN", "plan %s / %s" % (plan_id, requirement),
                         "%s is one of %d assertions of the same behavior and has no split_reason (R-023, R-024)" % (row["property"], len(asserts)))
+    for row in rows:
+        if row["kind"].lower() != "assert" or row["status"].upper() not in PASSING:
+            continue
+        covers = [{"kind": "cover", "status": c["status"].upper(), "bound": c["bound"], "engine": c["engine"]}
+                  for c in rows if c["kind"].lower() == "cover" and c["plan_id"] == row["plan_id"]]
+        reason = activation_gate(dict(row, status=row["status"].upper()), covers)
+        if reason:
+            add("ERROR", row["property"], "the pass does not count: %s (R-039, R-043)" % reason)
     if args.requirements:
         needed = requirement_lines(args.requirements)
         used = set()
@@ -194,19 +290,25 @@ def action_to_vplan(args):
               "test_type", "combines", "interaction", "priority", "status", "evidence", "owner", "notes", "method"]
     lines = []
     covers = {}
+    cover_rows = {}
     for row in rows:
         if row["kind"].lower() == "cover":
             covers.setdefault(row["plan_id"], []).append(row["property"])
+            cover_rows.setdefault(row["plan_id"], []).append(
+                {"kind": "cover", "status": row["status"].upper(), "bound": row["bound"], "engine": row["engine"]})
     for row in rows:
         if row["kind"].lower() != "assert":
             continue
+        status = status_map.get(row["status"].upper(), "planned")
+        if status == "passing" and activation_gate(dict(row, status=row["status"].upper()), cover_rows.get(row["plan_id"], [])):
+            status = "implemented"
         for requirement in [x.strip() for x in re.split(r"[;/]", row["requirement"]) if x.strip()]:
             lines.append({
                 "req_id": requirement, "level": args.level, "feature": row["plan_id"], "scenario": row["notes"] or row["property"],
                 "stimulus": "formal: free inputs under the assumptions of the plan", "checker": row["property"],
                 "coverage_bin": ";".join(covers.get(row["plan_id"], [])) or row["property"], "assertion": row["property"],
                 "test": "t_" + row["property"], "test_type": "formal", "combines": "", "interaction": "",
-                "priority": "high", "status": status_map.get(row["status"].upper(), "planned"),
+                "priority": "high", "status": status,
                 "evidence": row["evidence"], "owner": args.owner, "notes": row["claim"], "method": "formal"})
     with open(str(out), "w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=header)

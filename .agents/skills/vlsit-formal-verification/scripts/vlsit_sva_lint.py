@@ -9,12 +9,12 @@
 
 Actions:
   check          lint SVA files; every assert/assume/cover property, named property and
-                 sequence declaration is checked (rules R-017 to R-020, R-023, R-025, R-026)
+                 sequence declaration is checked (rules R-017 to R-020, R-023, R-025, R-026, R-040)
   list           print the groups of a profile (allowed, opt-in, forbidden)
   profile-check  validate the structure and the regular expressions of a profile file
 
-Findings: FORBIDDEN, OPT-IN, UNLISTED, LABEL, CLOCK, ASSUME-OUTPUT are errors;
-SMALL and REVIEW are warnings. Exit codes: 0 pass, 1 findings, 2 bad input.
+Findings: FORBIDDEN, OPT-IN, UNLISTED, LABEL, CLOCK, ASSUME-OUTPUT, COVER-SHAPE are errors;
+SMALL, INPUT-ONLY, DUPLICATE and REVIEW are warnings. Exit codes: 0 pass, 1 findings, 2 bad input.
 Standard library only (Python 3.8 or later). A static check only: it does not prove that the
 tool accepts the text; use the parse check of vlsit_formal_run.py for that.
 """
@@ -150,7 +150,68 @@ def check_action(tail, add):
         add("ERROR", "FORBIDDEN", "F-14 the arguments of else $error are literals or $time; a signal argument is rejected")
 
 
-def lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings):
+def cover_body(body):
+    """The property expression of a cover without its clock and disable iff."""
+    text = CLOCK.sub(" ", body)
+    match = re.search(r"\bdisable\s+iff\s*\(", text)
+    if match:
+        close = balanced_end(text, match.end() - 1)
+        text = text[:match.start()] + " " + text[close + 1 if close >= 0 else len(text):]
+    return text.strip()
+
+
+def split_top(text, operator):
+    """Split at an operator that is outside every parenthesis, bracket and brace."""
+    parts, depth, last, index = [], 0, 0, 0
+    while index < len(text):
+        char = text[index]
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        elif depth == 0 and text.startswith(operator, index):
+            parts.append(text[last:index])
+            index += len(operator)
+            last = index
+            continue
+        index += 1
+    parts.append(text[last:])
+    return parts
+
+
+def has_negated_alternative(text):
+    """True for !a || b anywhere in the expression, also inside parentheses."""
+    text = text.strip()
+    while text.startswith("(") and balanced_end(text, 0) == len(text) - 1:
+        text = text[1:-1].strip()
+    parts = split_top(text, "||")
+    if len(parts) > 1 and any(part.strip().startswith("!") for part in parts):
+        return True
+    index = 0
+    while index < len(text):
+        if text[index] == "(":
+            close = balanced_end(text, index)
+            if close < 0:
+                break
+            if has_negated_alternative(text[index + 1:close]):
+                return True
+            index = close
+        index += 1
+    return False
+
+
+def check_cover(body, names, outputs, inputs, add):
+    """R-040: a cover is a conjunction or sequence of events, and some cover reads the design."""
+    expression = cover_body(body)
+    if any(operator in expression for operator in OPERATORS):
+        add("ERROR", "COVER-SHAPE", "a cover has no implication; write the events as a conjunction or a sequence (R-040)")
+    elif has_negated_alternative(expression):
+        add("ERROR", "COVER-SHAPE", "a negated alternative (!a || b) is reached when a is false and shows nothing (R-040)")
+    if names and (names <= inputs if inputs else all(name.startswith("i_") for name in names)):
+        add("WARN", "INPUT-ONLY", "the cover reads inputs only; give the behavior a cover of an output or a model (R-040)")
+
+
+def lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings, inputs=frozenset()):
     label = item["label"] or "(no label)"
     where = (item["file"], item["line"], label)
 
@@ -169,11 +230,13 @@ def lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings
         elif not item["label"].startswith(KINDS[kind]):
             add("ERROR", "LABEL", "the label of an %s property starts with %s (R-026)" % (kind, KINDS[kind]))
     for rule in profile.get("forbidden", []):
-        if rule["id"] in ("F-15", "F-16"):
+        if rule.get("scope") == "file":
             continue
         if rule["_re"].search(scanned):
             add("ERROR", "FORBIDDEN", "%s %s: %s" % (rule["id"], rule["keyword"], rule["reason"]))
     for rule in profile.get("opt_in", []):
+        if rule.get("scope") == "file":
+            continue
         accepted_by = rule.get("profiles") or [rule["profile"]]
         text = scanned if rule.get("scope") == "statement" else masked
         if rule["_re"].search(text) and not set(accepted_by) & set(allowed_profiles):
@@ -207,6 +270,8 @@ def lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings
             "property file (tool-verified); move the property into a bound checker module or write the reset as conditions (R-022)")
     names = signals_of(body)
     item["signals"] = sorted(names)
+    if kind == "cover" and not named_reference:
+        check_cover(body, names, outputs, inputs, add)
     if kind == "assert" and not named_reference and min_terms and len(names) < min_terms:
         add("WARN", "SMALL", "only %d signal term(s); integrate the whole behavior into one property (R-023)" % len(names))
     if kind == "assume":
@@ -223,7 +288,7 @@ def lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings
             add("ERROR", "ASSUME-OUTPUT", "the assumption constrains the design output(s) %s; an assumption may only read an output in its antecedent (R-014)" % ", ".join(bad))
 
 
-def lint_files(paths, profile, allowed_profiles, min_terms, outputs):
+def lint_files(paths, profile, allowed_profiles, min_terms, outputs, inputs=frozenset()):
     findings = []
     items = []
     clock_names = {}
@@ -233,14 +298,20 @@ def lint_files(paths, profile, allowed_profiles, min_terms, outputs):
         except (OSError, UnicodeDecodeError) as error:
             raise SystemExit("ERROR cannot read %s: %s" % (path, error))
         clean = clean_text(text)
+        # rules about declarations and module text, which no single property statement shows
         for rule in profile.get("forbidden", []):
-            if rule["id"] in ("F-15", "F-16"):
+            if rule.get("scope") == "file":
                 for match in rule["_re"].finditer(clean):
                     findings.append(("ERROR", "FORBIDDEN", (str(path), line_of(clean, match.start()), "(file)"),
                                      "%s %s: %s" % (rule["id"], rule["keyword"], rule["reason"])))
+        for rule in profile.get("opt_in", []):
+            if rule.get("scope") == "file" and not set(rule["profiles"]) & set(allowed_profiles):
+                for match in rule["_re"].finditer(clean):
+                    findings.append(("ERROR", "OPT-IN", (str(path), line_of(clean, match.start()), "(file)"),
+                                     "%s %s needs the profile %s (R-019)" % (rule["id"], rule["keyword"], rule["profile"])))
         for item in statements(clean):
             item["file"] = str(path)
-            lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings)
+            lint_statement(item, profile, allowed_profiles, min_terms, outputs, findings, inputs)
             items.append(item)
             for clock in item.get("clocks", []):
                 clock_names.setdefault(clock, (str(path), item["line"]))
@@ -264,20 +335,34 @@ def lint_files(paths, profile, allowed_profiles, min_terms, outputs):
                                  "duplicate label, first used at %s:%d (R-026)" % seen[label]))
             else:
                 seen[label] = (item["file"], item["line"])
+    meanings = {}
+    for item in items:
+        if item["kind"] not in KINDS or item.get("unterminated"):
+            continue
+        key = (item["kind"], re.sub(r"\s+", "", item["body"]))
+        if key in meanings:
+            findings.append(("WARN", "DUPLICATE", (item["file"], item["line"], item["label"] or "(no label)"),
+                             "the same property text as %s; check one behavior once and cite it from both requirements" % meanings[key]))
+        else:
+            meanings[key] = item["label"] or "line %d" % item["line"]
     return findings, items
 
 
 def action_check(args):
     profile = load_profile(args.profile)
     outputs = set()
+    inputs = set()
     if args.ports:
         try:
             ports = json.loads(Path(args.ports).read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
             print("ERROR cannot read the ports file: %s" % error)
             return 2
-        outputs = {p["name"] for p in ports.get("ports", ports) if str(p.get("direction", "")).lower().startswith("o")}
-    findings, items = lint_files(args.files, profile, set(args.allow_profile), args.min_terms, outputs)
+        listed = ports.get("ports", ports)
+        outputs = {p["name"] for p in listed if str(p.get("direction", "")).lower().startswith("o")}
+        inputs = {p["name"] for p in listed if str(p.get("direction", "")).lower().startswith("i")
+                  and not str(p.get("direction", "")).lower().startswith("ino")}
+    findings, items = lint_files(args.files, profile, set(args.allow_profile), args.min_terms, outputs, inputs)
     errors = [f for f in findings if f[0] == "ERROR"]
     warnings = [f for f in findings if f[0] == "WARN"]
     for severity, code, (name, line, label), message in findings:

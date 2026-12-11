@@ -27,3 +27,10 @@ Expand these terms at first use in a plan, an SVA comment or a report. Preserve 
 | counterexample | failing trace | Input sequence that violates an assertion. |
 | witness | covering trace | Input sequence that reaches a cover. |
 | vacuous | never triggered | An assertion whose antecedent cannot occur passes without checking anything. |
+| activation cover | paired cover | A cover with the same plan ID that shows the assertion was really exercised. |
+| start state | reset or initial directive | Where the runs of the tool begin; without it the tool starts from any state. |
+| reference model | auxiliary monitor logic | Registers added for the properties that remember what the specification requires, driven from ports. |
+| run record | build, profile, digests, start state | What identifies the run that produced a result. |
+| wrapper | top module around the design | Instantiates the design and holds the reference models and properties; the top of the formal project. |
+| stub | empty design | A module with the specified ports and no behavior, used only to compile the property code. |
+| mutant | injected fault | A copy of the RTL with one small change, used to see whether any property notices. |

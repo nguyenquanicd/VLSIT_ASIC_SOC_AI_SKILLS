@@ -27,6 +27,8 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-035 to
 | Errors | Detection condition, visible response, latency, stickiness, clearing, priority against normal traffic | "An error is reported" with no signal or timing |
 | Concurrency | What happens when two events coincide, arbitration and tie-breaking, fairness bound | Simultaneous read and write with no priority |
 | Registers | Access type, reset value, side effects of read and write, write-to-effect latency | A register with a description but no side effect statement |
+| Address decode | Which address bits are decoded, whether unused upper bits alias a register or select nothing, misaligned and unmapped accesses | "The map uses the low 10 bits" with no rule for the other bits |
+| Request and status outputs | The enable or idle condition of every request, status and handshake output, and the cycle in which it reacts | One section says high while a FIFO has room, another says low while the unit is stopped |
 | Standards | Name, revision, role of the design, supported and unsupported optional features, deviations | "AMBA compliant" |
 | Environment | The legal behavior of every input and the rules of the standard for the other side of the interface | Inputs named but never constrained |
 | Limitations | Exactly which behavior is excluded, and what the design does when it receives it | "Limited support for bursts" |
@@ -44,12 +46,13 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-035 to
 - Why it matters for the SVA: REQ-FUNC-003 needs an assertion that both outputs equal their reset values one cycle after reset; as_func_001 uses $past(i_demo_data), and its first valid sample depends on whether o_demo_cnt starts at a known value.
 - Risk if the specification is not updated: the assertion will be written against 4'h0 as a guess. If the designer intends 4'hF, a correct design fails a proof that was never agreed (false failure); if the guess is dropped, a wrong reset value reaches silicon, because no property checks it and the result still reads as proven.
 - Information requested: the reset value of o_demo_cnt and o_demo_ack, whether the reset is synchronous, and whether the outputs are driven during reset.
+- Owner: spec
 - Suggested specification text: "After a reset the outputs o_demo_ack and o_demo_cnt are 1'b0 and 4'h0. The reset is synchronous to i_clk_demo and is held for at least two cycles."
 - Interim handling: the plan assumes 1'b0 and 4'h0 and marks as_func_003 'ASSUMPTION ACCEPTED' only when the user agrees; until then no property depends on it.
 - Resolution: OPEN
 ```
 
-The reason names the property that is blocked; the risk states both ways it goes wrong (a false failure and a proof gap), in this design's terms.
+The reason names the property that is blocked; the risk states both ways it goes wrong (a false failure and a proof gap), in this design's terms. `Owner` says who can supply the information (R-036): `spec` (the specification must say it), `rtl` (the designer knows it, for example a signal mapping) or `engineer` (a verification decision of the user).
 
 ## Severity
 
