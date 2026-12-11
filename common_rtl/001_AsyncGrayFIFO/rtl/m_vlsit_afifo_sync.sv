@@ -29,7 +29,13 @@ module m_vlsit_afifo_sync #(
   // of the synchronizer (0, 2, 2, 3, 4).
   // Parameter values: 0, 1, 2, 3, or 4; default is 2.
   // Parameter unit: none
-  parameter logic [31:0] PARA_AFIFO_CELL_TYPE = 2
+  parameter logic [31:0] PARA_AFIFO_CELL_TYPE = 2,
+  // Parameter Description: metastability model of the cells in simulation. 1 = Gray-coded
+  // vector (extra latency 0 or 1 cycle per bit), 0 = independent single bits (0, 1 or 2 cycles).
+  // The FIFO pointers are Gray coded, so the default is 1. No effect on synthesis.
+  // Parameter values: 0 or 1; default is 1.
+  // Parameter unit: none
+  parameter logic [31:0] PARA_AFIFO_SYNC_MSYNC_MODE = 1
 ) (
   // Destination clock and reset
   input  wire                          i_clk_dst,
@@ -46,7 +52,8 @@ module m_vlsit_afifo_sync #(
   for (genvar gen_bit = 0; gen_bit < PARA_AFIFO_SYNC_W; gen_bit++) begin : gen_bit_cell
     m_vlsit_afifo_cell_sync #(
       .PARA_AFIFO_CELL_RST_VAL (32'(PARA_AFIFO_SYNC_RST_VAL[gen_bit])),
-      .PARA_AFIFO_CELL_TYPE    (PARA_AFIFO_CELL_TYPE)
+      .PARA_AFIFO_CELL_TYPE       (PARA_AFIFO_CELL_TYPE),
+      .PARA_AFIFO_CELL_MSYNC_MODE (PARA_AFIFO_SYNC_MSYNC_MODE)
     ) u_vlsit_afifo_cell_sync (
       .i_clk_dst   (i_clk_dst),
       .i_rst_n_dst (i_rst_n_dst),
