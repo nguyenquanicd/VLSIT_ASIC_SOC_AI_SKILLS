@@ -12,7 +12,10 @@
  *                reset to 0, or with asynchronous set to 1, by PARA_AFIFO_CELL_RST_VAL), named
  *                u_dont_touch_<function>. Without the macro it contains the simulation model of
  *                the same option with the same number of stages and the metastability model of
- *                REQ-VER-001: a random extra latency of 0, 1 or 2 cycles on the output, controlled
+ *                REQ-VER-001 (DEC-048 of the AsyncGrayFIFO spec), selected by PARA_AFIFO_CELL_MSYNC_MODE: 0 = single-bit signal, a
+ *                random extra latency of 0, 1 or 2 cycles on the output; 1 = one bit of a Gray-coded
+ *                vector, a random one-cycle capture slip of the first stage, only when the input
+ *                changed in the last half destination period before the capturing edge. Controlled
  *                by the plusargs +AFIFO_MSYNC_SEED=<n> (default 1) and +AFIFO_MSYNC_EN=<0|1>
  *                (default 1). The simulation branch is excluded from the RTL rules by rule R-027
  *                (spec DEC-021, DEC-038). This is the only module that models metastability.
@@ -30,6 +33,15 @@ module m_vlsit_afifo_cell_sync #(
   // Parameter values: 0, 1, 2, 3, or 4; default is 2.
   // Parameter unit: none
   parameter logic [31:0] PARA_AFIFO_CELL_TYPE = 2,
+  // Parameter Description: metastability model of the simulation branch. 0 = single-bit signal:
+  // random extra latency of 0, 1 or 2 cycles on the output. 1 = one bit of a Gray-coded vector
+  // (FIFO pointer): the first stage may capture the old value once (one-cycle slip), but only
+  // when the input changed less than half a destination period before the capturing edge, as a
+  // real flop does; a bit that was stable longer is captured cleanly. The synchronized Gray code
+  // then never steps backwards. No effect on the synthesis branch.
+  // Parameter values: 0 or 1; default is 0.
+  // Parameter unit: none
+  parameter logic [31:0] PARA_AFIFO_CELL_MSYNC_MODE = 0,
   localparam logic [31:0] LPARA_TYPE_BYPASS = 32'd0,
   localparam logic [31:0] LPARA_TYPE_DFF2   = 32'd1,
   localparam logic [31:0] LPARA_TYPE_SYNC2  = 32'd2,
@@ -88,9 +100,18 @@ module m_vlsit_afifo_cell_sync #(
   // Simulation branch (REQ-VER-001, DEC-012, DEC-038). Option 0 is the bypass. Options 1 to 4 are
   // a chain of 2, 2, 3 and 4 flops, the same function as the cells of the synthesis branch, with
   // the metastability model on the output: when the input of the last stage changes, a random
-  // extra delay of 0, 1 or 2 cycles is applied. Latency counted after the first capturing edge:
-  // nominal N-1 for N stages, so N-1, N or N+1. A new input value replaces a pending change and
-  // restarts the delay. The cell is one bit, so every bit of a synchronizer is independent.
+  // extra delay is applied. Latency counted after the first capturing edge: nominal N-1 for N
+  // stages.
+  // PARA_AFIFO_CELL_MSYNC_MODE = 0 (single bit): extra 0, 1 or 2 cycles on the output, so N-1, N
+  // or N+1. A new input value replaces a pending change and restarts the delay.
+  // PARA_AFIFO_CELL_MSYNC_MODE = 1 (Gray bit): the extra delay is a one-cycle capture slip of the
+  // first stage, chosen at random, and only possible when the input changed less than half a
+  // destination period before the edge (the measured period of i_clk_dst). Latency N-1 or N. A
+  // bit that changed earlier is always captured cleanly, so when a fast source changes two Gray
+  // bits inside one destination period, the earlier change can never appear after the later one.
+  // The output-delay model of mode 0 let that happen, the synchronized pointer stepped backwards
+  // and the FIFO showed empty for one cycle (found by VLSIT_UFSC, 2026-12-12).
+  // The cell is one bit, so every bit of a synchronizer is independent.
   // ---------------------------------------------------------------------------------------------
   if (PARA_AFIFO_CELL_TYPE == LPARA_TYPE_BYPASS) begin : gen_sim_bypass
     // Option 0: bypass, no stage and nothing to model.
@@ -107,6 +128,15 @@ module m_vlsit_afifo_cell_sync #(
     int          sim_seed;
     int          sim_en_arg;
     int          sim_extra;
+    logic        sim_first;
+    realtime     sim_t_chg, sim_t_edge, sim_per;
+
+    // Time of the last input change, for the capture window of mode 1.
+    initial begin
+      sim_t_chg  = 0.0;
+      sim_t_edge = 0.0;
+    end
+    always @(i_d) sim_t_chg = $realtime;
 
     // Xorshift step of the pseudo random generator (deterministic for a given seed).
     function automatic logic [31:0] f_sim_next(input logic [31:0] x);
@@ -154,7 +184,17 @@ module m_vlsit_afifo_cell_sync #(
         sim_pend <= 1'b0;
         sim_cnt   = 0;
       end else begin
-        sim_ch <= {sim_ch[SIM_STAGE-2:0], i_d};
+        // Mode 1: capture slip of the first stage for a change inside the metastability window.
+        sim_first = i_d;
+        if (PARA_AFIFO_CELL_MSYNC_MODE != 32'd0) begin
+          sim_per    = $realtime - sim_t_edge;
+          sim_t_edge = $realtime;
+          if (sim_en && (i_d !== sim_ch[0]) && (($realtime - sim_t_chg) < (sim_per / 2.0))) begin
+            sim_rs = f_sim_next(sim_rs);
+            if (sim_rs[7]) sim_first = sim_ch[0];
+          end
+        end
+        sim_ch <= {sim_ch[SIM_STAGE-2:0], sim_first};
         if (sim_din_last !== sim_last) begin
           sim_last <= sim_din_last;
           sim_rs    = f_sim_next(sim_rs);
@@ -179,7 +219,8 @@ module m_vlsit_afifo_cell_sync #(
     end
 
     // Output: random-latency value when the model is enabled, plain chain output otherwise.
-    assign o_q = sim_en ? sim_cur : sim_ch[SIM_STAGE-1];
+    // Mode 1 takes the chain output, which already holds the capture slip.
+    assign o_q = (sim_en && (PARA_AFIFO_CELL_MSYNC_MODE == 32'd0)) ? sim_cur : sim_ch[SIM_STAGE-1];
   end
 `endif
 
