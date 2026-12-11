@@ -36,7 +36,9 @@ Coordinates are absolute page pixels; y grows downward.
 | `from_side`, `to_side` | no | `L`, `R`, `T` or `B`; default `R` to `L` |
 | `at` | no | the shared y (horizontal edge) or x (vertical edge); default is the middle of the overlap of both shapes, so the connector stays straight |
 | `points` | no | list of `[x, y]` bend points; the connector then uses library entry 27 |
-| `kind` | no | `bus`, `mailbox`, `irq`, `crm`, `debug`; informational, written as `vlsit_pbd_kind` |
+| `exit`, `entry` | no | explicit anchor `[fx, fy]` on the source / target shape (0..1 of its width and height); use them with `points` when the two ends are on sides that do not face each other |
+| `jump` | no | `true` draws a small arc where this connector crosses an earlier one (`jumpStyle=arc`) |
+| `kind` | no | `bus`, `mailbox`, `irq`, `crm`, `debug`, `entropy`; informational, written as `vlsit_pbd_kind` |
 
 ## Notes
 

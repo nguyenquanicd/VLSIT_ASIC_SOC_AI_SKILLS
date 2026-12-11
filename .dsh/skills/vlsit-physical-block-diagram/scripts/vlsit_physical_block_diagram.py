@@ -131,7 +131,15 @@ def edge_anchor(src, dst, edge):
             lo, hi = max(src['x'], dst['x']), min(src['x'] + src['w'], dst['x'] + dst['w'])
             at = (lo + hi) / 2.0 if hi > lo else src['x'] + src['w'] / 2.0
         ex, tx = (at - src['x']) / src['w'], (at - dst['x']) / dst['w']
-    return [round(v, 4) for v in (ex, ey, tx, ty)]
+    if 'exit' in edge:
+        ex, ey = edge['exit']
+    if 'entry' in edge:
+        tx, ty = edge['entry']
+    values = [round(float(v), 4) for v in (ex, ey, tx, ty)]
+    if any(v < 0 or v > 1 for v in values):
+        raise ValueError('edge %s -> %s: anchor outside its shape (%s); set "at", "exit" or "entry"'
+                         % (edge['from'], edge['to'], values))
+    return values
 
 
 def build_page(spec, sha, templates):
@@ -157,6 +165,8 @@ def build_page(spec, sha, templates):
         s.update({'fontColor': '#000000', 'strokeColor': '#000000', 'fillColor': 'none',
                   'exitX': ex, 'exitY': ey, 'exitDx': 0, 'exitDy': 0,
                   'entryX': tx, 'entryY': ty, 'entryDx': 0, 'entryDy': 0})
+        if e.get('jump'):
+            s.update({'jumpStyle': 'arc', 'jumpSize': 12})
         pts = ''.join('<mxPoint x="%s" y="%s"/>' % (p[0], p[1]) for p in e.get('points', []))
         pts = '<Array as="points">%s</Array>' % pts if pts else ''
         eid = e.get('id', 'e%d' % (i + 1))
@@ -596,7 +606,7 @@ def main():
     args = parser.parse_args()
     try:
         return {'generate': action_generate, 'check': action_check, 'render': action_render}[args.action](args)
-    except (FileNotFoundError, json.JSONDecodeError, KeyError) as exc:
+    except (FileNotFoundError, json.JSONDecodeError, KeyError, ValueError) as exc:
         print('ERROR: %s' % exc)
         return 1
 
