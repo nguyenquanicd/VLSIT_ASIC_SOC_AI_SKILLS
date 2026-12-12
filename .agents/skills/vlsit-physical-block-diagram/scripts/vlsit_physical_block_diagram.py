@@ -41,6 +41,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LIB_NAME = 'VLSIT_DRAWIO_LIB_V1.drawio.xml'
 MIN_CONNECTOR = 40.0
+MAX_CROSSINGS = 2       # R-016 crossings of one connector with other connectors
+MAX_BENDS = 4           # R-017 bends of one connector
+MIN_PARALLEL = 10.0     # R-017 gap between two parallel connector segments
+LABEL_PAD = 4.0         # R-018 clear space between a label and its border
 FONT = 18.0
 CHAR_W = 0.55   # average character width as a fraction of the font size
 LINE_H = 1.25   # line height as a fraction of the font size
@@ -186,7 +190,7 @@ def build_page(spec, sha, templates):
         s.update({'fontColor': '#000000', 'strokeColor': '#000000', 'fillColor': 'none',
                   'exitX': ex, 'exitY': ey, 'exitDx': 0, 'exitDy': 0,
                   'entryX': tx, 'entryY': ty, 'entryDx': 0, 'entryDy': 0})
-        if e.get('jump'):
+        if e.get('jump', True):   # R-016: every crossing is drawn as an arc
             s.update({'jumpStyle': 'arc', 'jumpSize': 12})
         pts = ''.join('<mxPoint x="%s" y="%s"/>' % (p[0], p[1]) for p in e.get('points', []))
         pts = '<Array as="points">%s</Array>' % pts if pts else ''
@@ -270,6 +274,23 @@ def read_page(path, page_name):
 
 
 LOCAL_SUFFIXES = ('CFGBUS', 'SBUS', 'PBUS', 'CSR', 'CRM')
+
+
+def char_width(ch):
+    """Width of one character as a fraction of the font size (Helvetica-like, for R-018)."""
+    if ch.isupper() or ch in 'mwMW@%':
+        return 0.68
+    if ch.isdigit() or ch in '_#$&?':
+        return 0.56
+    if ch.islower():
+        return 0.52
+    if ch == ' ':
+        return 0.28
+    return 0.36
+
+
+def word_width(word, size=FONT):
+    return sum(char_width(ch) for ch in word) * size
 
 
 def label_lines(value):
@@ -488,6 +509,95 @@ def action_check(args):
                 errors.append('R-010 connector %s -> %s crosses text %s'
                               % (c.get('source'), c.get('target'), name_of(cells[tid])))
 
+    # R-016 crossings: few per connector, each one drawn with a jump arc on the later connector
+    order_e = {c.get('id'): i for i, c in enumerate(connectors)}
+    segs = {cid: list(zip(pth, pth[1:])) for cid, pth in paths.items()}
+    crossings = {cid: 0 for cid in paths}
+    total = 0
+
+    def shares_end(c1, c2):
+        return bool({c1.get('source'), c1.get('target')} & {c2.get('source'), c2.get('target')})
+
+    cids = list(paths)
+    for i, a in enumerate(cids):
+        for b in cids[i + 1:]:
+            ca, cb = cells[a], cells[b]
+            hit = any(seg_cross(p, q, u, v) for p, q in segs[a] for u, v in segs[b])
+            if not hit or shares_end(ca, cb):
+                continue
+            crossings[a] += 1
+            crossings[b] += 1
+            total += 1
+            later = ca if order_e[a] > order_e[b] else cb
+            if style_map(later.get('style')).get('jumpStyle', 'none') == 'none':
+                errors.append('R-016 connectors %s and %s cross without a jump arc'
+                              % (name_of(ca), name_of(cb)))
+    for cid, n in crossings.items():
+        if n > MAX_CROSSINGS:
+            errors.append('R-016 connector %s crosses %d other connectors (max %d)'
+                          % (name_of(cells[cid]), n, MAX_CROSSINGS))
+
+    # R-017 routing: at most 4 bends, straight between facing shapes, no merged or crowded lines
+    for cid, pth in paths.items():
+        c = cells[cid]
+        bends = sum(1 for p0, p1, p2 in zip(pth, pth[1:], pth[2:])
+                    if abs((p1[0] - p0[0]) * (p2[1] - p1[1]) - (p1[1] - p0[1]) * (p2[0] - p1[0])) > 1e-6)
+        if bends > MAX_BENDS:
+            errors.append('R-017 connector %s has %d bends (max %d)' % (name_of(c), bends, MAX_BENDS))
+        sa, ta = geos.get(c.get('source')), geos.get(c.get('target'))
+        if sa and ta and bends:
+            lo, hi = max(sa[1], ta[1]), min(sa[1] + sa[3], ta[1] + ta[3])
+            left, right = (sa, ta) if sa[0] < ta[0] else (ta, sa)
+            gap_x = right[0] - (left[0] + left[2])
+            if hi - lo > 1 and gap_x > 0:
+                y = (lo + hi) / 2.0
+                p0, p1 = (left[0] + left[2], y), (right[0], y)
+                blocked = any(seg_hits_rect(p0, p1, r) for k, r in shapes.items()
+                              if k not in (c.get('source'), c.get('target')) and not contains(r, sa) and not contains(r, ta))
+                if not blocked:
+                    errors.append('R-017 connector %s bends although its two shapes face each other' % name_of(c))
+    for i, a in enumerate(cids):
+        for b in cids[i + 1:]:
+            for p, q in segs[a]:
+                for u, v in segs[b]:
+                    if p[1] == q[1] and u[1] == v[1]:          # both horizontal
+                        d = abs(p[1] - u[1])
+                        ov = min(max(p[0], q[0]), max(u[0], v[0])) - max(min(p[0], q[0]), min(u[0], v[0]))
+                    elif p[0] == q[0] and u[0] == v[0]:        # both vertical
+                        d = abs(p[0] - u[0])
+                        ov = min(max(p[1], q[1]), max(u[1], v[1])) - max(min(p[1], q[1]), min(u[1], v[1]))
+                    else:
+                        continue
+                    if ov > 1 and d < MIN_PARALLEL:
+                        errors.append('R-017 connectors %s and %s run %.0f px apart over %.0f px (merged or crowded)'
+                                      % (name_of(cells[a]), name_of(cells[b]), d, ov))
+                        break
+                else:
+                    continue
+                break
+
+    # R-018 every label fits inside its shape
+    for sid, rs in shapes.items():
+        lines = label_lines(cells[sid].get('value'))
+        size = float(style_map(cells[sid].get('style')).get('fontSize') or FONT)
+        for ln in lines:
+            for word in ln.split():
+                if word_width(word, size) > rs[2] - 2 * LABEL_PAD:
+                    errors.append('R-018 "%s" in %s is about %.0f px wide; the shape is %.0f px'
+                                  % (word, name_of(cells[sid]), word_width(word, size), rs[2]))
+
+    # R-019 every solid box takes part in at least one connection
+    linked = {c.get('source') for c in connectors} | {c.get('target') for c in connectors}
+    for sid, rs in shapes.items():
+        v = cells[sid]
+        st = style_map(v.get('style'))
+        if sid in linked or st.get('dashed') == '1' or v.get('vlsit_pbd_physical') == '1' \
+                or label_lines(v.get('value'))[:1] == ['Notes'] or any(contains(rs, r) for k, r in shapes.items() if k != sid) \
+                or any(k in linked and contains(r, rs) and not cells[k].get('vlsit_pbd_physical') == '1'
+                       for k, r in shapes.items() if k != sid):
+            continue
+        warns.append('R-019 %s has no connector; connect it or say why in the Notes panel' % name_of(v))
+
     # R-010 a filled shape must not be drawn above a shape it contains
     order = {c.get('id'): i for i, c in enumerate(model.iter('mxCell'))}
     for a, ra in shapes.items():
@@ -597,9 +707,9 @@ def action_check(args):
     hidden = max(0, len(errors) - args.max_lines) + max(0, len(warns) - args.max_lines)
     if hidden:
         print('... %d more lines not shown (raise --max-lines)' % hidden)
-    print('RESULT: %s (%d errors, %d warnings, %d shapes, %d connectors, %d boundaries)'
+    print('RESULT: %s (%d errors, %d warnings, %d shapes, %d connectors, %d boundaries, %d crossings)'
           % ('PASS' if not errors else 'FAIL', len(errors), len(warns), len(vertices), len(connectors),
-             len(boundaries)))
+             len(boundaries), total))
     return 0 if not errors else 1
 
 

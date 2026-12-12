@@ -76,6 +76,22 @@ Read left to right, as in the example:
 - Keep every inner shape at least 30 px inside its frame, and keep the bottom 40 px of a frame
   free for its label.
 
+## Readability (R-016 to R-019)
+
+Adapted from the drawing rules of the IP diagram skills (vlsit-rtl-hierarchy-diagram RHD-052,
+RHD-057, RHD-079, RHD-097, RHD-098 and vlsit-asic-ip-microspec R-075):
+
+- Place connected shapes next to each other so that most connectors are straight; route the
+  rest around shapes, at most four bends each.
+- Avoid crossings; when one is unavoidable, a connector may cross at most two others, and the
+  crossing shows a jump arc (`generate` sets it on every connector).
+- Keep parallel connectors at least 10 px apart; two lines must never share a track.
+- Size each shape to its label at 18 px: a word in capitals takes about 0.68 x 18 px per
+  character (CPU_SBUS_0 is about 116 px), so break long labels with `<br>`.
+- Connect every solid box; a box without a connector needs a Notes entry.
+
+`check` prints the number of crossings of the page on its RESULT line.
+
 ## Arrow direction table
 
 | Connection | Arrow from | Arrow to |

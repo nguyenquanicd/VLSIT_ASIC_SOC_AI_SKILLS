@@ -13,7 +13,7 @@ Terms: System-on-Chip (SoC); Advanced eXtensible Interface 4 (AXI4) and its Lite
 |---|---|---:|
 | General | R-001 .. R-002 | 2 |
 | Content | R-003 .. R-007, R-014 | 6 |
-| Drawing | R-008 .. R-011, R-015 | 5 |
+| Drawing | R-008 .. R-011, R-015 .. R-019 | 9 |
 | Process | R-012 .. R-013 | 2 |
 <!-- VLSIT_RULE_MAP_END -->
 
@@ -87,6 +87,26 @@ MUST draw every arrow in one direction only - bus from manager to subordinate, m
 MUST draw every shape outside the frame of the block being drawn - BLKBUS, peer blocks, external references and everything inside them - gray (fill #f5f5f5, border #666666, text #333333), and every shape inside the block white with black border and text; connectors, free texts and the Notes panel stay black on white, unless the user explicitly requests other colors, which are then recorded in the Notes panel.
 - Why: the gray context makes the block under study stand out, so the reader sees at once which parts belong to it.
 - Check: `check` with the spec key `block` (or `--block-frame`) reports every shape outside the block frame that is not gray and every shape inside it that is gray; `generate` applies the colors.
+
+### R-016 Few crossings, each with a jump
+MUST place shapes and route connectors so that connectors cross as rarely as possible, with no connector crossing more than two other connectors, and draw every crossing that remains with a draw.io line jump (`jumpStyle=arc`) on the connector drawn later, so that no two connectors touch at a crossing; crossings with the dashed async boundary lines do not count.
+- Why: a crossing is where the reader loses a line, and a plain crossing looks like an electrical junction.
+- Check: `check` counts the crossings of every connector, fails above two and fails on any crossing whose later connector has no jump; `generate` gives every connector `jumpStyle=arc`.
+
+### R-017 Short, straight routing
+MUST draw a connector between two shapes that face each other with a free corridor between them as one straight line, give no connector more than four bends, and keep parallel connector segments at least 10 px apart so that no two connectors merge or run along a shared track.
+- Why: steps and shared tracks hide which end belongs to which line, while a straight line between facing shapes is read at once.
+- Check: `check` fails on a bent connector between facing shapes, on more than four bends and on parallel segments closer than 10 px.
+
+### R-018 Labels fit their shapes
+MUST size every shape so that each word of its label fits inside its width and all label lines fit inside its height, keeping the text at 18 px and breaking long labels with `<br>` instead of shrinking the font.
+- Why: a label that runs over its border reads as part of the neighbouring shape or line.
+- Check: `check` fails on a word wider than its shape (estimated per character) and warns when the lines may be taller than the shape; the PNG of R-012 is the final judge.
+
+### R-019 Every block connected
+MUST connect every solid box to at least one other shape through a connector that the source shows, or record in the Notes panel why it stands alone; frames, dashed optional boxes and the Notes panel are exempt.
+- Why: an isolated box does not show how the part takes part in the block, and it often hides a forgotten connection.
+- Check: `check` warns about every solid box without a connector; manual - each warning has a Notes entry or is fixed.
 
 ## Process
 

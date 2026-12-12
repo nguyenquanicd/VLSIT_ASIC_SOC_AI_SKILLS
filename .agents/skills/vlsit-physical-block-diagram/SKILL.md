@@ -25,9 +25,9 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 4. Write the spec JSON
 - [ ] 5. Choose the target (rules: R-002)
 - [ ] 6. Generate
-- [ ] 7. Check (rules: R-008, R-009, R-010, R-011, R-006, R-004, R-014, R-015)
+- [ ] 7. Check (rules: R-008, R-009, R-010, R-011, R-006, R-004, R-014 to R-019)
 - [ ] 8. Render and look (rules: R-012)
-- [ ] 9. Verify against the rules (rules: R-001 to R-015, R-003, R-005, R-011, R-007, R-002)
+- [ ] 9. Verify against the rules (rules: R-001 to R-019, R-003, R-005, R-011, R-007, R-002)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
