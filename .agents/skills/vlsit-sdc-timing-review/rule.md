@@ -16,7 +16,7 @@ Each rule has a permanent ID (R-NNN) that is never reused or renumbered.
 | Evidence and truth | R-001 .. R-006 | 6 |
 | Technical review | R-007 .. R-013 | 7 |
 | Timing closure | R-014 .. R-016 | 3 |
-| Report | R-017 .. R-028 | 12 |
+| Report | R-017 .. R-029 | 13 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## Evidence and truth
@@ -222,3 +222,8 @@ MUST draw the deterministic audit sample with `vlsit_review_gate.py sample`, jud
 MUST analyse in depth at most the first ten findings of each group, aggregate the rest by root cause, and ask the user before analysing more (rule R-003).
 - Why: the deep analysis cost is linear in the findings and its value falls after the first few of a group.
 - Check: the report states how many findings were traced and how many are aggregated.
+
+### R-029 Findings register with engineer confirmation
+MUST put every finding (`F-NN`) in one findings register table with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, write `Pending` in `Engineer Confirmation` and leave `Engineer`, `Date` and `Resolution` empty; only the named engineer replaces `Pending` with `Fix SDC`, `Fix RTL`, `Waive` or `Need more info` and fills the name, the `YYYY-MM-DD` date and the resolution (commit, document revision or waiver ID). A decided row without the engineer name or an ISO date is invalid, and sign-off requires that no row is `Pending`.
+- Why: the verdict of the review is a proposal; the engineer who owns the design makes the decision, and the register records who decided what and when.
+- Check: `vlsit_review_report.py check` and `vlsit_report_check.py` fail a finding missing from the register, a value outside the allowed set and a decided row without a name or a `YYYY-MM-DD` date; at sign-off `vlsit_review_report.py check --require-confirmation` and `vlsit_review_gate.py metrics --require-confirmation` fail every row still `Pending`.

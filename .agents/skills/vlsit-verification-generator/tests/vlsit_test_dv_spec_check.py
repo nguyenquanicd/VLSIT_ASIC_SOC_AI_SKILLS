@@ -96,6 +96,34 @@ class DvSpecCheck(unittest.TestCase):
         code, out = run(text, "design")
         self.assertIn('subsection "### 8.2" is missing', out)
 
+    def test_build_flow_rejects_local_paths(self):
+        text = FILLED.replace("| sim/env/filelist_cfg.f |", "| C:/Users/me/scratch/filelist.f |")
+        code, out = run(text, "design")
+        self.assertEqual(code, 1)
+        self.assertIn("R-299", out)
+
+    def test_interface_table_needs_clock(self):
+        text = FILLED.replace("| in, in, out | clk_a |", "| in, in, out |  |")
+        code, out = run(text, "design")
+        self.assertEqual(code, 1)
+        self.assertIn("interface table of 4.6", out)
+
+    def test_checkers_need_unexercised_rule_and_branches(self):
+        text = FILLED.replace("Unexercised checkers:", "Checkers:")
+        text = text.replace("| Metastability (randomized synchronizer delay) |", "| Other |")
+        code, out = run(text, "design")
+        self.assertIn("unexercised assertion", out)
+        self.assertIn("metastab branch", out)
+
+    def test_seed_policy_and_traceability_command(self):
+        start, end = FILLED.index("### 7.8"), FILLED.index("## 8. How")
+        text = FILLED[:start] + "### 7.8 Testcase structure\n\nTests are written as usual.\n\n" + FILLED[end:]
+        s2, e2 = text.index("### 2.6"), text.index("| Requirement | Testcases")
+        text = text[:s2] + "### 2.6 Traceability\n\n" + text[e2:]
+        code, out = run(text, "design")
+        self.assertIn("seed policy", out)
+        self.assertIn("generates the traceability table", out)
+
 
 if __name__ == "__main__":
     unittest.main()

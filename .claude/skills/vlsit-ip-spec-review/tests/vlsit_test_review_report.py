@@ -71,6 +71,11 @@ IMPL = """# Implementation review of demo - 2026-12-05
 
 ## 4. Findings
 
+| ID | Severity | Title | Evidence | Proposed verdict | Engineer Confirmation | Engineer | Date | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| F-01 | High | Timeout compare can wrap | `rtl/m_fsm.sv:55` | fix | Pending |  |  |  |
+| PB-01 | High | Counter wraps at the maximum | `rtl/m_fsm.sv:55` | fix | Pending |  |  |  |
+
 ### F-01 Timeout compare can wrap
 
 - Evidence: `rtl/m_fsm.sv:55`
@@ -135,6 +140,7 @@ class ReviewReport(unittest.TestCase):
         start, end = IMPL.index("### PB-01"), IMPL.index("## 4. Findings")
         text = IMPL[:start] + "No potential bug found: the timeout path was traced for every parameter.\n\n" + IMPL[end:]
         text = text.replace("- Related: PB-01, F-01", "- Related: F-01").replace("| Potential bugs | 1 |", "| Potential bugs | 0 |")
+        text = text.replace("| PB-01 | High | Counter wraps at the maximum | `rtl/m_fsm.sv:55` | fix | Pending |  |  |  |\n", "")
         code, out = run_check(text)
         self.assertEqual(code, 0, out)
 
@@ -143,6 +149,43 @@ class ReviewReport(unittest.TestCase):
         text = text.replace("`rtl/m_fsm.sv:55`", "section 10.2, REQ-ERR-004")
         code, out = run_check(text, "vlsit_spec_2026-12-05.md")
         self.assertEqual(code, 0, out)
+
+    def test_register_lists_every_finding_and_bug(self):
+        text = IMPL.replace("| PB-01 | High | Counter wraps at the maximum | `rtl/m_fsm.sv:55` | fix | Pending |  |  |  |\n", "")
+        code, out = run_check(text)
+        self.assertEqual(code, 1)
+        self.assertIn("PB-01 is not listed in the findings register", out)
+
+    def test_missing_register_fails(self):
+        start = IMPL.index("| ID | Severity")
+        end = IMPL.index("### F-01")
+        code, out = run_check(IMPL[:start] + IMPL[end:])
+        self.assertEqual(code, 1)
+        self.assertIn("no findings register", out)
+
+    def test_engineer_decision_needs_name_and_date(self):
+        text = IMPL.replace("| fix | Pending |  |  |  |\n| PB-01", "| fix | Fix RTL |  |  |  |\n| PB-01")
+        code, out = run_check(text)
+        self.assertIn("without the engineer name", out)
+        self.assertIn("without a YYYY-MM-DD date", out)
+
+    def test_decision_value_must_belong_to_the_review(self):
+        text = IMPL.replace("| fix | Pending |  |  |  |\n| PB-01", "| fix | Fix SDC | N. Engineer | 2026-12-06 | abc123 |\n| PB-01")
+        code, out = run_check(text)
+        self.assertIn("is not one of", out)
+
+    def test_confirmed_register_and_sign_off_flag(self):
+        text = IMPL.replace("| Pending |  |  |  |", "| Fix RTL | N. Engineer | 2026-12-06 | commit abc123 |")
+        code, out = run_check(text)
+        self.assertEqual(code, 0, out)
+        self.assertIn("engineer confirmed 2, pending 0", out)
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "vlsit_impl_2026-12-05.md"
+            path.write_text(IMPL, encoding="utf-8")
+            with redirect_stdout(io.StringIO()) as out:
+                code = R.check(path, require_confirmation=True)
+        self.assertEqual(code, 1)
+        self.assertIn("waiting for the engineer decision", out.getvalue())
 
     def test_other_reviews_keep_four_sections(self):
         text = ("## 1. Summary\n\n| Findings | 0 |\n\n## 2. Findings\n\n## 3. Actions\n\n## 4. Limits\n\n- none\n")

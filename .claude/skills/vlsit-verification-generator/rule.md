@@ -19,6 +19,8 @@ The rules are grouped by verification level and by cross-cutting concern. The ru
 | Test design and reporting | R-250–R-259 | Every run that selects, designs or reports tests |
 | Testcase quality and human review | R-281–R-287 | Every run that creates, executes, assesses or reports testcases |
 | Verification strategy | R-240–R-249 | Every run that plans, implements, runs, reviews or reports verification |
+| Design verification specification | R-290–R-305 | Every run that designs, builds, extends or reports a verification environment |
+| Bug report | R-310–R-312 | Every run that finds, analyses, fixes or reports a defect |
 | Scalable verification | R-260–R-280 | Every run, with profile-specific applicability |
 | Coverage | R-200–R-208 | Every run that plans, measures or closes coverage |
 | Regression | R-215–R-222 | Every run that selects, executes or reports regression tests |
@@ -45,7 +47,8 @@ A rule is read in the slice of the selected level. `scripts/vlsit_verify_rules.p
 | Verification strategy rules (R-240–R-249) | R-240 .. R-249 | 10 |
 | Scalable verification rules (R-260–R-280) | R-260 .. R-280 | 21 |
 | Testcase quality and human-review rules (R-281–R-287) | R-281 .. R-287 | 7 |
-| Design verification specification rules (R-290–R-296) | R-290 .. R-296 | 7 |
+| Design verification specification rules (R-290–R-305) | R-290 .. R-305 | 16 |
+| Bug report rules (R-310–R-312) | R-310 .. R-312 | 3 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## Core rules (R-100–R-119)
@@ -751,7 +754,7 @@ MUST build the environment so that a new testcase is a test-layer file derived f
 - Why: an environment that must be edited for each test slows every new test, spreads copies of the same logic and lets one test weaken a checker that every other test relies on.
 - Check: manual - the environment files are unchanged across the testlist (compare their hashes in the run records), every test source derives from the base test and uses the scenario API, and every environment change is listed in section 6 of the design verification specification.
 
-## Design verification specification rules (R-290–R-296)
+## Design verification specification rules (R-290–R-305)
 
 ### R-290 Evidence rule for human review
 MUST write the design verification specification for a human verification engineer who has not seen the code: a document control table (version, issue, date, a status that says it is a draft for engineering review and not a sign-off, author, companion documents, editable diagram source), a "How to read this document" paragraph, every number and fact with its source file as `path:line` and the date it was read, "unknown", "not measured" or "not implemented" wherever no file shows the fact, results taken only from run records, and no change to the RTL or the tests made to write it.
@@ -787,3 +790,65 @@ MUST issue an updated version of the design verification specification after eac
 MUST draw in the design verification specification at least two figures with an editable source: the environment (DUT instances, agents or BFMs, reference model, monitors, scoreboards, assertions and coverage with the direction of every connection) and the testbench structure (the hierarchy from the top module through the clock and reset generators, interfaces, DUT wrapper, bind files and environment instance to where the test layer plugs in), plus an internal diagram for every complex component; every figure labels each block with its name in the code and the file map, labels each connection with its interface or signal group and direction, distinguishes active from passive blocks, marks a checker that reads a signal inside the DUT, draws the DUT boundary and has a legend, and every component of the component description appears in at least one figure.
 - Why: a reviewer understands the environment from its pictures first, and a figure with generic boxes, unnamed connections or missing components hides exactly the structure the reviewer must approve.
 - Check: `scripts/vlsit_dv_spec_check.py` fails when section 4.1 lacks the environment figure, the testbench structure figure or the legend, when the diagram source is missing, and warns for a section 5 component that no diagram source names; manual - the approver compares the figures with the file map.
+
+### R-297 One design verification specification file
+MUST keep the whole description of the verification environment of one DUT in one file, `sim/docs/00_plan/dv_spec.md`: scope and DUT boundary, environment diagrams, components and interfaces, build flow, testcase structure and writing, assertions and checkers, scoreboard and reference model, coverage strategy, regression, traceability, inventory and results; the machine-readable companions (`vplan.csv`, the testlist, run records, the bug report) are referenced from it, never repeated as separate narrative documents; when the project already has scattered verification documents (test plans, result notes, coverage plans, defect sections inside result files), the specification lists each one in a supersession table with the section that now replaces it.
+- Why: a reviewer who must open five documents to understand one environment misses the contradictions between them, and an engineer who extends the environment cannot know which document is current.
+- Check: `scripts/vlsit_dv_spec_check.py` fails a missing section of the template and warns when the supersession table of 1.6 is empty while the companion row names other narrative documents; manual - no other narrative document of the environment exists in `sim/docs/` outside the supersession table.
+
+### R-298 DUT boundary and interface signals
+MUST state the DUT boundary (top module, parameters, what lies inside and what the environment models) and describe every interface between the environment and the DUT, and between environment components, with its signals: name, width, direction seen from the DUT, clock, reset, protocol and revision, and the components that drive and observe it.
+- Why: a checker or a driver that is connected to the wrong signal, clock or reset still compiles, and only a signal-level interface table lets a reviewer see it before the first test runs.
+- Check: `scripts/vlsit_dv_spec_check.py` fails when the boundary table of 1.5 or the interface table of 4.6 has no row or a row without a signal, a direction or a clock.
+
+### R-299 Independent build flow
+MUST build and run the environment from its own retained filelists inside `sim/`, with paths relative to one root variable, without any path into a scratch, temporary or personal folder and without the build output of another project, and with one documented command per configuration that builds and runs a test from a clean checkout; the specification lists each filelist, the root variable, the supported simulators and the command per configuration.
+- Why: an environment that builds only on its author's machine or from another project's scratch folder cannot be rerun by a reviewer, a regression server or the next project, so its results cannot be reproduced.
+- Check: `scripts/vlsit_dv_spec_check.py` fails when section 4.7 has no build row with a filelist and a command, and when a filelist or command names an absolute, temporary or user-home path; manual - one configuration is built from a fresh clone with only the documented command.
+
+### R-300 Testcase structure, randomization and self-checking
+MUST describe how a testcase is structured and written so that it reuses the scenario library: the base test and the phases every test follows, the reusable sequences or tasks and their parameters, the constraint and seed policy (every random value drawn from one seed that the log prints and the replay command accepts), and the self-checking rule (every expected value is compared by a checker or a check call during the run, never by comparing a log or a waveform after it).
+- Why: a test that hides its own random choices cannot be replayed, and a test that only prints values passes whatever the DUT does.
+- Check: `scripts/vlsit_dv_spec_check.py` fails when section 7.8 lacks the seed policy, the replay of a seed or the self-checking rule.
+
+### R-301 Assertion and checker architecture
+MUST design the assertions and checkers as reusable, bind-able units: one checker module or interface per protocol or interface, parameterized and attached with `bind` (or the tool's equivalent) without editing the DUT source, each assertion with an ID traced to a requirement, an explicit reset and disable condition, and a `cover` or hit counter; the regression report gives the hit count of every assertion and checker, and an assertion or checker that was never exercised in the regression is reported as a failure of the regression or as a recorded gap, never as a pass.
+- Why: an assertion that never fires its antecedent passes vacuously, and an assertion written inside the RTL or copied per project cannot be reused or reviewed as a set.
+- Check: `scripts/vlsit_dv_spec_check.py` fails when the checker table of 8.8 has no row, a row without bind target, requirement or hit-count method, or when 8.8 does not state the rule for unexercised checkers.
+
+### R-302 Scoreboard and reference model
+MUST specify every scoreboard and reference model: the transactions it compares, where each side is sampled, the matching key and the ordering rule (in order, out of order by key, or associative), how expected values are produced (independent model, prediction or table), the end-of-test check that every queue is empty and every expected item was matched, and the error count that the pass rule reads.
+- Why: a scoreboard that silently drops unmatched items, or that never checks its queues at the end, reports a pass for a DUT that lost data.
+- Check: `scripts/vlsit_dv_spec_check.py` fails when the table of 8.9 has no row or a row without a matching rule or an end-of-test check.
+
+### R-303 Coverage strategy
+MUST state the coverage strategy before the regression: the metrics (code coverage types, functional covergroups and their bins, assertion cover, requirement coverage), the target of each metric, how coverage of several configurations and seeds is merged, the exclusion and waiver policy with the approver and the file that records each exclusion (R-205), and the tactics for fast closure (test grading and ranking, coverage-directed random, formal proof of unreachable bins, removal of redundant tests from the fast tier).
+- Why: coverage targets set after the results are seen bend to the results, and a merge or an exclusion policy that nobody wrote down makes the reported number impossible to reproduce or trust.
+- Check: `scripts/vlsit_dv_spec_check.py` fails when the metric table of 6.3 has no row or no target, and when 6.3 names no merge method, waiver policy or closure tactic.
+
+### R-304 Regression tiers and branches
+MUST record in the specification the regression tiers of R-217 with their tests, seed counts and time budget, and define the branches that rerun the suite under different conditions where they apply - the RTL branch, the synthesized or gate-level netlist branch, the metastability branch that randomizes synchronizer delays with its own seeds, and any X-propagation, low-power or other variant - each with its command, its seeds and the defects it can expose; a branch that does not apply is listed with the reason.
+- Why: an RTL-only regression with fixed seeds cannot expose synthesis mismatches or clock-domain crossings that fail only when a synchronizer resolves late.
+- Check: `scripts/vlsit_dv_spec_check.py` fails when the tier table of 6.4 has no row with seeds and a budget, or when the branch table of 6.4 does not list the RTL, netlist and metastability branches with a command or a reason.
+
+### R-305 Traceability from requirement to check
+MUST give the traceability from every requirement to the testcases that exercise it, the checks (assertion IDs, scoreboard, check calls) that judge it, the coverage bins that show it was reached and the latest result, generated from `vplan.csv` and the run records rather than typed by hand, with every requirement that has no test, no check or no bin listed as a gap.
+- Why: a requirement that is exercised but never checked, or checked but never reached, looks covered in a test list and is the usual place where a defect escapes.
+- Check: `scripts/vlsit_dv_spec_check.py` fails when the table of 2.6 has no row or no generation command; `scripts/vlsit_verify_plan.py check` reports the missing edges.
+
+## Bug report rules (R-310–R-312)
+
+### R-310 One unified bug report
+MUST record every defect found at any level, by any test, checker, review or tool run, in one bug report, `sim/docs/bug_report.md`, written from `reference/templates/vlsit_bug_report.md.tpl`: an index table with one row per bug and one table per bug with its ID, title, level, testcase, seed, log and line, symptom, root-cause analysis, evidence, classification, severity, proposed action, conclusion and the engineer columns; defects are never kept only as prose sections of a results file, the verification report or the design verification specification, which refer to the bug IDs instead.
+- Why: defects scattered across result notes and review sections are counted twice or not at all, and nobody can see which ones are still waiting for a decision.
+- Check: `scripts/vlsit_bug_report_check.py` fails a bug without a table, an index row or a required field, and an index that disagrees with the bug tables.
+
+### R-311 Bug analysis and evidence
+MUST analyse every bug before proposing an action: the reproduction (test, seed, configuration, exact command and the first failing log line), the expected behaviour with its specification or standard reference, the observed behaviour, the root cause traced to a `file:line` of the RTL, the testbench, the specification or the tool, the evidence (waveform file with signals and time window, probe or assertion output), the classification (RTL defect, specification defect or ambiguity, testbench defect, tool or flow issue, not a defect) with a confidence of fact or inference, and the proposed action with the test that will prove the fix (fail before, pass after).
+- Why: an action proposed without a traced root cause fixes the symptom, and a conclusion without evidence cannot be checked by the engineer who must decide.
+- Check: `scripts/vlsit_bug_report_check.py` fails a bug whose reproduction, root cause, evidence, classification or proposed action is empty, whose classification is outside the list, or whose root cause names no `file:line` while the classification is a defect.
+
+### R-312 Engineer confirmation of each bug
+MUST give every bug the columns `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`; the AI writes `Pending` and never fills the other three; only the named engineer sets the decision to `Fix RTL`, `Update document`, `Ignore (waive)` or `Need more info` with a name and a `YYYY-MM-DD` date; a bug is closed only when the decision is set and its resolution is recorded - the commit and the fail-before and pass-after runs for `Fix RTL`, the document and revision for `Update document`, the waiver ID with its reason and risk for `Ignore (waive)` - and `Need more info` keeps the bug open with the question in the resolution.
+- Why: the AI can analyse a bug but cannot decide whether the RTL, the document or the test is wrong for the product; a decision without a name, a date or a resolution cannot be audited.
+- Check: `scripts/vlsit_bug_report_check.py` fails a decision outside the list, a decision without a name or an ISO date, and a closed bug without its resolution; `--require-confirmation` fails while any bug is `Pending` (sign-off).

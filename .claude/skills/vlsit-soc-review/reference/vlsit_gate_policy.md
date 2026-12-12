@@ -63,3 +63,38 @@ Same severity scale `Critical`, `High`, `Medium`, `Low`; same report name
 `vlsit_<review>_<YYYY-MM-DD>.md`; same finding block with severity, evidence,
 assessment, verdict, fix and why. Two reviews from different gates are then comparable,
 and the gate script works on every one of them.
+
+## 8. Engineer confirmation
+
+The verdict of section 3 is the reviewer's proposal. The decision belongs to the
+engineer, so every report carries one **findings register**: a table with one row per
+finding (and per potential bug where the review has them) and these columns:
+
+| Column | Filled by | Content |
+|---|---|---|
+| ID | reviewer | `F-NN`, `PB-NN` or the tool-violation group ID |
+| Severity | reviewer | `Critical`, `High`, `Medium`, `Low` |
+| Title | reviewer | one line |
+| Evidence | reviewer | `file:line`, log line or report row |
+| Proposed verdict | reviewer | the verdict of section 3 |
+| Engineer Confirmation | engineer | `Pending` until decided, then one value of the review (below) |
+| Engineer | engineer | name of the person who decided |
+| Date | engineer | `YYYY-MM-DD` of the decision |
+| Resolution | engineer | commit, document revision or waiver ID that closes the row |
+
+| Review | Allowed `Engineer Confirmation` values (plus `Pending`) |
+|---|---|
+| Specification | `Update specification`, `Fix RTL`, `Waive`, `Need more info` |
+| Implementation | `Fix RTL`, `Update document`, `Waive`, `Need more info` |
+| SDC and timing | `Fix SDC`, `Fix RTL`, `Waive`, `Need more info` |
+| CDC, RDC | `Fix RTL`, `Fix SDC`, `Waive`, `Need more info` |
+| LEC | `Fix setup`, `Fix RTL`, `Waive`, `Need more info` |
+| SoC | `Fix RTL`, `Update HAS`, `Waive`, `Need more info` |
+| Lint | `Fix RTL`, `Fix lint setup`, `Waive`, `Need more info` |
+
+The AI (or any reviewer who is not the deciding engineer) writes `Pending` and never
+fills the Engineer, Date or Resolution of a row. A decided row without a name or an ISO
+date fails `vlsit_review_report.py check` and `vlsit_review_gate.py metrics`. Pending rows
+are reported, not failed, until sign-off: `--require-confirmation` on either script then
+fails every row still Pending. `Waive` keeps the waiver fields of section 3 (risk, owner,
+invalidation condition); `Need more info` names the question in the Resolution column.

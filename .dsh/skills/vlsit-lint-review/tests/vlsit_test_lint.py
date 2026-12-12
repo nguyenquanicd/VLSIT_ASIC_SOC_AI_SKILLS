@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ---------------------------------------------------------------------------
 # File     : vlsit_test_lint.py
-# Function : End-to-end test of vlsit-lint-review: parsers, log scan, two phases, closure counts, freeze and RTL read-only check
+# Function : End-to-end test of vlsit-lint-review: parsers, log scan, two phases, closure counts, freeze, findings register and RTL read-only check
 # Author   : VLSI Technology
 # GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 # ---------------------------------------------------------------------------
@@ -80,9 +80,20 @@ def fill_phase(report, n):
     start = text.index("<!-- LINT_PHASE %02d START -->" % n)
     head, body = text[:start], text[start:]
     body = re.sub(r"- \*\*Verdict:\*\* <!-- FILL[^>]*-->", "- **Verdict:** real-bug", body)
+    body = body.replace("<!-- FILL: verdict, recommended option -->", "real-bug, option A")
     body = re.sub(r"- \*\*RTL evidence:\*\* <!-- FILL[^>]*-->", "- **RTL evidence:** rtl/demo.sv:13 assigns a 9-bit sum to an 8-bit register.", body)
     body = re.sub(r"<!-- FILL[^>]*-->", "Analysed in the test.", body)
     report.write_text(head + body, encoding="utf-8")
+
+
+def decide(report, row_id, cells):
+    """Write the designer decision cells into one row of the findings register."""
+    lines = report.read_text(encoding="utf-8").split("\n")
+    for i, line in enumerate(lines):
+        if line.startswith("| %s |" % row_id):
+            head = line.split(" | Pending |")[0] if " | Pending |" in line else "|".join(line.split("|")[:6])
+            lines[i] = head.rstrip(" |") + " | " + cells + " |"
+    report.write_text("\n".join(lines), encoding="utf-8")
 
 
 def sha(path):
@@ -174,6 +185,32 @@ def main():
             assert rows[0].endswith("P01,P02") and len(rows) == 1 + 6, rows[0]
             assert sum(1 for r in rows if r.endswith(",new,remaining")) == 3
         test("ledger has one row per violation and one status column per phase", ledger)
+
+        def register():
+            rep = out / "lint_review_report.md"
+            text = rep.read_text(encoding="utf-8")
+            groups = json.loads((out / "phase_01" / "groups.json").read_text(encoding="utf-8"))["groups"]
+            assert all(g["engineer_confirmation"] == "Pending" and g["engineer"] == "" and g["date"] == "" for g in groups)
+            assert "| P01-G01 | " in text and "| Engineer Confirmation | Engineer | Date | Resolution |" in text
+            try:
+                decide(rep, "P01-G01", "Fix RTL | A. Nguyen | 2026-12-12 | rev 2")
+                c, o = run("vlsit_lint_check.py", "check", "--out", out, "--no-freeze")
+                assert c == 0 and "PASS R-011 closed section P01 unchanged" in o and "designer confirmed 1" in o, o
+                decide(rep, "P01-G01", "Fix RTL |  |  | rev 2")
+                c, o = run("vlsit_lint_check.py", "check", "--out", out, "--no-freeze")
+                assert c == 1 and "P01-G01 is decided without the designer name" in o, o
+                decide(rep, "P01-G01", "Fix SDC | A. Nguyen | 2026-12-12 | rev 2")
+                c, o = run("vlsit_lint_check.py", "check", "--out", out, "--no-freeze")
+                assert c == 1 and "is not one of Fix RTL, Fix lint setup, Waive, Need more info" in o, o
+                c, o = run("vlsit_lint_check.py", "check", "--out", out, "--no-freeze", "--require-confirmation")
+                assert c == 1 and "is still Pending" in o, o
+                for row in re.findall(r"(?m)^\| (P0\d-G\d+) \|", rep.read_text(encoding="utf-8")):
+                    decide(rep, row, "Waive | A. Nguyen | 2026-12-12 | waiver W-1")
+                c, o = run("vlsit_lint_check.py", "check", "--out", out, "--no-freeze", "--require-confirmation")
+                assert c == 0 and "pending 0" in o, o
+            finally:
+                rep.write_text(text, encoding="utf-8")
+        test("findings register: decisions in a frozen phase, name, value and --require-confirmation", register)
 
         def frozen():
             rep = out / "lint_review_report.md"

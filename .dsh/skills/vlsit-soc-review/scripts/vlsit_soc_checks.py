@@ -88,6 +88,9 @@ def main():
                                      'signal': net['name'], 'severity': 'Medium',
                                      'detail': '%s limit: %s' % (family, LIMIT[family])})
 
+    for finding in findings:
+        # the engineer decision (gate policy section 8): Pending until a named engineer decides
+        finding.update({'engineer_confirmation': 'Pending', 'engineer': '', 'date': ''})
     document_out = {'schema': 'vlsit-soc-checks/1', 'action': args.action,
                     'findings': findings, 'count': len(findings)}
     Path(args.out).write_text(json.dumps(document_out, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')

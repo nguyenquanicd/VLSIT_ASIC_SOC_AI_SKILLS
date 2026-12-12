@@ -19,7 +19,7 @@ Keywords: MUST and MUST NOT admit no waiver. SHOULD is followed by default and m
 | E. Log review | R-021 .. R-023 | 3 |
 | F. FAIL analysis | R-024 .. R-028 | 5 |
 | G. Report | R-029 .. R-031 | 3 |
-| H. Tools and delivery | R-032 .. R-040 | 9 |
+| H. Tools and delivery | R-032 .. R-041 | 10 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## A. Foundations
@@ -237,3 +237,8 @@ MUST draw the deterministic audit sample with `vlsit_review_gate.py sample`, jud
 MUST analyse in depth at most the first ten findings of each group, aggregate the rest by root cause, and ask the user before analysing more (rule R-003).
 - Why: the deep analysis cost is linear in the findings and its value falls after the first few of a group.
 - Check: the report states how many findings were traced and how many are aggregated.
+
+### R-041 Findings register with engineer confirmation
+MUST put every finding of the report (each configuration risk `C-NN`, each traced fail `F-NN` and each entry of the `findings` list of `lec_data.json`) in one findings register table with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, write `Pending` in `Engineer Confirmation` and leave `Engineer`, `Date` and `Resolution` empty; only the named engineer replaces `Pending` with `Fix setup`, `Fix RTL`, `Waive` or `Need more info` and fills the name, the `YYYY-MM-DD` date and the resolution (commit, document revision or waiver ID). A decided row without the engineer name or an ISO date is invalid, and sign-off requires that no row is `Pending`.
+- Why: the verdict of the review is a proposal; the engineer who owns the design makes the decision, and the register records who decided what and when.
+- Check: `vlsit_review_report.py check` and `vlsit_lec_check.py` fail a finding missing from the register, a value outside the allowed set and a decided row without a name or a `YYYY-MM-DD` date; at sign-off `vlsit_review_report.py check --require-confirmation` and `vlsit_review_gate.py metrics --require-confirmation` fail every row still `Pending`.

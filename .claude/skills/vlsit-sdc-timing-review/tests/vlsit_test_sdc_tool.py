@@ -113,6 +113,7 @@ class Crosscheck(unittest.TestCase):
         kinds = {finding["kind"] for finding in report["findings"]}
         self.assertIn("reset_without_constraint", kinds)
         self.assertIn("clock_pair_without_relationship", kinds)
+        self.assertEqual({finding["engineer_confirmation"] for finding in report["findings"]}, {"Pending"})
 
 
 class Scorecard(unittest.TestCase):
@@ -174,11 +175,21 @@ class ReportCheck(unittest.TestCase):
                         "## 16. Actions / Hành động\n**EN.** x\n**VI.** x",
                         "## 17. Evidence appendix / Phụ lục bằng chứng\n**EN.** x\n**VI.** x",
                         "| ID | Severity | Area | Finding (EN) | Phát hiện (VI) | Locator | Owner |",
-                        "| F-001 | Major | clock_relationships | FACT x | y | section 1.1 | SDC |"]
+                        "| F-001 | Major | clock_relationships | FACT x | y | section 1.1 | SDC |",
+                        "",
+                        REGISTER_HEADER,
+                        "| F-001 | Major | pair relationship | section 1.1 | fix | Pending |  |  |  |"]
             report.write_text("\n".join(chapters), encoding="utf-8")
             code, text = run(SDC_REPORT, report, "--constraints", constraints,
                              "--clock-matrix", matrix, "--out", str(folder / "f.json"))
             self.assertEqual(code, 0, text)
+            self.assertIn("pending 1", text)
+            self.assertEqual(load(folder / "f.json")["findings"][0]["engineer_confirmation"], "Pending")
+            # sign-off: a Pending row fails --require-confirmation
+            code, text = run(SDC_REPORT, report, "--constraints", constraints, "--clock-matrix", matrix,
+                             "--out", str(folder / "f.json"), "--require-confirmation")
+            self.assertEqual(code, 2)
+            self.assertIn("register row F-001 is still waiting for the engineer decision", text)
             # remove the pair row; the check must fail
             matrix.write_text(
                 "Clock or pair,Domain,Relationship,RTL evidence,SDC construct,Line,Status\n"
@@ -188,6 +199,90 @@ class ReportCheck(unittest.TestCase):
                              "--clock-matrix", matrix, "--out", str(folder / "f.json"))
             self.assertEqual(code, 2)
             self.assertIn("clock pair clk_a / clk_b has no constraint matrix row", text)
+
+
+REGISTER_HEADER = ("| ID | Severity | Title | Evidence | Proposed verdict | Engineer Confirmation "
+                   "| Engineer | Date | Resolution |\n|---|---|---|---|---|---|---|---|---|")
+
+
+class FindingsRegister(unittest.TestCase):
+    """R-029: every finding has one register row; only the engineer decides."""
+
+    def report(self, folder, register):
+        chapters = ["## %d. %s\n**EN.** x\n**VI.** x" % (index, name) for index, name in enumerate(
+            ["Executive summary", "Clock definition", "Generated clocks", "Clock relationships",
+             "Timing exceptions", "Input and output delays", "Clock uncertainty", "Reset structure",
+             "CDC structure", "Operating conditions", "Sign-off criteria", "Fix owner",
+             "Proposed SDC patch\n```diff\n+ a\n```", "Actions", "Evidence appendix"], 1)]
+        chapters += ["## 16. Scorecard\n| table |", "## 17. Constraint matrix\n| table |",
+                     "| ID | Severity | Area | Finding (EN) | Phát hiện (VI) | Locator | Owner |",
+                     "| F-001 | Major | clock_relationships | FACT x | y | section 1.1 | SDC |", ""]
+        path = Path(folder) / "REVIEW_SDC.md"
+        path.write_text("\n".join(chapters + register), encoding="utf-8")
+        return path
+
+    def check(self, folder, register, *extra):
+        return run(SDC_REPORT, self.report(folder, register), "--out", str(Path(folder) / "f.json"), *extra)
+
+    def test_decided_row_with_engineer_and_date_passes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            code, text = self.check(folder, [REGISTER_HEADER,
+                "| F-001 | Major | t | section 1.1 | fix | Fix SDC | A. Nguyen | 2026-12-01 | rev 3 |"],
+                "--require-confirmation")
+            self.assertEqual(code, 0, text)
+            finding = load(Path(folder) / "f.json")["findings"][0]
+            self.assertEqual((finding["engineer_confirmation"], finding["engineer"], finding["date"]),
+                             ("Fix SDC", "A. Nguyen", "2026-12-01"))
+
+    def test_missing_register_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            code, text = self.check(folder, [])
+            self.assertEqual(code, 2)
+            self.assertIn("no findings register", text)
+
+    def test_decided_row_without_engineer_or_date_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            code, text = self.check(folder, [REGISTER_HEADER,
+                "| F-001 | Major | t | section 1.1 | fix | Waive |  | 01/12/2026 |  |"])
+            self.assertEqual(code, 2)
+            self.assertIn("without the engineer name", text)
+            self.assertIn("without a YYYY-MM-DD date", text)
+
+    def test_value_outside_the_sdc_set_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            code, text = self.check(folder, [REGISTER_HEADER,
+                "| F-001 | Major | t | section 1.1 | fix | Update document | A. Nguyen | 2026-12-01 | x |"])
+            self.assertEqual(code, 2)
+            self.assertIn("is not one of Fix SDC, Fix RTL, Waive, Need more info", text)
+
+    def test_finding_missing_from_register_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            code, text = self.check(folder, [REGISTER_HEADER,
+                "| F-002 | Major | t | section 1.1 | fix | Pending |  |  |  |"])
+            self.assertEqual(code, 2)
+            self.assertIn("F-001 is not listed in the findings register", text)
+
+    def test_scorecard_decided_finding_needs_date(self):
+        with tempfile.TemporaryDirectory() as folder:
+            card = Path(folder) / "s.json"
+            finding = {"id": "F-001", "area": "clock_definition", "severity": "Major", "label": "FACT",
+                       "locator": "line 3", "title": "t", "engineer_confirmation": "Fix SDC",
+                       "engineer": "A. Nguyen"}
+            card.write_text(json.dumps({"areas": [{"id": "clock_definition", "score": 3,
+                                                   "justification": "ok"}], "findings": [finding]}),
+                            encoding="utf-8")
+            code, text = run(SDC_SCORE, card)
+            self.assertEqual(code, 2)
+            self.assertIn("without a YYYY-MM-DD date", text)
+            finding.update({"engineer_confirmation": "Pending", "engineer": ""})
+            card.write_text(json.dumps({"areas": [{"id": "clock_definition", "score": 3,
+                                                   "justification": "ok"}], "findings": [finding]}),
+                            encoding="utf-8")
+            code, text = run(SDC_SCORE, card)
+            self.assertEqual(code, 0, text)
+            code, text = run(SDC_SCORE, card, "--require-confirmation")
+            self.assertEqual(code, 2)
+            self.assertIn("still waiting for the engineer decision", text)
 
 
 if __name__ == "__main__":

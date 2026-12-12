@@ -31,6 +31,18 @@ nhất.
 |---|---|---|---|---|---|---|
 | F-001 | Blocker | clock_relationships | ... | ... | §17.1 | SDC |
 
+### 1.2 Findings register / Sổ xác nhận phát hiện
+
+**EN.** One row per finding (rule R-029). The reviewer fills the first five columns and writes
+`Pending`; the engineer replaces it with `Fix SDC`, `Fix RTL`, `Waive` or `Need more info` and fills Engineer, Date and Resolution.
+
+**VI.** Mỗi phát hiện một dòng. Người review điền năm cột đầu và ghi `Pending`; kỹ sư thay bằng
+quyết định của mình và điền Engineer, Date và Resolution.
+
+| ID | Severity | Title | Evidence | Proposed verdict | Engineer Confirmation | Engineer | Date | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| F-001 | Blocker | ... | SDC line 58 | fix | Pending |  |  |  |
+
 ## 2. Scorecard / Bảng điểm
 
 Table rendered by `scripts/vlsit_scorecard.py`. Follow it with two or three sentences that explain
@@ -170,3 +182,24 @@ dưới đây. `Status` là `match`, `mismatch`, `not constrained` hoặc `verif
 4. A chapter with no finding still gets its English and Vietnamese paragraph and the score the
    scorecard gives it; an empty chapter is a defect of the review.
 5. The appendix must list what was not assessed. A silent gap reads as a pass.
+
+## Findings register fields
+
+Every report carries one findings register (rule R-029, gate policy section 8): one row per
+finding (`F-NNN`) of the report. `vlsit_report_check.py` and `vlsit_review_report.py check` fail a missing row, a value
+outside the set and a decided row without a name or an ISO date; at sign-off run both with
+`--require-confirmation`, which also fails every row still `Pending`.
+
+| Column | Filled by | Content |
+|---|---|---|
+| ID | reviewer | the finding ID as written in the chapter |
+| Severity | reviewer | the severity of the finding |
+| Title | reviewer | one line |
+| Evidence | reviewer | the locator: section, `file:line`, log line or report row |
+| Proposed verdict | reviewer | `fix`, `waive` or `none` |
+| Engineer Confirmation | engineer | `Pending` (written by the reviewer) until decided, then `Fix SDC`, `Fix RTL`, `Waive` or `Need more info` |
+| Engineer | engineer | the name of the person who decided; empty while `Pending` |
+| Date | engineer | the decision date as `YYYY-MM-DD`; empty while `Pending` |
+| Resolution | engineer | the commit, document revision or waiver ID that closes the row; for `Need more info`, the question |
+
+The reviewer, human or AI, never fills Engineer, Date or Resolution.

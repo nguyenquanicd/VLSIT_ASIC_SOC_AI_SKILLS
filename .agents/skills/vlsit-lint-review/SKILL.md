@@ -24,11 +24,11 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 5. Run lint (rules: R-007, R-008)
 - [ ] 6. Scan the logs (rules: R-010)
 - [ ] 7. Parse and track (rules: R-021, R-012, R-013)
-- [ ] 8. Group, read the RTL, write the skeleton (rules: R-017, R-014)
-- [ ] 9. Analyse every group (rules: R-015, R-019, R-016, R-018, R-002)
-- [ ] 10. Check and freeze the phase (rules: R-022)
-- [ ] 11. Hand the phase to the designer (rules: R-023)
-- [ ] 12. Verify against the rules (rules: R-002, R-010, R-011, R-013 to R-016)
+- [ ] 8. Group, read the RTL, write the skeleton (rules: R-017, R-014, R-024)
+- [ ] 9. Analyse every group (rules: R-015, R-019, R-016, R-018, R-024, R-002)
+- [ ] 10. Check and freeze the phase (rules: R-022, R-024)
+- [ ] 11. Hand the phase to the designer (rules: R-023, R-024)
+- [ ] 12. Verify against the rules (rules: R-002, R-010, R-011, R-013 to R-016, R-024)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -103,11 +103,11 @@ When `auto` does not recognize the report, pass `--tool <name>`; for an unknown 
 <python> "<skill folder>/scripts/vlsit_lint_phase.py" skeleton --out <out>
 ```
 
-Read `phase_NN/excerpts.md` (R-017). Merge groups that share one root cause before the skeleton (R-014). `skeleton` appends the phase section with generated tables and `FILL` markers, and refreshes the overview table.
+Read `phase_NN/excerpts.md` (R-017). Merge groups that share one root cause before the skeleton (R-014). `skeleton` appends the phase section with generated tables and `FILL` markers, and refreshes the overview table. Section `.5` opens with the findings register: one row per group with `Engineer Confirmation` set to `Pending` and empty `Engineer`, `Date` and `Resolution` cells (R-024).
 
 ### 9. Analyse every group
 
-Read [reference/vlsit_lint_analysis_guide.md](reference/vlsit_lint_analysis_guide.md). Replace every `FILL` marker (R-015): the log assessment, the closure assessment of the previous phase, and for each group, in the script order (R-019), the verdict, explanation, RTL evidence with `file:line`, at least two options, the recommendation and the risk (R-016). Cite the rule of [reference/VLSIT_RTL_Design_Rule.md](reference/VLSIT_RTL_Design_Rule.md) that applies. Write waivers only as options (R-018), and put every open question with options in section `.6`. Do not edit the generated tables, and do not touch the RTL (R-002).
+Read [reference/vlsit_lint_analysis_guide.md](reference/vlsit_lint_analysis_guide.md). Replace every `FILL` marker (R-015): the log assessment, the closure assessment of the previous phase, and for each group, in the script order (R-019), the verdict, explanation, RTL evidence with `file:line`, at least two options, the recommendation and the risk (R-016). Cite the rule of [reference/VLSIT_RTL_Design_Rule.md](reference/VLSIT_RTL_Design_Rule.md) that applies. Write waivers only as options (R-018), and put every open question with options in section `.6`. Fill the `Proposed verdict` cell of each register row with the verdict and the recommended option; never fill `Engineer Confirmation`, `Engineer`, `Date` or `Resolution` (R-024). Do not edit the other generated tables, and do not touch the RTL (R-002).
 
 ### 10. Check and freeze the phase
 
@@ -115,15 +115,15 @@ Read [reference/vlsit_lint_analysis_guide.md](reference/vlsit_lint_analysis_guid
 <python> "<skill folder>/scripts/vlsit_lint_check.py" check --out <out>
 ```
 
-Fix every FAIL and run it again until `RESULT: PASS` (R-022). PASS freezes the phase section; the next `open` refuses if the section changes afterwards.
+Fix every FAIL and run it again until `RESULT: PASS` (R-022). PASS freezes the phase section; the next `open` refuses if the section changes afterwards, except the four designer columns of the findings register, which stay editable (R-024).
 
 ### 11. Hand the phase to the designer
 
-Tell the user (R-023): the report path, the counts of this phase and the trend, the groups to fix first, the open questions, and that the review continues when the designer submits revised RTL. When the designer returns with revised RTL, go back to step 4.
+Tell the user (R-023): the report path, the counts of this phase and the trend, the groups to fix first, the open questions, and that the review continues when the designer submits revised RTL. Ask the designer to decide every register row (`Fix RTL`, `Fix lint setup`, `Waive`, `Need more info`) with their name and the date (R-024). When the designer returns with revised RTL, go back to step 4. At lint sign-off run `vlsit_lint_check.py check --out <out> --require-confirmation`, which fails while any row of any phase is still `Pending`.
 
 ### 12. Verify against the rules
 
-Check the result against every rule ID in [rule.md](rule.md). The checks named in `vlsit_lint_check.py` cover R-002, R-010, R-011, R-013 to R-016; inspect the rest by hand. Report which rules were verified and how, and say plainly what could not be verified (for example a parser that has not yet met a real report of that tool version).
+Check the result against every rule ID in [rule.md](rule.md). The checks named in `vlsit_lint_check.py` cover R-002, R-010, R-011, R-013 to R-016 and R-024; inspect the rest by hand. Report which rules were verified and how, and say plainly what could not be verified (for example a parser that has not yet met a real report of that tool version).
 
 ## Reference
 
@@ -156,7 +156,7 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 
 Everything is written in the output folder chosen by the user:
 
-- `lint_review_report.md` - the report: an overview with the violation count per phase, then one frozen section per phase (run record, log analysis, statistics, closure of the previous phase, analysis by group, questions, phase status).
+- `lint_review_report.md` - the report: an overview with the violation count per phase, then one frozen section per phase (run record, log analysis, statistics, closure of the previous phase, findings register and analysis by group, questions, phase status).
 - `lint_violations.csv` - the ledger: one row per violation with its ID, rule, location, group and one status column per phase.
 - `lint_state.json` - phases, RTL fingerprints and closure records.
 - `phase_NN/` - command, `run.log`, `run.json`, `log_scan.json`, `violations.json`, `stats.json`, `groups.json`, `excerpts.md`.

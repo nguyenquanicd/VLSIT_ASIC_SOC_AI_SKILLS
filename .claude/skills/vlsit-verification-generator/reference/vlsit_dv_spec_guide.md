@@ -13,7 +13,9 @@
 
 Read this file at step 5b and again at step 8b. It explains how to write each section of
 `sim/docs/00_plan/dv_spec.md` from `templates/vlsit_dv_spec.md.tpl` so that a human verification
-engineer can review and approve it. Rules R-248, R-249, R-287 and R-290 to R-296 are the authority.
+engineer can review and approve it. Rules R-248, R-249, R-287 and R-290 to R-305 are the authority.
+It is the one narrative document of the environment (R-297); defects are written in the separate
+bug report `sim/docs/bug_report.md` (R-310 to R-312) and referred to here by bug ID.
 A complete as-built example is [examples/vlsit_can_fd_dv_spec_example.md](examples/vlsit_can_fd_dv_spec_example.md)
 (CAN FD controller, version 0.1 of 2026-12-04); the section numbers of the example are given in
 brackets below.
@@ -78,6 +80,13 @@ These rules apply to every section; they are what makes the document reviewable.
 - **1.3 References:** a key per document, with its revision and the sections used. Later text cites
   the key ("HDS 15.5", "ISO 7.3.2").
 - **1.4 Abbreviations:** every abbreviation and ID prefix used in the document (REQ-, TEST-, DEC-).
+- **1.5 DUT boundary (R-298):** the top module and the parameter values of each configuration, the
+  submodules that are part of the DUT, the blocks the environment replaces with models, and the
+  clocks and resets at the boundary with their release order.
+- **1.6 Superseded documents (R-297):** when the IP already has verification documents written
+  separately (a test plan narrative, result notes, a coverage plan, defect sections in a results
+  file), fold their content into this document and list each file with the section that replaces
+  it. Write "None" when there is none. Do not keep two current narratives of one environment.
 
 ### 2. Verification strategy [example: 2]
 
@@ -141,6 +150,16 @@ keeps this section unchanged as the record of the decision.
 - **4.4 Configuration:** every knob, macro, define and plusarg with its type, range, default,
   where it is set and its effect.
 - **4.5 Directory layout:** the `sim/` tree.
+- **4.6 Interfaces and signals (R-298):** one row per signal group between the environment and the
+  DUT, and between environment components: every signal with its width, the direction seen from the
+  DUT, the clock, the reset with its polarity, the protocol and revision, the component that drives
+  it and the components that observe it. A wrong clock or reset on a checker compiles and passes;
+  this table is where the reviewer catches it.
+- **4.7 Build flow (R-299):** the environment must build alone. List per configuration the filelists
+  inside `sim/`, the simulator, the one command that builds and runs a test from a clean checkout
+  and the output folder. Every path is relative to one root variable. Never point into a scratch,
+  temporary or personal folder, or into the build output of another project; the script rejects
+  absolute and home paths in this table.
 
 ### 5. Component description [example: 4]
 
@@ -161,6 +180,21 @@ The stimulus layering, the directed, random and fault-injection mix, the model c
 share, reset handling, end of test and error-injection hooks; then the reuse mechanisms and the
 table of tests that needed an environment change and where the change went.
 
+- **6.3 Coverage strategy (R-303):** written before the regression, so that the targets do not
+  bend to the results. One row per metric with its target, how it is measured and what it is merged
+  over (every configuration and seed). Then three bullets: the merge command and where the merged
+  database lives; the exclusion and waiver policy (who approves, which file records it, R-205);
+  the fast-closure tactics - grade and rank the tests and keep only the tests that add bins in the
+  fast tier, steer the random constraints at the holes, prove unreachable bins formally instead of
+  simulating longer.
+- **6.4 Regression and branches (R-304):** a tier table (smoke, nightly, full) with tests, seeds per
+  test, time budget and trigger; and a branch table with one row each for the RTL branch, the
+  netlist branch (synthesized or gate level: synthesis and simulation mismatches, missing resets,
+  X from uninitialized flops) and the metastability branch (randomized synchronizer delay with its
+  own seeds: crossings that fail only when a synchronizer resolves late), plus X-propagation,
+  low-power or other variants. A branch that does not apply stays in the table with "no" and the
+  reason.
+
 ### 7. How to write a test [example: 5]
 
 - **7.1 File template:** a complete, copyable file with the header fields of R-281 (purpose,
@@ -175,6 +209,11 @@ table of tests that needed an environment change and where the change went.
 - **7.6 Running a test:** one command per code block, what the runner prints, where the run folder
   goes, the environment variables.
 - **7.7 Review checklist:** the questions a reviewer answers for a new or changed test.
+- **7.8 Testcase structure, randomization and self-checking (R-300):** the phases every test
+  follows; the reusable sequence or task library a test composes; the seed policy (one seed per
+  run, printed as `SEED=N` and accepted by the run command) and the command that replays a seed;
+  and the self-checking rule (every expected value compared during the run, never by reading a log
+  or waveform afterwards).
 
 ### 8. How correctness is ensured [example: 6]
 
@@ -193,6 +232,17 @@ This is the section the approver reads most carefully.
 - **8.5 Evidence and reproducibility:** what each run keeps and the known limits of the records.
 - **8.6 Fail-before / pass-after:** the evidence levels used for bug fixes and their counts.
 - **8.7 Residual risk:** what can still escape; one bullet per risk.
+- **8.8 Assertions and checkers (R-301):** one checker module or interface per protocol or
+  interface, parameterized and attached with `bind`, so it is reused in the block and SoC
+  environments and on other IPs without touching the RTL. One row per checker with its bind target,
+  parameters, assertion IDs, the requirements they judge, the reset and disable condition and how
+  hits are counted (a `cover property` per assertion and a summary at the end of the test). State
+  the rule for an assertion that never fired its antecedent in the regression: it fails the
+  regression or is listed in 12.2 as a gap; it is never a pass.
+- **8.9 Scoreboard and reference model (R-302):** one row per scoreboard or model: the transaction,
+  the expected side and its source, the actual side and its sample point, the matching rule (in
+  order, out of order by key, associative), the end-of-test check (queues empty, every expected item
+  matched) and the error counter the pass rule reads.
 
 ### 9. Test inventory [example: 7]
 
@@ -253,6 +303,14 @@ the disposition in section 14.
 | 15 | Are the recommendations ordered by risk, each with an owner? | 13 |
 | 16 | Do the environment and testbench structure figures exist, with real names, labelled connections, active and passive blocks marked and a legend? | 4.1 |
 | 17 | Does every component of section 5 appear in a figure, and every block of a figure in section 5 or the file map? | 4.1, 5 |
+| 18 | Is this the only narrative document of the environment, with every earlier one listed as superseded? | 1.6 |
+| 19 | Does every interface list its signals with width, direction, clock and reset? | 1.5, 4.6 |
+| 20 | Can the environment be built from a clean checkout with the one command of each configuration, without any scratch or personal path? | 4.7 |
+| 21 | Is every checker bind-able and reusable, with hit counting, and is an unexercised checker treated as a failure or a gap? | 8.8 |
+| 22 | Does every scoreboard check at the end of the test that nothing is left unmatched? | 8.9 |
+| 23 | Are the coverage targets, merge, waiver policy and closure tactics written before the results? | 6.3 |
+| 24 | Do the netlist and metastability branches run, or is the reason they do not apply stated? | 6.4 |
+| 25 | Does the traceability table come from the vplan, and is every requirement without a test, check or bin listed? | 2.6 |
 
 ## 6. Check with the script
 
@@ -268,5 +326,7 @@ The script checks the structure, the placeholders, the options and the recorded 
 environment and testbench structure figures with their legend, diagram source and component names, the oracle
 table and its "cannot detect" column, the test template and the review checklist, and, for the
 as-built issue, that the inventory, results, coverage and gaps sections are filled and that the
-results cite their sources. It cannot judge whether the content is true; that is the approver's job
-with the checklist above.
+results cite their sources; the boundary and interface tables, the build flow without local
+paths, the seed and self-checking policy, the checker, scoreboard, coverage, regression-branch and
+traceability tables (R-297 to R-305). It cannot judge whether the content is true; that is the
+approver's job with the checklist above.

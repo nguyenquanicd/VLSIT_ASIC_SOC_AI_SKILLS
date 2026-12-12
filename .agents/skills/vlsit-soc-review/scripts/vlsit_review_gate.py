@@ -10,7 +10,11 @@
 Purpose : turn the seven review methods into one command: the gate either passes or
           names the finding that blocks it, the audit sample is deterministic, and the
           findings are grouped by cause rather than by report line.
-Usage   : vlsit_review_gate.py metrics findings.json [--waiver-budget 10] [--min-sampling 0.1] --out gate.json
+          Every finding carries the engineer decision (gate policy section 8):
+          `engineer_confirmation` (Pending until a named engineer decides), `engineer`
+          and `date`. A decision without a name or a YYYY-MM-DD date fails the gate;
+          --require-confirmation also fails while any finding is Pending (sign-off).
+Usage   : vlsit_review_gate.py metrics findings.json [--waiver-budget 10] [--min-sampling 0.1] [--require-confirmation] --out gate.json
           vlsit_review_gate.py sample  findings.json [--ratio 0.1] --out audit.json
           vlsit_review_gate.py group   findings.json --out grouped.json
 Output  : the JSON file and a table.
@@ -20,11 +24,17 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
 SEVERITIES = ('Critical', 'High', 'Medium', 'Low')
 VERDICTS = ('fix RTL', 'fix SDC', 'fix HAS', 'waive', 'not a defect', 'accepted risk')
+PENDING = 'Pending'
+# Values an engineer may write in `engineer_confirmation`, across every review skill.
+CONFIRMATIONS = ('Fix RTL', 'Fix SDC', 'Fix setup', 'Fix lint setup', 'Update document',
+                 'Update specification', 'Update HAS', 'Waive', 'Need more info')
+ISO_DATE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 
 
 SEVERITY_MAP = {'Error': 'High', 'Warning': 'Medium', 'Info': 'Low'}
@@ -47,6 +57,8 @@ def adapt(document, kind):
                         'evidence': '%s:%s' % (item.get('file', ''), item.get('line', '')),
                         'owner': item.get('waiver_owner', '') if waived else '',
                         'invalidation': item.get('waiver_invalidation', '') if waived else '',
+                        'engineer_confirmation': item.get('engineer_confirmation', PENDING),
+                        'engineer': item.get('engineer', ''), 'date': item.get('date', ''),
                         'traced': False})
         return out
     return document.get('findings', [])
@@ -63,7 +75,37 @@ def key_of(finding):
     return finding.get('root_cause') or finding.get('evidence') or finding.get('id', '')
 
 
-def metrics(findings, budget, min_sampling):
+def confirmation(findings, require):
+    """Return (confirmed, pending, reasons) for the engineer decisions."""
+    allowed = {value.lower() for value in CONFIRMATIONS}
+    confirmed, pending, bad_value, no_name, no_date = 0, [], [], [], []
+    for item in findings:
+        decision = str(item.get('engineer_confirmation') or PENDING).strip()
+        if decision.lower() == PENDING.lower():
+            pending.append(str(item.get('id')))
+            continue
+        if decision.lower() not in allowed:
+            bad_value.append('%s=%s' % (item.get('id'), decision))
+            continue
+        confirmed += 1
+        if not str(item.get('engineer') or '').strip():
+            no_name.append(str(item.get('id')))
+        if not ISO_DATE.match(str(item.get('date') or '')):
+            no_date.append(str(item.get('id')))
+    reasons = []
+    if bad_value:
+        reasons.append('%d engineer confirmation(s) outside %s or %s: %s'
+                       % (len(bad_value), ', '.join(CONFIRMATIONS), PENDING, ', '.join(bad_value[:5])))
+    if no_name:
+        reasons.append('%d engineer decision(s) without the engineer name: %s' % (len(no_name), ', '.join(no_name[:5])))
+    if no_date:
+        reasons.append('%d engineer decision(s) without a YYYY-MM-DD date: %s' % (len(no_date), ', '.join(no_date[:5])))
+    if require and pending:
+        reasons.append('%d finding(s) still Pending the engineer decision: %s' % (len(pending), ', '.join(pending[:5])))
+    return confirmed, len(pending), reasons
+
+
+def metrics(findings, budget, min_sampling, require_confirmation=False):
     counts = {level: sum(1 for item in findings if item.get('severity') == level) for level in SEVERITIES}
     waived = [item for item in findings if item.get('verdict') == 'waive']
     fixed = [item for item in findings if item.get('verdict', '').startswith('fix')]
@@ -90,8 +132,12 @@ def metrics(findings, budget, min_sampling):
         reasons.append('%d waiver(s) without an owner' % len(missing_owner))
     if missing_invalidation:
         reasons.append('%d waiver(s) without an invalidation condition' % len(missing_invalidation))
+    confirmed, pending, confirm_reasons = confirmation(findings, require_confirmation)
+    reasons += confirm_reasons
     status = 'FAIL' if reasons else 'PASS'
     warnings = []
+    if pending and not require_confirmation:
+        warnings.append('%d finding(s) wait for the engineer decision (Pending)' % pending)
     if sampling < min_sampling:
         warnings.append('sampling %.0f%% is below the %.0f%% policy'
                         % (sampling * 100, min_sampling * 100))
@@ -100,7 +146,8 @@ def metrics(findings, budget, min_sampling):
             'fixed': len(fixed), 'waiver_budget': budget,
             'waiver_usage': ('%d/%d' % (len(waived), budget)),
             'open_critical': len(open_critical), 'sampling': round(sampling, 3),
-            'closure_rate': round(closure, 3)}
+            'closure_rate': round(closure, 3),
+            'engineer_confirmed': confirmed, 'pending_confirmation': pending}
 
 
 def sample(findings, ratio):
@@ -135,6 +182,8 @@ def main():
     m.add_argument('--from', dest='source', default='auto', choices=('auto', 'canonical', 'rdc', 'cdc', 'soc', 'lec'))
     m.add_argument('--waiver-budget', type=int, default=10)
     m.add_argument('--min-sampling', type=float, default=0.1)
+    m.add_argument('--require-confirmation', action='store_true',
+                   help='fail while any finding is Pending the engineer decision (sign-off)')
     m.add_argument('--out', required=True)
     s = sub.add_parser('sample')
     s.add_argument('findings')
@@ -153,13 +202,14 @@ def main():
     document, findings = load(path, getattr(args, 'source', 'auto'))
 
     if args.action == 'metrics':
-        result = metrics(findings, args.waiver_budget, args.min_sampling)
+        result = metrics(findings, args.waiver_budget, args.min_sampling, args.require_confirmation)
         Path(args.out).write_text(json.dumps(result, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
         print('%-10s %s' % ('gate', result['status']))
         for level in SEVERITIES:
             print('%-10s %d' % (level, result['counts'][level]))
         print('waivers   %s, closure %.0f%%, sampling %.0f%%'
               % (result['waiver_usage'], result['closure_rate'] * 100, result['sampling'] * 100))
+        print('engineer  confirmed %d, pending %d' % (result['engineer_confirmed'], result['pending_confirmation']))
         for reason in result['reasons']:
             print('ERROR: %s' % reason)
         for warning in result['warnings']:

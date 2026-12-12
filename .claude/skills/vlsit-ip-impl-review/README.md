@@ -37,6 +37,12 @@ requirement→RTL→test và kết luận.
 
 **VI** — Review được chia thành các mục đánh số (`RI-NN`): mỗi chức năng, FSM, interface, nhóm CSR, counter, reset và dải parameter là một mục, phủ mọi requirement của consistency matrix. Với từng mục, skill mở mọi đoạn RTL liên quan (always block, assign, instance), dẫn `<file>.sv:<line>`, và viết phân tích từng bước code làm gì khi reset, trong luồng bình thường, khi back-pressure, khi có sự kiện đồng thời, ở giá trị biên và trên đường lỗi, rút ra từ chính code rồi so với đặc tả. Sau đó skill tìm bug tiềm tàng theo nhóm: FSM, handshake, counter và tràn, độ rộng và dấu, FIFO, race CSR, reset, clock crossing, logic tổ hợp, parameter và xử lý lỗi. Báo cáo cuối `vlsit_impl_<date>.md` có mục "Review items" và mục "Potential bugs"; mỗi bug tiềm tàng (`PB-NN`) nêu vị trí RTL, kịch bản kích hoạt, hành vi, hành vi đúng, ảnh hưởng, mức độ, `FACT` hay `INFERENCE`, và test, assertion hoặc formal property để xác nhận (R-030 đến R-033, kiểm bằng `vlsit_review_report.py check`).
 
+## Engineer confirmation / Xác nhận của kỹ sư
+
+**EN** — Every report carries one findings register with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, one row per finding and potential bug. The AI writes `Pending` and never fills the last three columns; the engineer decides each row with `Fix RTL`, `Update document`, `Waive` or `Need more info` and fills the name, the `YYYY-MM-DD` date and the resolution. The checkers fail a missing row and a decided row without a name or date, and with `--require-confirmation` at sign-off they fail every row still `Pending` (R-034).
+
+**VI** — Mỗi báo cáo có một bảng findings register với các cột `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` và `Resolution`, mỗi phát hiện và bug tiềm tàng một dòng. AI ghi `Pending` và không bao giờ điền ba cột cuối; kỹ sư quyết định từng dòng bằng `Fix RTL`, `Update document`, `Waive` hoặc `Need more info` và điền tên, ngày `YYYY-MM-DD` và cách xử lý. Script kiểm tra báo lỗi khi thiếu dòng hoặc dòng đã quyết định mà thiếu tên hay ngày, và với `--require-confirmation` khi sign-off thì báo lỗi mọi dòng còn `Pending` (R-034).
+
 ## Requirement
 
 **EN** — Python 3.8 or later, standard library only. Optional Verilator, slang, Yosys or Icarus

@@ -147,6 +147,9 @@ def main():
     args = parser.parse_args()
     commands, dont_verify, constants, mapping, black_boxes = parse_setup(args.setup)
     risks = risks_of(dont_verify, constants, black_boxes)
+    # every risk starts Pending: only the named engineer decides it (rule R-041)
+    for risk in risks:
+        risk.update({'engineer_confirmation': 'Pending', 'engineer': '', 'date': ''})
     config = {'tool': 'formality', 'setup': Path(args.setup).name, 'svf': '',
               'commands': commands, 'dont_verify': dont_verify, 'constants': constants,
               'mapping': mapping, 'black_boxes': black_boxes, 'risks': risks,

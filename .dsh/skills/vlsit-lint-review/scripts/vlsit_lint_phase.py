@@ -26,7 +26,8 @@ Actions:
                                                          write stats.json, groups.json and the ledger
   regroup   --out DIR --merge G03 G07 [--title TEXT]   merge groups that share one root cause
   excerpts  --out DIR [--context 6] [--per-group 3]      write phase_NN/excerpts.md (RTL around violations)
-  skeleton  --out DIR [--force]                          append the phase section with FILL markers and
+  skeleton  --out DIR [--force]                          append the phase section with FILL markers and the
+                                                         findings register (engineer columns Pending), and
                                                          regenerate the overview/trend block
 
 Exit codes: 0 success, 1 error, 6 refused (for example: RTL unchanged, previous
@@ -56,6 +57,13 @@ REPORT = "lint_review_report.md"
 TREND_START, TREND_END = "<!-- LINT_TREND START -->", "<!-- LINT_TREND END -->"
 VERDICTS = ("real-bug", "mismatch-risk", "intent-ok", "style", "setup-or-false-positive", "needs-designer-input")
 MAX_ROWS = 25
+# Engineer decision on each group (rule R-024): the skill writes PENDING; only the named
+# designer replaces it with one of CONFIRMATIONS and fills Engineer, Date and Resolution.
+PENDING = "Pending"
+CONFIRMATIONS = ("Fix RTL", "Fix lint setup", "Waive", "Need more info")
+REGISTER_COLUMNS = ("ID", "Severity", "Title", "Evidence", "Proposed verdict",
+                    "Engineer Confirmation", "Engineer", "Date", "Resolution")
+ENGINEER_COLUMNS = ("Engineer Confirmation", "Engineer", "Date", "Resolution")
 
 
 def now():
@@ -91,6 +99,46 @@ def sha_file(path):
 
 def sha_text(text):
     return hashlib.sha256(text.replace("\r\n", "\n").encode("utf-8")).hexdigest()
+
+
+def table_cells(line):
+    """Split one Markdown table row into stripped cells, keeping escaped pipes."""
+    return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+
+
+def register_table(section):
+    """Return (header, [(line index, cells)]) of the findings register of a phase section."""
+    lines = section.split("\n")
+    for i, line in enumerate(lines):
+        if line.strip().startswith("|") and "engineer confirmation" in line.lower():
+            header = table_cells(line)
+            rows = []
+            for j in range(i + 1, len(lines)):
+                if not lines[j].strip().startswith("|"):
+                    break
+                cells = table_cells(lines[j])
+                if all(re.fullmatch(r":?-{3,}:?", c) for c in cells if c):
+                    continue
+                rows.append((j, cells + [""] * (len(header) - len(cells))))
+            return header, rows
+    return [], []
+
+
+def section_sha(section):
+    """Hash of a phase section without the engineer columns of its findings register, so
+    the designer can record a decision in a frozen section (rule R-011, rule R-024)."""
+    header, rows = register_table(section)
+    if not header:
+        return sha_text(section)
+    lines = section.replace("\r\n", "\n").split("\n")
+    lower = [h.lower() for h in header]
+    mask = [lower.index(c.lower()) for c in ENGINEER_COLUMNS if c.lower() in lower]
+    for j, cells in rows:
+        cells = list(cells)
+        for k in mask:
+            cells[k] = ""
+        lines[j] = "| " + " | ".join(cells) + " |"
+    return sha_text("\n".join(lines))
 
 
 # ------------------------------------------------------------ RTL files --
@@ -243,7 +291,7 @@ def action_open(args):
             return 6
         text = (out / REPORT).read_text(encoding="utf-8")
         sec = section_text(text, cur["n"])
-        if sec is None or sha_text(sec) != cur.get("section_sha"):
+        if sec is None or section_sha(sec) != cur.get("section_sha"):
             print("REFUSED: the %s section changed after it was checked; run vlsit_lint_check.py again" % pname(cur["n"]))
             return 6
         if combined == cur["rtl_sha"] and not args.reason:
@@ -331,7 +379,8 @@ def action_track(args):
             v["group"] = gid
         glist.append({"id": gid, "rule": g[0]["rule"], "file": g[0]["file"],
                       "severity": min((x["severity"] for x in g), key=SEV_RANK.get),
-                      "vids": [x["vid"] for x in g], "title": ""})
+                      "vids": [x["vid"] for x in g], "title": "",
+                      "engineer_confirmation": PENDING, "engineer": "", "date": ""})
     vid_group = {v["vid"]: v["group"] for v in viols}
     for r in rows:
         if r["vid"] in vid_group:
@@ -571,6 +620,17 @@ def skeleton_text(out, st, ph):
     L += ["### %s.5 Analysis by violation group" % col, ""]
     if not groups:
         L += ["No violation in this phase.", ""]
+    else:
+        L += ["Findings register (R-024): one row per group. The skill writes `%s`; the designer replaces it with "
+              "%s, and fills Engineer, Date (YYYY-MM-DD) and Resolution (commit, waiver text or setup change)."
+              % (PENDING, ", ".join("`%s`" % c for c in CONFIRMATIONS)), "",
+              "| " + " | ".join(REGISTER_COLUMNS) + " |", "|" + "---|" * len(REGISTER_COLUMNS)]
+        for g in groups:
+            first = viols[g["vids"][0]]
+            title = g["rule"] + ((" - " + g["title"]) if g.get("title") else "")
+            L.append("| %s-%s | %s | %s | %s:%s | <!-- FILL: verdict, recommended option --> | %s | | | |" % (
+                col, g["id"], g["severity"], md_cell(title), md_cell(first["file"] or "no file"), first["line"], PENDING))
+        L.append("")
     for g in groups:
         vids = g["vids"]
         mix = {}

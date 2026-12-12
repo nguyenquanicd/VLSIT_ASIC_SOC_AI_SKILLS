@@ -9,12 +9,12 @@
 | Date | <YYYY-MM-DD> |
 | Status | <Draft for engineering review. No part of this document is a sign-off.> |
 | Author | <name, or AI agent and model version (R-117)> |
-| Companion documents | <design specification, verification plan, vplan.csv, bug report, verification report> |
+| Companion documents | <machine-readable companions only: vplan.csv, testlist, run records, `sim/docs/bug_report.md`; every older narrative document is listed in 1.6> |
 | Diagram source | <path of the editable .drawio or Mermaid source of every figure> |
 
 **How to read this document.** <State the evidence rule: every number was read from a named file on a named date; file references use `path:line` relative to the IP root; where no file shows a fact, the document says "unknown", "not measured" or "not implemented". Map the sections: which describe the environment and the method, which give the inventory and the results, which list the gaps. State that no RTL or test file was changed to write the document.>
 
-Written from this template (R-248) and the guide `reference/vlsit_dv_spec_guide.md` (R-290 to R-295). The design issue is written after the verification plan is approved (G0) and before any environment code, and is approved at gate G1; the as-built issue updates sections 9 to 13 after a regression (R-295). Keep it consistent with `verification_plan.md` section 5 and with `vplan.csv`.
+Written from this template (R-248) and the guide `reference/vlsit_dv_spec_guide.md` (R-290 to R-305). This is the only narrative document of the verification environment (R-297): defects live in `bug_report.md` and are referred to here by their bug IDs. The design issue is written after the verification plan is approved (G0) and before any environment code, and is approved at gate G1; the as-built issue updates sections 9 to 13 after a regression (R-295). Keep it consistent with `verification_plan.md` section 5 and with `vplan.csv`.
 
 ---
 
@@ -49,6 +49,21 @@ Out of scope (each with the reason and where the gap is recorded):
 | Term | Meaning |
 |---|---|
 | <DUT> | <Design under test: one instance of the top module> |
+
+### 1.5 DUT boundary (R-298)
+
+| Item | Value | Source |
+|---|---|---|
+| <Top module and parameters> | <module name, parameter values of each configuration> | <`rtl/...sv:line`> |
+| <Inside the DUT> | <submodules verified as part of the DUT> | <filelist> |
+| <Modelled by the environment> | <PHY, memory, host, interconnect models that replace real blocks> | <...> |
+| <Clocks and resets at the boundary> | <names, frequencies, reset polarity and release order> | <...> |
+
+### 1.6 Superseded documents (R-297)
+
+| Earlier document | What it held | Replaced by section |
+|---|---|---|
+| <path of an earlier test plan, result note, coverage plan or defect list, or "None"> | <...> | <section of this document, or `bug_report.md`> |
 
 ---
 
@@ -95,6 +110,20 @@ Out of scope (each with the reason and where the gap is recorded):
 | Expected number of testcases | <from the test plan> | <plan section 6.1> |
 | Tools and licenses available | <simulator, UVM library, formal, coverage, Python> | <tools.yaml> |
 | Schedule and team skill | <weeks; UVM / SV / Python experience> | <user> |
+
+### 2.6 Traceability (R-305)
+
+Generated from `vplan.csv` and the run records with:
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_verify_plan.py" export <vplan.csv>
+```
+
+| Requirement | Testcases | Checks (assertion IDs, scoreboard, check calls) | Coverage bins | Latest result |
+|---|---|---|---|---|
+| <REQ-...> | <t_...> | <A_..., SB_..., C1-Cn> | <cg_...::bin> | <not run / pass / fail - run ID> |
+
+Requirements without a test, a check or a bin: <list, or "none">.
 
 ---
 
@@ -215,6 +244,24 @@ Make or run targets: <list them with one line each>.
 <the environment inside sim/ (see vlsit_sim_workspace.md): environment layer, scenario library, tests, docs>
 ```
 
+### 4.6 Interfaces and signals (R-298)
+
+One row per signal group between the environment and the DUT and between environment components.
+
+| Interface | Signals (name[width]) | Direction (from the DUT) | Clock | Reset | Protocol and revision | Driven by | Observed by |
+|---|---|---|---|---|---|---|---|
+| <if_name> | <i_valid, i_data[31:0], o_ready> | <in, in, out> | <clk_a> | <rst_a_n, active low> | <protocol, revision> | <driver or BFM> | <monitor, checker, scoreboard> |
+
+### 4.7 Build flow (R-299)
+
+The environment builds from its own filelists, with every path relative to `<root variable, for example SIM_ROOT>`, and never reads a scratch, temporary or personal folder or another project's build output.
+
+| Configuration | Filelist(s) | Simulator | Command (from a clean checkout) | Output folder |
+|---|---|---|---|---|
+| <cfg name> | <sim/env/filelist_cfg.f> | <simulator and version> | <make -C sim TEST=t_smoke CFG=cfg> | <sim/runs/RUN_ID/> |
+
+Prerequisites: <tools, licences, environment variables and how to set them; nothing else is needed>.
+
 ---
 
 ## 5. Component description
@@ -277,6 +324,33 @@ Reuse targets: a new testcase changes only the test layer; <N> lines or fewer fo
 | Test | Environment change needed | Reason | Moved into |
 |---|---|---|---|
 | <t_... or "none"> | <...> | <...> | <scenario / config / component> |
+
+### 6.3 Coverage strategy (R-303)
+
+| Metric | Kind | Target | Measured by | Merged over |
+|---|---|---|---|---|
+| <line, branch, condition, toggle, FSM> | <code> | <percent> | <simulator option> | <every configuration and seed> |
+| <cg_name> | <functional covergroup, bins from the vplan> | <percent of bins> | <...> | <...> |
+| <assertion cover> | <every assertion antecedent reached> | <100 percent or listed gaps> | <...> | <...> |
+| <requirement coverage> | <requirements with a passing check> | <100 percent> | <vlsit_verify_plan.py> | <...> |
+
+- Merge: <tool command that merges the databases of all configurations and seeds, and where the merged database is kept>.
+- Exclusions and waivers: <who approves an exclusion, the file that records it, the fields (R-205, R-257)>.
+- Fast closure: <test grading and ranking, coverage-directed random, formal proof of unreachable bins, which redundant tests leave the fast tier>.
+
+### 6.4 Regression and branches (R-304)
+
+| Tier | Tests | Seeds per test | Time budget | When it runs |
+|---|---|---|---|---|
+| <smoke> | <list or selector> | <1, fixed> | <minutes> | <every change> |
+| <nightly / full> | <...> | <N random> | <hours> | <...> |
+
+| Branch | Applies? | Command | Seeds | Defects it can expose |
+|---|---|---|---|---|
+| RTL | <yes> | <command> | <...> | <functional defects> |
+| Netlist (synthesized or gate level) | <yes / no - reason> | <command> | <...> | <synthesis and simulation mismatch, missing reset, X from uninitialized flops> |
+| Metastability (randomized synchronizer delay) | <yes / no - reason> | <command or define> | <own seeds> | <clock-domain crossings that fail when a synchronizer resolves late> |
+| <X-propagation / low power / other> | <yes / no - reason> | <...> | <...> | <...> |
 
 ---
 
@@ -354,6 +428,14 @@ A combined test from the functional verification matrix (R-246), written with th
 | 7 | Does the run log show every checker summary with zero failures and a meaningful number of checked items? |
 | 8 | Is the run inside the time budget and registered in the testlist with its specification row? |
 
+### 7.8 Testcase structure, randomization and self-checking (R-300)
+
+- Structure: <base test and the phases every test follows: configure, reset, run scenarios, drain, end-of-test checks, verdict>.
+- Reusable sequences and tasks: <library file, the main sequences or tasks with their parameters>.
+- Randomization and seeds: <constraint classes or random calls; every random value derives from one seed that the log prints as `SEED=N` and the run command accepts>.
+- Replay a seed: <exact command that reruns one test with a given seed>.
+- Self-checking: <every expected value is compared during the run by a checker, scoreboard or check call; no test passes by comparing a log or a waveform afterwards>.
+
 ---
 
 ## 8. How correctness is ensured
@@ -391,6 +473,20 @@ A combined test from the functional verification matrix (R-246), written with th
 
 - <what no oracle detects, what the reference model does not model, what is not measured>
 
+### 8.8 Assertions and checkers (R-301)
+
+| Checker (file) | Protocol or interface | Bind target | Parameters | Assertion IDs | Requirements | Reset and disable | Hit count method |
+|---|---|---|---|---|---|---|---|
+| <chk_name (sim/env/chk_name.sv)> | <protocol> | <bind dut_module chk_name u_chk (...)> | <widths, depths> | <A_..._001..> | <REQ-...> | <disable iff (!rst_n)> | <cover property per assertion, summary printed at end of test> |
+
+Unexercised checkers: <an assertion or checker with zero hits over the regression fails the regression, or is listed with its reason in section 12.2; it never counts as a pass>.
+
+### 8.9 Scoreboard and reference model (R-302)
+
+| Scoreboard or model | Transactions compared | Expected side (source) | Actual side (sample point) | Matching rule | End-of-test check | Error count read by the pass rule |
+|---|---|---|---|---|---|---|
+| <sb_name> | <transaction type> | <independent model / prediction / table> | <monitor and interface> | <in order / out of order by key / associative> | <queues empty, every expected item matched> | <counter name> |
+
 ---
 
 ## 9. Test inventory
@@ -417,7 +513,7 @@ A combined test from the functional verification matrix (R-246), written with th
 
 | Test | First failure line (`run.log:line`) | Checker | Triage status |
 |---|---|---|---|
-| <t_...> | <...> | <...> | <not triaged / root cause / bug ID> |
+| <t_...> | <...> | <...> | <not triaged / root cause / bug ID in `bug_report.md`> |
 
 ---
 

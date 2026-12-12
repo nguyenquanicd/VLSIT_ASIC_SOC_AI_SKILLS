@@ -65,6 +65,14 @@ the crossings it protects. `claimed` mechanisms are listed separately.
 | Group | Root cause | Members | Paths | Verdict | Evidence |
 |---|---|---|---|---|---|
 
+Findings register (rule R-037): one row per group of `rdc_data.json`. The AI writes
+`Pending`; the engineer writes `Fix RTL`, `Fix SDC`, `Waive` or `Need more info`, the
+name, the date and the resolution (commit or waiver ID).
+
+| ID | Severity | Title | Evidence | Proposed verdict | Engineer Confirmation | Engineer | Date | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| G-01 | `<severity>` | `<one line>` | `<file:line>` | `<verdict>` | Pending | | | |
+
 ### 7.x `<group>`
 
 - Members: `<violation ids>`
@@ -93,4 +101,7 @@ the crossings it protects. `claimed` mechanisms are listed separately.
 - every row of section 4 has a citation, and every group of section 7 cites the rows it
   comes from;
 - a mechanism figure is linked exactly once, from section 5;
-- the counts of section 1 are re-derived by `vlsit_rdc_check.py`, never typed twice by hand.
+- the counts of section 1 are re-derived by `vlsit_rdc_check.py`, never typed twice by hand;
+- every group has one register row; the AI never fills `Engineer`, `Date` or
+  `Resolution`, and a decided row without a name and a `YYYY-MM-DD` date fails
+  `vlsit_rdc_check.py` (`--require-confirmation` also fails `Pending` rows at sign-off).

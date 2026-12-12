@@ -26,6 +26,10 @@ Tạo RTL SystemVerilog tổng hợp được từ specification theo mẫu ASIC
 
 **VI** — Bàn giao RTL kèm ít nhất 10 testcase tích hợp bao phủ mọi chức năng chính. Testcase được viết từ đặc tả đã duyệt, có header mô tả luồng phần mềm, ít nhất 5 điểm kiểm tra thực thi được, bằng chứng bắt lỗi và waveform riêng để kỹ sư review. Báo PASS giả hoặc trình bày test yếu như đã đạt sẽ chặn sign-off.
 
+**EN** — The testbench is described in one design verification specification, `dv_spec.md` (boundary and interface signals, diagrams, components, independent build flow, testcase structure, assertions and checkers with hit counting, scoreboard, coverage strategy, regression branches, traceability) (R-105). Every defect goes to one `bug_report.md`, one table per bug with its analysis and the columns `Engineer Confirmation` (`Pending` until the designer chooses `Fix RTL`, `Update document`, `Ignore (waive)` or `Need more info`), Engineer, Date and Resolution (R-106).
+
+**VI** — Testbench được mô tả trong một tài liệu đặc tả kiểm chứng duy nhất `dv_spec.md` (ranh giới DUT và tín hiệu interface, sơ đồ, component, luồng build độc lập, cấu trúc testcase, assertion/checker có đếm số lần kích hoạt, scoreboard, chiến lược coverage, các nhánh regression, truy vết yêu cầu) (R-105). Mọi lỗi ghi vào một `bug_report.md`, mỗi bug một bảng kèm phân tích và các cột `Engineer Confirmation` (`Pending` cho tới khi người thiết kế chọn `Fix RTL`, `Update document`, `Ignore (waive)` hoặc `Need more info`), Engineer, Date và Resolution (R-106).
+
 **EN / VI:** ARI-05 forbids `%` and `%=` in synthesizable RTL. Choose the smallest equivalent combinational logic for the specified bounds. / Cấm `%` và `%=` trong RTL tổng hợp. Chọn mạch tổ hợp tương đương nhỏ nhất theo miền giá trị đã đặc tả.
 
 ## Inputs and output / Đầu vào và đầu ra

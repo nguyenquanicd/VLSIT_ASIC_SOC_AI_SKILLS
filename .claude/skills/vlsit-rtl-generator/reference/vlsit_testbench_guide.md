@@ -16,6 +16,7 @@ Terminology: Register-Transfer Level (RTL); Design Under Test (DUT); Finite-Stat
 - [6. Waveform evidence of the specification plan (R-033, R-088 to R-091)](#6-waveform-evidence-of-the-specification-plan-r-033-r-088-to-r-091)
 - [7. Both branches of a design with a clock-domain crossing (R-034, R-092 to R-094)](#7-both-branches-of-a-design-with-a-clock-domain-crossing-r-034-r-092-to-r-094)
 - [8. Report](#8-report)
+- [9. One design verification specification and one bug report (R-105, R-106)](#9-one-design-verification-specification-and-one-bug-report-r-105-r-106)
 <!-- VLSIT_TOC_END -->
 
 Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-010, R-022 to R-026, R-033 to R-034, R-048 and R-088 to R-098). Read this before planning or authoring the simulation testbench that accompanies RTL delivery.
@@ -130,7 +131,7 @@ When the cause is clear from this (for example the RTL breaks a named requiremen
 | Impact | What each candidate means for the design and for the other tests. |
 | Options | What the designer can decide (fix the RTL, fix the test, clarify the specification), with the change each one needs. A recommendation may be given and is marked as such. |
 
-The designer decides; then make exactly that change.
+The designer decides; then make exactly that change. Write the analysis as a bug in the unified bug report of section 9 (R-106): the table above maps onto its Symptom, Expected, Root-cause analysis, Evidence, Classification and Proposed action rows, and the designer's decision goes into `Engineer Confirmation` with the name, the date and the resolution.
 
 ## 6. Waveform evidence of the specification plan (R-033, R-088 to R-091)
 
@@ -178,4 +179,27 @@ end
 
 ## 8. Report
 
-State which standards and which requirements the testbench was derived from, the number of assertions and the table of their hits, the functional traceability matrix, distinct integrated scenario count, per-check results, fault qualification and engineer review status, the seeds, the result of `vlsit_sim_evidence.py` for the waveform evidence and, for a crossing, the runs of both branches, the number of injected bugs caught, every failure with its decision, and what was not verified. When code coverage is requested, report its status, selected metric, measured baseline and final covered/coverable counts, target, DUT scope and exclusions, simulator/version, uncovered points, and whether the target was met. Use `not_requested`, `not_supported`, `baseline_only`, `target_met`, or `target_unmet` where applicable; distinguish code coverage from functional/requirement coverage and mutation score.
+State which standards and which requirements the testbench was derived from, the number of assertions and the table of their hits, the functional traceability matrix, distinct integrated scenario count, per-check results, fault qualification and engineer review status, the seeds, the result of `vlsit_sim_evidence.py` for the waveform evidence and, for a crossing, the runs of both branches, the number of injected bugs caught, every failure with its bug ID and the engineer decision from `bug_report.md`, the results of `vlsit_dv_spec_check.py` and `vlsit_bug_report_check.py`, and what was not verified. When code coverage is requested, report its status, selected metric, measured baseline and final covered/coverable counts, target, DUT scope and exclusions, simulator/version, uncovered points, and whether the target was met. Use `not_requested`, `not_supported`, `baseline_only`, `target_met`, or `target_unmet` where applicable; distinguish code coverage from functional/requirement coverage and mutation score.
+
+## 9. One design verification specification and one bug report (R-105, R-106)
+
+The testbench is described in one file, `<verification folder>/dv_spec.md`, from `templates/vlsit_dv_spec.md.tpl`. A small testbench fills every section and writes "Not applicable" with the reason where a section does not fit (for example a single environment option, no reference model beyond the scoreboard). The sections that matter most for reuse and fast bug detection:
+
+| Section | What it must say for this testbench |
+|---|---|
+| 1.5, 4.6 DUT boundary and interfaces | Top module and parameters; every port group with its signals, widths, directions, clock and reset, and the stimulus model, monitor and assertion module on it |
+| 4.1 Diagrams | The environment and the testbench structure as draw.io with SVG exports, real module names, labelled connections, active and passive blocks, legend |
+| 4.7 Build flow | The testbench filelist inside the verification folder, paths relative to it, one Makefile or script target per configuration, no scratch or personal path |
+| 7, 7.8 Testcases | The header of section 2, the shared tasks a test calls, `+SEED` printed and replayable, every expected value checked during the run |
+| 8.8 Assertions and checkers | One bind-able assertion module per protocol (section 3), the hit table, and the R-025 rule that an unexercised required assertion fails the run |
+| 8.9 Scoreboard | What it compares, the matching rule and the end-of-test check that nothing is left unmatched |
+| 6.3 Coverage | The metric agreed under R-047, its target, the merge over configurations and the waiver policy |
+| 6.4 Regression | The test list, seeds and the RTL, `VLSIT_SYNTHESIS` and metastability branches of section 7 |
+| 2.6 Traceability | Requirement to testcase to check ID to result, from the functional matrix of section 2 |
+
+Every defect goes to `<verification folder>/bug_report.md` from `templates/vlsit_bug_report.md.tpl`: one table per bug and an index row. The AI writes `Pending` in `Engineer Confirmation`; the designer chooses `Fix RTL`, `Update document`, `Ignore (waive)` or `Need more info` and fills Engineer, Date and Resolution. Check both files:
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_dv_spec_check.py" <verification folder>/dv_spec.md --issue as-built
+<python> "<skill folder>/scripts/vlsit_bug_report_check.py" <verification folder>/bug_report.md
+```

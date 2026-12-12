@@ -152,6 +152,10 @@ def main():
             findings.append({"kind": "clock_pair_without_relationship", "object": "%s / %s" % (first, second),
                              "detail": detail, "location": "sdc"})
 
+    # Candidate findings start Pending: only the named engineer decides (gate policy section 8).
+    for finding in findings:
+        finding.update({"engineer_confirmation": "Pending", "engineer": "", "date": ""})
+
     report = {"sdc": args.sdc, "rtl": args.rtl,
               "rtl_clock_ports": sorted(clock_ports), "rtl_reset_ports": sorted(reset_ports),
               "sdc_clock_sources": sorted(sdc_sources),

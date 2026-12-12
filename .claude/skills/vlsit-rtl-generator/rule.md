@@ -19,7 +19,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | Writing and changing RTL | R-008 .. R-104 | 31 |
 | CSR block | R-039 .. R-087 | 21 |
 | Verification | R-012 .. R-089 | 8 |
-| Simulation testbench | R-022 .. R-098 | 18 |
+| Simulation testbench | R-022 .. R-106 | 20 |
 | Delivery | R-017 .. R-018 | 2 |
 <!-- VLSIT_RULE_MAP_END -->
 
@@ -559,6 +559,16 @@ MUST save a separate simulator waveform for each testcase, including the ten req
 MUST place verification on INTEGRITY_HOLD when an engineer or other evidence confirms counterfeit tests or evidence, false PASS, or weak or vacuous tests presented as effective. Acknowledge the misleading reporting as a verification integrity failure, retract affected PASS and coverage claims, preserve original evidence, fix the cause and require fresh runs and engineer review before restoring claims. Record openly reported weak or unqualified cases as unresolved quality findings. Attribute deliberate intent only with evidence.
 - Why: a misleading claim prevents the engineer from making a sound release decision.
 - Check: the incident log identifies rejected claims, original evidence, corrective action, new run IDs and human disposition.
+
+### R-105 One design verification specification for the testbench
+MUST describe the testbench of step 8b in one file, `<verification folder>/dv_spec.md`, written from `reference/templates/vlsit_dv_spec.md.tpl`: scope and DUT boundary, the environment and testbench-structure diagrams as draw.io with SVG exports, every component with its function and its interfaces with signals, the independent build flow (own filelist, paths relative to the verification folder, no scratch or personal path, one command per configuration), the testcase structure and how to write a testcase (reusable tasks or sequences, a printed and replayable seed, self-checking), the protocol assertions and checkers (bind-able, reusable per protocol, hit counting, an unexercised assertion fails the run under R-025), the scoreboard or reference model, the coverage strategy (metrics, merge over configurations, waiver policy, target, fast-closure tactics), the regression with the synthesis and metastability branches of R-034, and the traceability from requirement to testcase to check; the test plan, waveform comparison and run results are sections of it or machine-readable companions, never separate narrative documents. Where a section does not apply to a small testbench it says "Not applicable" with the reason.
+- Why: a testbench described in several documents cannot be reviewed as a whole, reused for the next IP or rebuilt by someone else, and the gaps between the documents are where untested behaviour hides.
+- Check: `scripts/vlsit_dv_spec_check.py <verification folder>/dv_spec.md --issue design` before the first run and `--issue as-built` after it; manual - no other narrative test document exists in the verification folder.
+
+### R-106 Unified bug report with engineer confirmation
+MUST record every failure whose cause is a defect, and every analysis of R-026, in one bug report, `<verification folder>/bug_report.md`, written from `reference/templates/vlsit_bug_report.md.tpl` with one table per bug (ID, testcase, seed, log line, reproduction, symptom, expected behaviour, root-cause analysis at `file:line`, waveform or probe evidence, classification, confidence, severity, proposed action, conclusion) and the rows `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`; the AI writes `Pending` and leaves the other three empty, only the designer or verification engineer decides `Fix RTL`, `Update document`, `Ignore (waive)` or `Need more info`, and no RTL, test or document change for a bug is made before that decision.
+- Why: the designer must see every defect with its evidence in one place and decide each one; a bug fixed before the decision, or decided without a name and a date, cannot be audited.
+- Check: `scripts/vlsit_bug_report_check.py <verification folder>/bug_report.md`, with `--require-confirmation` before delivery is declared complete; manual - the change history of each Fix RTL bug starts after its decision date.
 
 ## Delivery
 
