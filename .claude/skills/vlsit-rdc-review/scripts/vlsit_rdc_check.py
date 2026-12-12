@@ -133,6 +133,11 @@ def main():
     if not svg:
         problems.append('no SVG figure in %s/svg' % out)
 
+    for figure_path in svg:
+        if not figure_path.with_suffix('.drawio').is_file():
+            problems.append('figure %s has no draw.io source %s (R-018: every figure is a draw.io file)'
+                            % (figure_path.name, figure_path.with_suffix('.drawio').name))
+
     if reports:
         text = reports[0].read_text(encoding='utf-8')
         position = -1

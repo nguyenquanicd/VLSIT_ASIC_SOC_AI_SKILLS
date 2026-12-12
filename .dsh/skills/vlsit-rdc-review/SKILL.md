@@ -1,6 +1,6 @@
 ---
 name: vlsit-rdc-review
-description: "Review reset domain crossings (RDC) of an ASIC IP — analyse the RTL and the SDC independently, classify every reset domain and the signals that cross between them, identify the reset synchronisation mechanism with an SVG illustration, parse Spyglass, Questa or VC CDC reset reports and the waiver file, group the violations by root cause, and give a fix, SDC or waiver verdict with the risk of each. Use when the user asks for an RDC or reset domain review."
+description: "Review reset domain crossings (RDC) of an ASIC IP — analyse the RTL and the SDC independently, classify every reset domain and the signals that cross between them, identify the reset synchronisation mechanism with a draw.io illustration, parse Spyglass, Questa or VC CDC reset reports and the waiver file, group the violations by root cause, and give a fix, SDC or waiver verdict with the risk of each. Use when the user asks for an RDC or reset domain review."
 compatibility: "Python 3.8 or later, standard library only, no network access, no install step"
 ---
 
@@ -158,7 +158,7 @@ evidence and a `claimed` flag when only the naming supports it (rule R-017, rule
 <python> "<skill folder>/scripts/vlsit_rdc_svg.py" <work>/mechanisms.json --out <out>/svg
 ```
 
-It writes one SVG per mechanism used in the report: the reset synchroniser, the
+It writes one draw.io file (VLSIT library) and its SVG export per mechanism used in the report: the reset synchroniser, the
 asynchronous assert with synchronous deassert waveform, the sequencer, the crossing
 flop and the reset tree (rule R-018). Link every figure from the mechanism section.
 
@@ -213,7 +213,7 @@ not analysed and why, and every question still open.
 | `scripts/vlsit_rdc_waiver.py` | Step 8: tool waiver or CSV applied to the violations |
 | `scripts/vlsit_rdc_group.py` | Step 9: groups by root cause |
 | `scripts/vlsit_rdc_mechanism.py` | Step 10: mechanism per crossing |
-| `scripts/vlsit_rdc_svg.py` | Step 11: one SVG per mechanism |
+| `scripts/vlsit_rdc_svg.py` | Step 11: one draw.io figure and its SVG per mechanism (uses `vlsit_drawio_page.py`, `vlsit_library_symbols.py`, `vlsit_drawio_to_svg.py` and the VLSIT library `reference/drawio/VLSIT_DRAWIO_LIB_V1.drawio.xml`; the last three are copies from `vlsit-asic-ip-microspec`, the converter without its PNG option) |
 | `scripts/vlsit_rdc_check.py` | Step 13: sections, counts, citations, figures, verdicts, findings register |
 
 `tests/vlsit_test_rdc_check.py` checks the findings register rules of `vlsit_rdc_check.py` on a minimal report; run it after changing that script.

@@ -1,0 +1,90 @@
+{
+  "title": "APB transfer through m_apb_tlul_bridge",
+  "out_name": "vlsit_apb_tlul_bridge_use_flow.drawio",
+  "nodes": [
+    {
+      "id": "S01",
+      "kind": "step",
+      "option": "M",
+      "text": "APB manager presents setup phase"
+    },
+    {
+      "id": "S02",
+      "kind": "decision",
+      "option": "M",
+      "text": "PWRITE selects read or write"
+    },
+    {
+      "id": "S03",
+      "kind": "step",
+      "option": "O",
+      "text": "Provide PWDATA and supported PSTRB"
+    },
+    {
+      "id": "S04",
+      "kind": "step",
+      "option": "O",
+      "text": "Select read transaction"
+    },
+    {
+      "id": "S05",
+      "kind": "step",
+      "option": "M",
+      "text": "Assert PENABLE and hold request until PREADY"
+    },
+    {
+      "id": "S06",
+      "kind": "step",
+      "option": "M",
+      "text": "Bridge issues mapped TL-UL request"
+    },
+    {
+      "id": "S07",
+      "kind": "step",
+      "option": "M",
+      "text": "Bridge validates TL-UL response or reports error/timeout"
+    },
+    {
+      "id": "S08",
+      "kind": "step",
+      "option": "M",
+      "text": "APB manager samples PRDATA and PSLVERR when PREADY"
+    }
+  ],
+  "edges": [
+    {
+      "src": "S01",
+      "dst": "S02"
+    },
+    {
+      "src": "S02",
+      "dst": "S03",
+      "label": "Write"
+    },
+    {
+      "src": "S02",
+      "dst": "S04",
+      "label": "Read"
+    },
+    {
+      "src": "S03",
+      "dst": "S05"
+    },
+    {
+      "src": "S04",
+      "dst": "S05"
+    },
+    {
+      "src": "S05",
+      "dst": "S06"
+    },
+    {
+      "src": "S06",
+      "dst": "S07"
+    },
+    {
+      "src": "S07",
+      "dst": "S08"
+    }
+  ]
+}

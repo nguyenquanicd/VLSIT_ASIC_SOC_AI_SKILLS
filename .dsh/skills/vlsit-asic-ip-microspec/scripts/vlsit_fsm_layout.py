@@ -46,6 +46,9 @@ LINE_H = 22.0
 TEXT_PAD = 12.0
 GRID = 10
 CONNECTOR_CLEARANCE = 50.0
+STATE_MIN_H = 60.0
+SELF_LOOP_H = 70.0
+PAIR_ANGLES = (35.0, 25.0, 45.0, 55.0, 65.0)   # degrees; endpoint rotation of the arcs of a two-way pair
 ARROW_CLEARANCE = 8.0
 DEFAULT_PATTERN = r"^[A-Za-z_][A-Za-z0-9_]*$"
 
@@ -102,7 +105,9 @@ def state_size(name):
     text_w = len(name) * CHAR_W + 4.0
     text_h = LINE_H
     width = snap(text_w * 1.28 + 8.0)
-    height = snap(max(40.0, text_h * 1.4 + 8.0))
+    # 60 px (was 40 px): a 40 px oval cannot hold two connectors 50 px apart on one side,
+    # which made every two-way pair and every state with a self-loop and two arrows fail.
+    height = snap(max(STATE_MIN_H, text_h * 1.4 + 8.0))
     return width, height
 
 
@@ -220,11 +225,16 @@ def validate_spec(spec):
             errors.append("transition %s -> %s: route_type must be 'straight' or 'curved'" % (src, dst))
         if src == dst and route_type == "straight":
             errors.append("transition %s -> %s: a self-loop must use a curved route" % (src, dst))
+        waypoints = transition.get("waypoints")
+        if waypoints is not None and (src == dst or not isinstance(waypoints, list) or not waypoints
+                                      or any(not isinstance(w, list) or len(w) != 2 for w in waypoints)):
+            errors.append("transition %s -> %s: waypoints must be a non-empty list of [x, y] on a "
+                          "state-to-state transition" % (src, dst))
         route_side = transition.get("route_side")
         if route_side not in (None, "top", "bottom", "left", "right"):
             errors.append("transition %s -> %s: route_side must be top, bottom, left or right" % (src, dst))
-        if route_side is not None and src != dst:
-            errors.append("transition %s -> %s: route_side is only valid for a self-loop" % (src, dst))
+        if route_side is not None and src != dst and route_type == "straight":
+            errors.append("transition %s -> %s: route_side needs a curved route" % (src, dst))
         if src == dst and not normalized.strip():
             if src in names and holds.get(src, set()) == set() and any(
                     state.get("name") == src and state.get("conditional_exit") is True
@@ -707,14 +717,45 @@ def curve_samples(points, samples=12):
     return output
 
 
+def pair_arc_paths(positions, sizes, source, target, node_gap, side=1.0):
+    """Arcs for one direction of a two-way pair, with endpoints rotated off the centre line.
+
+    Both arcs of a pair used the same two boundary points (the direct line), so they always
+    touched there and failed the crossing and connector checks. Here the endpoints are rotated
+    toward the left normal of the direction source -> target; the reverse transition has the
+    opposite normal, so the two arcs leave and enter each state at separate points and bow to
+    opposite sides (rule FSM-007).
+    """
+    a, b = positions[source], positions[target]
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / length, dy / length
+    nx, ny = -uy * side, ux * side
+    output = []
+    for angle in PAIR_ANGLES:
+        c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        start_dir = (ux * c + nx * s, uy * c + ny * s)
+        end_dir = (-ux * c + nx * s, -uy * c + ny * s)
+        start = boundary_point(a, sizes[source], (a[0] + start_dir[0] * 1000.0, a[1] + start_dir[1] * 1000.0))
+        end = boundary_point(b, sizes[target], (b[0] + end_dir[0] * 1000.0, b[1] + end_dir[1] * 1000.0))
+        bow = max(30.0, node_gap * 0.25) + 20.0 * s
+        middle = ((start[0] + end[0]) / 2.0 + nx * bow, (start[1] + end[1]) / 2.0 + ny * bow)
+        path = [start, middle, end]
+        output.append({"path": path, "curve_path": curve_samples(path)})
+    return output
+
+
 def make_paths(positions, sizes, source, target, node_gap, duplicate_index=0, duplicate_count=1,
-               route_type="curved", route_side=None):
+               route_type="curved", route_side=None, two_way=False):
     """Return candidate paths from source to target, best first by (node hits, length, bends)."""
     a, b = positions[source], positions[target]
     if source == target:
         size = sizes[source]
         half_w, half_h = size[0] / 2.0, size[1] / 2.0
-        gap = max(70.0, node_gap)
+        # Fixed loop height (was max(70, node_gap) = 180 px): a 180 px loop could enclose the
+        # 100 px reset or continuation entry arrow without crossing it, so the crossing check
+        # did not see the overlap, and it made the drawing needlessly tall (FSM-017).
+        gap = SELF_LOOP_H
         candidates = []
         loop_defs = [
             ("right", (a[0] + half_w * 0.6, a[1] - half_h * 0.8),
@@ -734,6 +775,27 @@ def make_paths(positions, sizes, source, target, node_gap, duplicate_index=0, du
              (a[0] - half_w * 0.6, a[1] + half_h + gap),
              (a[0] + half_w * 0.6, a[1] + half_h + gap)),
         ]
+        # A narrower variant (anchors at +-0.3 instead of +-0.6 of the half width on the top
+        # and bottom sides) frees the boundary points that other arrows need.
+        narrow = []
+        for side, start_point, end_point, outer_start, outer_end in loop_defs:
+            if side in ("top", "bottom"):
+                k = 0.5
+                narrow.append((side, (a[0] + (start_point[0] - a[0]) * k, start_point[1]),
+                               (a[0] + (end_point[0] - a[0]) * k, end_point[1]),
+                               (a[0] + (outer_start[0] - a[0]) * k, outer_start[1]),
+                               (a[0] + (outer_end[0] - a[0]) * k, outer_end[1])))
+        # Shifted variants on the top and bottom: a loop over the left or right half of the
+        # state, clear of an arrow that leaves near the middle. Anchors lie on the ellipse.
+        for side, sign in (("top", -1.0), ("bottom", 1.0)):
+            for shift in (-0.45, 0.45):
+                xs = (shift - 0.3, shift + 0.3)
+                ys = [sign * half_h * math.sqrt(max(0.0, 1.0 - x * x)) for x in xs]
+                start_point = (a[0] + xs[0] * half_w, a[1] + ys[0])
+                end_point = (a[0] + xs[1] * half_w, a[1] + ys[1])
+                outer_y = a[1] + sign * (half_h + gap)
+                narrow.append((side, start_point, end_point, (start_point[0], outer_y), (end_point[0], outer_y)))
+        loop_defs = loop_defs + narrow
         for side, start_point, end_point, outer_start, outer_end in loop_defs:
             if route_side and side != route_side:
                 continue
@@ -748,6 +810,7 @@ def make_paths(positions, sizes, source, target, node_gap, duplicate_index=0, du
     if route_type == "straight":
         direct = [direct_start, direct_end]
         return [{"path": direct, "curve_path": direct}]
+    pair_candidates = pair_arc_paths(positions, sizes, source, target, node_gap) if two_way else []
     dx, dy = direct_end[0] - direct_start[0], direct_end[1] - direct_start[1]
     direct_length = math.hypot(dx, dy) or 1.0
     offset = max(18.0, node_gap * 0.25)
@@ -758,6 +821,10 @@ def make_paths(positions, sizes, source, target, node_gap, duplicate_index=0, du
                         middle[1] + normal[1] * sign * offset), direct_end]
         for sign in (1.0, -1.0)
     ]
+    if two_way:
+        # Arcs on the centre line share their endpoints with the reverse arc: use the
+        # rotated-endpoint arcs of pair_arc_paths instead.
+        candidates = [item["path"] for item in pair_candidates]
     # Duplicate transitions get a small perpendicular offset so the lines do not overlap.
     if duplicate_count > 1:
         middle = ((direct_start[0] + direct_end[0]) / 2.0, (direct_start[1] + direct_end[1]) / 2.0)
@@ -766,6 +833,12 @@ def make_paths(positions, sizes, source, target, node_gap, duplicate_index=0, du
         offset = (duplicate_index - (duplicate_count - 1) / 2.0) * 18.0
         point = (middle[0] - dy / length * offset, middle[1] + dx / length * offset)
         candidates.insert(0, [direct_start, point, direct_end])
+    if two_way:
+        # Only the rotated-endpoint arcs: their endpoints on a state are at least 50 degrees
+        # apart from those of the reverse arc (minimum angle 25 degrees on each side), while a
+        # corridor or corner route ends at the centre of a side, which the reverse arc also
+        # reaches at its smaller angles (connector conflict found on a 4-state FSM).
+        return [{"path": path, "curve_path": curve_samples(path)} for path in candidates]
     clear = max(30.0, node_gap)
     x_values = [a[0], b[0], (a[0] + b[0]) / 2.0,
                 a[0] - sizes[source][0] / 2.0 - clear, a[0] + sizes[source][0] / 2.0 + clear,
@@ -773,6 +846,14 @@ def make_paths(positions, sizes, source, target, node_gap, duplicate_index=0, du
     y_values = [a[1], b[1], (a[1] + b[1]) / 2.0,
                 a[1] - sizes[source][1] / 2.0 - clear, a[1] + sizes[source][1] / 2.0 + clear,
                 b[1] - sizes[target][1] / 2.0 - clear, b[1] + sizes[target][1] / 2.0 + clear]
+    # Outer lanes at 1.6 and 2.2 times the clearance: several long return arrows on one side
+    # of a column of states (for example the update states of a JTAG TAP) need nested
+    # corridors; a single lane per side made them overlap.
+    for k in (1.6, 2.2):
+        x_values += [a[0] - sizes[source][0] / 2.0 - clear * k, a[0] + sizes[source][0] / 2.0 + clear * k,
+                     b[0] - sizes[target][0] / 2.0 - clear * k, b[0] + sizes[target][0] / 2.0 + clear * k]
+        y_values += [a[1] - sizes[source][1] / 2.0 - clear * k, a[1] + sizes[source][1] / 2.0 + clear * k,
+                     b[1] - sizes[target][1] / 2.0 - clear * k, b[1] + sizes[target][1] / 2.0 + clear * k]
     # Two-bend orthogonal routes: a vertical corridor at x, or a horizontal corridor at y.
     for x in x_values:
         first = (x, a[1])
@@ -794,13 +875,46 @@ def make_paths(positions, sizes, source, target, node_gap, duplicate_index=0, du
     # A dogleg around an obstacle directly between the states.
     dx, dy = direct_end[0] - direct_start[0], direct_end[1] - direct_start[1]
     length = math.hypot(dx, dy) or 1.0
-    for sign in (1.0, -1.0):
+    for sign in (() if two_way else (1.0, -1.0)):
         offset = (node_gap / 2.0 + 20.0) * sign
         point = ((direct_start[0] + direct_end[0]) / 2.0 - dy / length * offset,
                  (direct_start[1] + direct_end[1]) / 2.0 + dx / length * offset)
         candidates.append([direct_start, point, direct_end])
+    if not two_way:
+        # Rotated-endpoint arcs on both sides as late candidates: when several arrows enter
+        # one state from the same direction they would otherwise share the boundary point of
+        # the direct line and fail the 50 px connector clearance.
+        for side in (1.0, -1.0):
+            candidates.extend(item["path"] for item in
+                              pair_arc_paths(positions, sizes, source, target, node_gap, side))
+    def inside(point, name):
+        center, size = positions[name], sizes[name]
+        rx, ry = size[0] / 2.0, size[1] / 2.0
+        return ((point[0] - center[0]) / rx) ** 2 + ((point[1] - center[1]) / ry) ** 2 <= 1.05
+
+    def trim(path):
+        # A corridor or corner waypoint inside the source or target oval (for example the
+        # corridor x = source centre) made the arrow start at the side of the oval and run
+        # through it. Drop such waypoints and re-attach the end to the boundary.
+        path = list(path)
+        while len(path) > 2 and inside(path[1], source):
+            path = [boundary_point(a, sizes[source], path[2])] + path[2:]
+        while len(path) > 2 and inside(path[-2], target):
+            path = path[:-2] + [boundary_point(b, sizes[target], path[-3])]
+        return path
+
+    def on_centre_line(path):
+        # For a two-way pair, a corridor route on the centre line (for example y = centre of
+        # two states in one row) collapses into the direct line, whose endpoints the reverse
+        # arc also needs; skip it so that only the rotated-endpoint arcs remain there.
+        return (math.hypot(path[0][0] - direct_start[0], path[0][1] - direct_start[1]) < 1.0
+                and math.hypot(path[-1][0] - direct_end[0], path[-1][1] - direct_end[1]) < 1.0)
+
     scored = []
     for path in candidates:
+        path = trim(path)
+        if two_way and on_centre_line(path):
+            continue
         cleaned = [path[0]]
         for point in path[1:]:
             if math.hypot(point[0] - cleaned[-1][0], point[1] - cleaned[-1][1]) > 1.0:
@@ -809,6 +923,21 @@ def make_paths(positions, sizes, source, target, node_gap, duplicate_index=0, du
         hits = path_hits(curve, positions, sizes, source, target)
         length_value = path_length(curve)
         scored.append((hits, length_value, len(cleaned) - 2, cleaned, curve))
+    if route_side in ("top", "bottom", "left", "right"):
+        # route_side on a state-to-state transition: keep the routes that pass outside both
+        # states on that side (for example around a third state, to keep a planar drawing);
+        # when none does, keep every candidate so that the check reports the problem.
+        top = min(a[1] - sizes[source][1] / 2.0, b[1] - sizes[target][1] / 2.0)
+        bottom = max(a[1] + sizes[source][1] / 2.0, b[1] + sizes[target][1] / 2.0)
+        left = min(a[0] - sizes[source][0] / 2.0, b[0] - sizes[target][0] / 2.0)
+        right = max(a[0] + sizes[source][0] / 2.0, b[0] + sizes[target][0] / 2.0)
+        test = {"top": lambda c: min(q[1] for q in c) < top,
+                "bottom": lambda c: max(q[1] for q in c) > bottom,
+                "left": lambda c: min(q[0] for q in c) < left,
+                "right": lambda c: max(q[0] for q in c) > right}[route_side]
+        sided = [item for item in scored if test(item[4])]
+        if sided:
+            scored = sided
     scored.sort(key=lambda item: (item[0], item[1], item[2]))
     return [{"path": item[3], "curve_path": item[4]} for item in scored]
 
@@ -951,6 +1080,27 @@ def place_labels(routes, positions, sizes):
     return conflicts
 
 
+WAYPOINT_OFFSET = (0.0, 0.0)
+
+
+def waypoint_paths(positions, sizes, transition):
+    """The single route through the transition's explicit waypoints, or None.
+
+    For dense graphs (for example the 16-state JTAG TAP) the greedy router cannot always find
+    a crossing-free set of long return arrows; `waypoints` lets the author fix the corridor of
+    one arrow while its ends still attach to the state outlines and every geometry check
+    still runs on the result.
+    """
+    points = transition.get("waypoints")
+    if not points or transition["src"] == transition["dst"]:
+        return None
+    points = [(float(x) + WAYPOINT_OFFSET[0], float(y) + WAYPOINT_OFFSET[1]) for x, y in points]
+    src, dst = transition["src"], transition["dst"]
+    path = ([boundary_point(positions[src], sizes[src], points[0])] + points
+            + [boundary_point(positions[dst], sizes[dst], points[-1])])
+    return [{"path": path, "curve_path": curve_samples(path)}]
+
+
 def route_all(positions, sizes, transitions, node_gap, spec):
     pairs = {}
     for transition in transitions:
@@ -958,6 +1108,11 @@ def route_all(positions, sizes, transitions, node_gap, spec):
         pairs[key] = pairs.get(key, 0) + 1
     seen = {}
     routes = []
+
+    def is_two_way(transition):
+        """True for a non-self-loop transition whose reverse transition also exists."""
+        src, dst = transition["src"], transition["dst"]
+        return src != dst and (dst, src) in pairs
 
     def add_external_entry(source_name, state_name, label, is_reset=False, is_continuation=False,
                            preferred_side=None):
@@ -974,6 +1129,23 @@ def route_all(positions, sizes, transitions, node_gap, spec):
         ]
         if preferred_side:
             directions = [item for item in directions if item[0] == preferred_side]
+        # The entry is routed before the transitions, so it cannot see their anchors. Prefer
+        # the side that faces away from the connected states: arcs to a neighbour leave the
+        # state on the neighbour's side or up to 65 degrees off it (two-way pairs), and an entry
+        # there was later found within 50 px of such an anchor (connector conflict).
+        neighbours = set()
+        for item in transitions:
+            if item["src"] == state_name and item["dst"] != state_name:
+                neighbours.add(item["dst"])
+            if item["dst"] == state_name and item["src"] != state_name:
+                neighbours.add(item["src"])
+        def facing_penalty(dx, dy):
+            penalty = 0.0
+            for name in neighbours:
+                vx, vy = positions[name][0] - center[0], positions[name][1] - center[1]
+                norm = math.hypot(vx, vy) or 1.0
+                penalty += (1.0 + (dx * vx + dy * vy) / norm) / 2.0
+            return 30000.0 * penalty
         for _side, (dx, dy), target_offset in directions:
             target = (center[0] + target_offset[0], center[1] + target_offset[1])
             for offset in offsets:
@@ -993,7 +1165,7 @@ def route_all(positions, sizes, transitions, node_gap, spec):
                 transition = {"src": source_name, "dst": state_name, "label": label}
                 port_hits = connector_conflicts(transition, path, routes, positions)
                 score = (1000000 * node_hits + 100000 * crossings
-                         + 200000 * port_hits + path_length(curve))
+                         + 200000 * port_hits + path_length(curve) + facing_penalty(dx, dy))
                 candidate_points.append((score, path, curve, node_hits, crossings))
         _, path, curve, _node_hits, _crossings = min(candidate_points, key=lambda item: item[0])
         routes.append({"transition": {"src": source_name, "dst": state_name, "label": label},
@@ -1025,9 +1197,10 @@ def route_all(positions, sizes, transitions, node_gap, spec):
         key = (transition["src"], transition["dst"])
         index = seen.get(key, 0)
         seen[key] = index + 1
-        candidates = make_paths(positions, sizes, transition["src"], transition["dst"],
-                                node_gap, index, pairs[key], transition.get("route_type", "curved"),
-                                transition.get("route_side"))
+        candidates = waypoint_paths(positions, sizes, transition) or make_paths(
+            positions, sizes, transition["src"], transition["dst"],
+            node_gap, index, pairs[key], transition.get("route_type", "curved"),
+            transition.get("route_side"), two_way=is_two_way(transition))
         candidate_limit = spec.get("layout", {}).get("route_candidates")
         if candidate_limit is not None:
             candidates = candidates[:candidate_limit]
@@ -1074,9 +1247,10 @@ def route_all(positions, sizes, transitions, node_gap, spec):
                 transition, route["path"], others, positions, sizes)
             if current_nodes == 0 and current_crossings == 0 and current_ports == 0:
                 continue
-            candidates = make_paths(positions, sizes, transition["src"], transition["dst"],
-                                    node_gap, pair_index, pairs[pair], "curved",
-                                    transition.get("route_side"))
+            candidates = waypoint_paths(positions, sizes, transition) or make_paths(
+                positions, sizes, transition["src"], transition["dst"],
+                node_gap, pair_index, pairs[pair], "curved",
+                transition.get("route_side"), two_way=is_two_way(transition))
             candidate_limit = spec.get("layout", {}).get("route_candidates")
             if candidate_limit is not None:
                 candidates = candidates[:candidate_limit]
@@ -1088,8 +1262,67 @@ def route_all(positions, sizes, transitions, node_gap, spec):
                 changed = True
         if not changed:
             break
+    spread_anchors(routes, positions, sizes)
     place_labels(routes, positions, sizes)
     return routes
+
+
+def spread_anchors(routes, positions, sizes, clearance=CONNECTOR_CLEARANCE, step=0.03, rounds=80):
+    """Slide crowded arrow ends apart along the state outline.
+
+    A state with many arrows (fan-in to an idle state, a hold loop, the reset entry) gets
+    several arrow ends near the same boundary point; candidate selection is greedy and cannot
+    move an arrow that was placed earlier. Here every pair of ends on one state closer than
+    the connector clearance is pushed apart along the ellipse (parametric angle), keeping the
+    inner waypoints, and the curve is sampled again. The geometry check still runs afterwards.
+    """
+    def ends():
+        found = []
+        for index, route in enumerate(routes):
+            path = route["path"]
+            transition = route["transition"]
+            for which, name in ((0, transition.get("src")), (-1, transition.get("dst"))):
+                if name in positions:
+                    found.append((index, which, name))
+        return found
+
+    def angle_of(name, point):
+        center, size = positions[name], sizes[name]
+        return math.atan2((point[1] - center[1]) / (size[1] / 2.0), (point[0] - center[0]) / (size[0] / 2.0))
+
+    def point_of(name, phi):
+        center, size = positions[name], sizes[name]
+        return (center[0] + size[0] / 2.0 * math.cos(phi), center[1] + size[1] / 2.0 * math.sin(phi))
+
+    touched = set()
+    for _round in range(rounds):
+        moved = False
+        items = ends()
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                ri, wi, ni = items[i]
+                rj, wj, nj = items[j]
+                if ni != nj or ri == rj:
+                    continue
+                pi, pj = routes[ri]["path"][wi], routes[rj]["path"][wj]
+                if math.hypot(pi[0] - pj[0], pi[1] - pj[1]) >= clearance:
+                    continue
+                ai, aj = angle_of(ni, pi), angle_of(nj, pj)
+                delta = math.atan2(math.sin(ai - aj), math.cos(ai - aj))
+                sign = 1.0 if delta >= 0 else -1.0
+                routes[ri]["path"][wi] = point_of(ni, ai + sign * step)
+                routes[rj]["path"][wj] = point_of(nj, aj - sign * step)
+                touched.update((ri, rj))
+                moved = True
+        if not moved:
+            break
+    for index in touched:
+        route = routes[index]
+        path = route["path"]
+        if len(path) > 2 or route["transition"].get("src") == route["transition"].get("dst"):
+            route["curve_path"] = curve_samples(path)
+        else:
+            route["curve_path"] = list(path)
 
 
 def score_layout(positions, sizes, transitions, node_gap, spec, flow_penalty=0.0):
@@ -1578,7 +1811,13 @@ def action_build(args):
     names, succ, pred, rank = build_graph(spec)
     sizes = {name: state_size(name) for name in names}
     layout_name, positions, stats, node_gap, _rank_gap, margin = choose_layout(spec, names, sizes, pred, succ, rank)
+    raw_positions = dict(positions)
     positions = normalise_positions(positions, sizes, margin)
+    # Waypoints are given in the coordinates of layout.positions: move them with the states.
+    global WAYPOINT_OFFSET
+    anchor = names[0]
+    WAYPOINT_OFFSET = (positions[anchor][0] - raw_positions[anchor][0],
+                       positions[anchor][1] - raw_positions[anchor][1])
     geometry = geometry_report(positions, sizes, spec["transitions"], node_gap, spec)
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

@@ -111,9 +111,9 @@ MUST classify each crossing into one of the seven mechanisms: two-flop synchroni
 - Check: `vlsit_cdc_mechanism.py` prints the distribution.
 
 ### R-018 One figure per mechanism
-MUST produce one SVG per mechanism used and link it from the mechanism section.
-- Why: a crossing is a timing argument, and the figure is what a reviewer checks.
-- Check: `vlsit_cdc_check.py` reports a mechanism without a figure.
+MUST produce one figure per mechanism used as an editable draw.io file drawn with the VLSIT library, with its SVG export beside it, and link the SVG from the mechanism section, never a figure drawn in Mermaid, LaTeX/TikZ, Graphviz, PlantUML, ASCII art or hand-written SVG.
+- Why: a crossing is a timing argument, and the figure is what a reviewer checks and corrects; a draw.io source can be edited, a generated picture cannot.
+- Check: `vlsit_cdc_check.py` reports a mechanism without a figure and an SVG without its same-stem `.drawio`.
 
 ### R-019 No mechanism without RTL evidence
 MUST show the RTL construct that proves the mechanism and mark it `claimed` when only the name supports it.
@@ -185,7 +185,7 @@ MUST do every mechanical step with the bundled Python scripts that use only the 
 - Check: `vlsit_skillkit.py validate` reports no external package.
 
 ### R-032 Deliver the four artefacts
-MUST deliver the report, `cdc_data.json`, `violations.json` and the `svg/` figures.
+MUST deliver the report, `cdc_data.json`, `violations.json` and the `svg/` figures (each SVG with its `.drawio` source).
 - Why: the report is read, the JSON re-checked and the figures reviewed.
 - Check: `vlsit_cdc_check.py` reports each family.
 

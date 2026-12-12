@@ -15,32 +15,13 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from xml.sax.saxutils import escape
 
-W, H = 900, 420
-
-
-def box(x, y, w, h, label, fill='#ffffff'):
-    return ('<rect x="%g" y="%g" width="%g" height="%g" fill="%s" stroke="#000" stroke-width="2"/>'
-            '<text x="%g" y="%g" text-anchor="middle" font-family="Helvetica,Arial" font-size="13">%s</text>'
-            % (x, y, w, h, fill, x + w / 2, y + h / 2 + 5, escape(label)))
-
-
-def text(x, y, value, size=12, anchor='start'):
-    return ('<text x="%g" y="%g" text-anchor="%s" font-family="Helvetica,Arial" font-size="%d">%s</text>'
-            % (x, y, anchor, size, escape(value)))
-
-
-def line(x1, y1, x2, y2, dash=''):
-    extra = ' stroke-dasharray="6,4"' if dash else ''
-    return ('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="#000" stroke-width="2"%s/>'
-            % (x1, y1, x2, y2, extra))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vlsit_drawio_page import box, line, stroke, text, write  # noqa: E402,F401
 
 
 def figure(name, entry):
-    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">' % (W, H, W, H),
-             '<rect width="100%" height="100%" fill="#fff"/>',
-             text(30, 34, 'Reset mechanism: %s' % name, 20)]
+    parts = [text(30, 34, 'Reset mechanism: %s' % name, 20)]
     parts.append(text(30, 56, 'crossings: %s' % ', '.join(entry['crossings']), 12))
     if name == 'sync':
         parts += [box(120, 120, 170, 60, 'flop 1 (async assert)'), box(340, 120, 170, 60, 'flop 2 (sync deassert)'),
@@ -78,8 +59,7 @@ def figure(name, entry):
                   text(30, 300, 'the name suggests a synchroniser and the RTL does not prove one: claimed only', 12)]
     if entry.get('evidence'):
         parts.append(text(30, 380, 'evidence: %s' % ', '.join(entry['evidence'][:4]), 11))
-    parts.append('</svg>')
-    return '\n'.join(parts) + '\n'
+    return parts
 
 
 def main():
@@ -94,7 +74,7 @@ def main():
     for entry in document['mechanisms']:
         name = entry['name']
         target = out_dir / Path(entry['figure']).name
-        target.write_text(figure(name, entry), encoding='utf-8')
+        write(figure(entry['name'], entry), target.with_suffix('.drawio'), entry['name'])
         written += 1
         print('%s  %d crossing(s)' % (target.name, len(entry['crossings'])))
     print('RESULT: %d figure(s) written to %s' % (written, out_dir))

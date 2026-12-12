@@ -8,7 +8,7 @@
 """Create, check and edit an ASIC IP design specification written in the VLSIT template.
 
 Actions :
-  env                              report Python, optional packages, Pandoc, Typst and LaTeX availability (read-only)
+  env                              report Python, optional packages, Pandoc and Typst availability (read-only)
   init NAME --out FILE [--id ID]   copy the bundled template, fill the title, ip_name and document_id, and add
                                    the "Signal type" column to 6.2 and the waveform plan table to 10.3
   check FILE [--json] [--naming default|user]
@@ -139,11 +139,9 @@ def action_env(_a):
     for mod, label in (("openpyxl", "openpyxl (CSR workbook)"), ("pymupdf", "PyMuPDF (PDF conversion)")):
         found = importlib.util.find_spec(mod) is not None or (mod == "pymupdf" and importlib.util.find_spec("fitz") is not None)
         print("%s: %s" % (label, "found" if found else "MISSING (ask the user before installing)"))
-    local = Path(os.environ.get("LOCALAPPDATA", "")) / "tectonic" / "tectonic.exe"
     for tool, purpose in (("pandoc", "DOCX/PDF export"), ("typst", "recommended PDF engine")):
         print("%s (%s): %s" % (tool, purpose, find_tool(tool) or "MISSING (optional; ask before installing)"))
-    tex = [c for c in ("tectonic", "pdflatex", "xelatex", "lualatex") if shutil.which(c) or (c == "tectonic" and local.is_file())]
-    print("LaTeX diagram fallback: %s" % (", ".join(tex) if tex else "MISSING (optional; draw.io is the default)"))
+    print("Diagrams: draw.io only, built by the skill's scripts (rule R-085); no LaTeX toolchain is needed")
     return 0 if ok else 3
 
 
@@ -327,7 +325,7 @@ def _check_signal_table(head, rows, errors):
 
 
 def check_block_diagram(sec5, base, errors):
-    """R-017, R-028, R-057: section 5.2 links an existing image and its JSON source (or a .drawio/.tex export) beside it."""
+    """R-017, R-028, R-057, R-085: section 5.2 links an existing image with its JSON and .drawio sources beside it."""
     body = subsection(sec5, "5.2")
     if NR_RE.search(body):
         return
@@ -342,8 +340,38 @@ def check_block_diagram(sec5, base, errors):
         else:
             if not path.with_suffix(".json").is_file():
                 errors.append("section 5.2: no diagram-spec .json beside %s (rules R-018, R-057)" % m.group(1))
-            if not path.with_suffix(".drawio").is_file() and not path.with_suffix(".tex").is_file():
-                errors.append("section 5.2: no editable .drawio source or approved .tex fallback beside %s (rules R-018, R-057)" % m.group(1))
+            if not path.with_suffix(".drawio").is_file():
+                errors.append("section 5.2: no editable .drawio source beside %s (rules R-018, R-057, R-085)" % m.group(1))
+
+
+NON_DRAWIO_FENCE = re.compile(r"(?m)^(```|~~~)\s*(mermaid|tikz|latex|tex|dot|graphviz|plantuml|puml)\b", re.I)
+
+
+def check_diagram_format(text, base, errors):
+    """R-085: every diagram is a draw.io file with an SVG export; waveforms (WaveJSON) are excluded."""
+    for m in NON_DRAWIO_FENCE.finditer(text):
+        line = text.count("\n", 0, m.start()) + 1
+        errors.append("line %d: a %s diagram block; draw every diagram in draw.io with the skill's scripts "
+                      "(rule R-085)" % (line, m.group(2).lower()))
+    if re.search(r"\\begin\{tikzpicture\}", text):
+        errors.append("a TikZ picture is used; draw every diagram in draw.io (rule R-085)")
+    if base is None:
+        return
+    for line in text.splitlines():
+        if "R-017 exempt" in line:
+            continue
+        for m in re.finditer(r"!\[[^\]]*\]\(([^)\s]+\.(?:svg|png))\)", line):
+            path = Path(base) / m.group(1)
+            if not path.is_file() or path.with_suffix(".drawio").is_file():
+                continue
+            source = path.with_suffix(".json")
+            try:
+                waveform = source.is_file() and '"signal"' in source.read_text(encoding="utf-8-sig")
+            except OSError:
+                waveform = False
+            if not waveform:
+                errors.append("figure %s has no draw.io source beside it; only waveforms may come from "
+                              "WaveJSON (rule R-085)" % m.group(1))
 
 
 def check_fsm_diagram(sec10, base, errors):
@@ -646,6 +674,7 @@ def findings_for(text, base=None, naming="default"):
     check_wave_plan(sec.get(10, ""), base, errors)
     check_fsm_diagram(sec.get(10, ""), base, errors)
     check_block_diagram(sec.get(5, ""), base, errors)
+    check_diagram_format(text, base, errors)
     check_english(text, errors)
     check_empty_subsections(text, errors)
     check_template_text(text, errors)
@@ -770,6 +799,7 @@ def module_findings(text, base=None):
             errors.append("section 4.2: figure %s is missing (rule R-083)" % f)
         elif base is not None and not (Path(base) / f).with_suffix(".drawio").is_file():
             errors.append("section 4.2: draw.io source of %s is missing (rule R-057)" % f)
+    check_diagram_format(text, base, errors)
     sec7 = text.split("## 7.", 1)[-1].split("\n## 8.", 1)[0]
     if not re.search(r"!\[", sec7) and not re.search(r"(?m)^None\b", sec7):
         errors.append("section 7: no FSM figure and no 'None: <reason>' line (rule R-084)")

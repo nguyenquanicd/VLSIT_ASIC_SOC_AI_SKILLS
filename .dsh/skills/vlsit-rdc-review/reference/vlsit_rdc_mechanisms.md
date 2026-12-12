@@ -5,7 +5,7 @@ Terminology: Register-Transfer Level (RTL). See the [skill glossary](vlsit_gloss
 <!-- VLSIT_TERMINOLOGY_END -->
 
 One mechanism per crossing (rule R-017). Every mechanism has an RTL pattern that
-proves it (rule R-019), a failure mode, and one SVG figure produced by
+proves it (rule R-019), a failure mode, and one draw.io figure with its SVG export produced by
 `vlsit_rdc_svg.py` (rule R-018).
 
 | Id | Mechanism | RTL pattern | Failure mode it prevents | Figure |
@@ -30,7 +30,7 @@ proves it (rule R-019), a failure mode, and one SVG figure produced by
 
 ## The figure rules
 
-- one page per mechanism, `<NN>_<mechanism>.svg`, page size 900 by 420 or larger;
+- one draw.io file per mechanism, `<NN>_<mechanism>.drawio` with the VLSIT library, exported to `<NN>_<mechanism>.svg` beside it, page size 900 by 420 or larger;
 - the two domains are drawn as two columns, the reset signals as horizontal lines;
 - the deassertion of each domain is drawn as a vertical dashed line, and the distance
   between the two lines is the risk window;

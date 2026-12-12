@@ -15,6 +15,7 @@ Exit    : 0 PASS, 1 findings with ERROR, 2 usage error.
 Only the Python standard library is used.
 """
 import argparse
+from pathlib import Path
 import json
 import re
 import sys
@@ -36,13 +37,15 @@ SUBSECTIONS_8 = {
     "8.8": "Software-sequence delta", "8.9": "Pre-existing defects", "8.10": "Test plan", "8.11": "Budget and approval",
 }
 PLACEHOLDER = re.compile(r"<[^<>\n]{2,80}>")
-FENCE_MERMAID = re.compile(r"```mermaid\n(.*?)```", re.S)
+NON_DRAWIO_FENCE = re.compile(r"```\s*(mermaid|tikz|latex|dot|graphviz|plantuml|puml)\b", re.I)
+IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+\.svg)\)")
 
 
 class Report:
     def __init__(self, text):
         self.text = text
         self.findings = []
+        self.base = None
 
     def add(self, level, msg):
         self.findings.append((level, msg))
@@ -84,6 +87,7 @@ def check(path, scan_path, stage_arg):
     with open(path, encoding="utf-8") as handle:
         text = handle.read()
     rep = Report(text)
+    rep.base = Path(path).resolve().parent
     add = rep.add
     sm = re.search(r"^Status:\s*(.+)$", text, flags=re.M)
     status = sm.group(1).strip() if sm else ""
@@ -117,12 +121,18 @@ def check(path, scan_path, stage_arg):
     if "2" in secs and not has_content_rows(secs["2"], 4):
         add("ERROR", "section 2 has no hierarchy row")
     if "3" in secs:
-        blocks = [b for b in FENCE_MERMAID.findall(agg("3")) if b.strip()]
-        if not blocks:
-            add("ERROR", "section 3 has no non-empty Mermaid block diagram")
-        for b in blocks:
-            if not b.lstrip().startswith(("%%{init", "flowchart", "graph")):
-                add("WARN", "a Mermaid block does not start with an init line or `flowchart`")
+        images = IMAGE.findall(agg("3"))
+        if not images:
+            add("ERROR", "section 3 has no draw.io block diagram image (RSC-205)")
+        for m in NON_DRAWIO_FENCE.finditer(text):
+            add("ERROR", "a %s diagram block is used; every diagram is a draw.io file (RSC-205)" % m.group(1))
+        if rep.base is not None:
+            for image in images:
+                path = rep.base / image
+                if not path.is_file():
+                    add("ERROR", "block diagram image %s not found" % image)
+                elif not path.with_suffix(".drawio").is_file():
+                    add("ERROR", "block diagram %s has no draw.io source beside it (RSC-205)" % image)
         if "3.1" not in secs:
             add("ERROR", "section 3.1 (TOP block diagram) is missing")
     for key, label in (("4", "functional analysis"), ("5", "interface")):

@@ -1,44 +1,27 @@
 #!/usr/bin/env python3
 # ---------------------------------------------------------------------------
 # File     : vlsit_cdc_svg.py
-# Function : draw one SVG figure per CDC synchronisation mechanism
+# Function : draw one draw.io figure (with SVG export) per CDC synchronisation mechanism
 # Author   : VLSI Technology
 # GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 # ---------------------------------------------------------------------------
 """Write one figure per mechanism used in the report (rule R-018).
 
 Usage   : vlsit_cdc_svg.py mechanisms.json --out OUT/svg
-Output  : one SVG per mechanism.
+Output  : one draw.io file (VLSIT library) and its SVG export per mechanism.
 Exit    : 0 success, 1 error.
 """
 import argparse
 import json
 import sys
 from pathlib import Path
-from xml.sax.saxutils import escape
 
-W, H = 900, 420
-
-
-def text(x, y, value, size=12, anchor='start'):
-    return ('<text x="%g" y="%g" text-anchor="%s" font-family="Helvetica,Arial" font-size="%d">%s</text>'
-            % (x, y, anchor, size, escape(value)))
-
-
-def box(x, y, w, h, label, fill='#fff'):
-    return ('<rect x="%g" y="%g" width="%g" height="%g" fill="%s" stroke="#000" stroke-width="2"/>'
-            % (x, y, w, h, fill) + text(x + w / 2, y + h / 2 + 5, label, 12, 'middle'))
-
-
-def stroke(x1, y1, x2, y2, dash=False):
-    return ('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="#000" stroke-width="2"%s/>'
-            % (x1, y1, x2, y2, ' stroke-dasharray="6,4"' if dash else ''))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vlsit_drawio_page import box, line, stroke, text, write  # noqa: E402,F401
 
 
 def figure(name, entry):
-    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">' % (W, H, W, H),
-             '<rect width="100%" height="100%" fill="#fff"/>',
-             text(30, 34, 'CDC mechanism: %s' % name, 20),
+    parts = [text(30, 34, 'CDC mechanism: %s' % name, 20),
              text(30, 56, 'crossings: %s' % ', '.join(entry['crossings']), 12)]
     if name == 'sync_2ff':
         parts += [box(120, 130, 150, 60, 'source flop (A)'), box(340, 130, 150, 60, 'sync flop 1 (B)'),
@@ -74,8 +57,7 @@ def figure(name, entry):
                   text(30, 300, 'the name suggests a synchroniser and the RTL does not prove one', 12)]
     if entry.get('evidence'):
         parts.append(text(30, 380, 'evidence: %s' % ', '.join(entry['evidence'][:4]), 11))
-    parts.append('</svg>')
-    return '\n'.join(parts) + '\n'
+    return parts
 
 
 def main():
@@ -88,7 +70,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for entry in document['mechanisms']:
         target = out / Path(entry['figure']).name
-        target.write_text(figure(entry['name'], entry), encoding='utf-8')
+        write(figure(entry['name'], entry), target.with_suffix('.drawio'), entry['name'])
         print('%s  %d crossing(s)' % (target.name, len(entry['crossings'])))
     print('RESULT: %d figure(s) written to %s' % (len(document['mechanisms']), out))
     return 0

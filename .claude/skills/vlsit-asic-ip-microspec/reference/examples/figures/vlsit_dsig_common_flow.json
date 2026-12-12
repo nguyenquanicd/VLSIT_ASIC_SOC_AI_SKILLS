@@ -1,0 +1,54 @@
+{
+  "title": "Common operation flow of the Digital Signature IP",
+  "out_name": "vlsit_dsig_common_flow.drawio",
+  "nodes": [
+    {
+      "id": "G01",
+      "kind": "step",
+      "option": "M",
+      "text": "Check capability and idle"
+    },
+    {
+      "id": "G02",
+      "kind": "step",
+      "option": "M",
+      "text": "Stage inputs and configure operation"
+    },
+    {
+      "id": "G03",
+      "kind": "step",
+      "option": "M",
+      "text": "Start and wait for a new terminal event"
+    },
+    {
+      "id": "G04",
+      "kind": "step",
+      "option": "M",
+      "text": "Read result or diagnose error"
+    },
+    {
+      "id": "G05",
+      "kind": "step",
+      "option": "M",
+      "text": "Retire operation"
+    }
+  ],
+  "edges": [
+    {
+      "src": "G01",
+      "dst": "G02"
+    },
+    {
+      "src": "G02",
+      "dst": "G03"
+    },
+    {
+      "src": "G03",
+      "dst": "G04"
+    },
+    {
+      "src": "G04",
+      "dst": "G05"
+    }
+  ]
+}

@@ -42,9 +42,9 @@
 
 ## Requirements / Yêu cầu
 
-**EN** — Python 3.8 or later. Most scripts use the standard library. `openpyxl` is needed for CSR workbooks; PyMuPDF, Pandoc, Typst or LaTeX are optional for selected import/export paths. The skill asks before installing packages or tools. Network access is used for reference research or downloads the user approves.
+**EN** — Python 3.8 or later. Most scripts use the standard library. `openpyxl` is needed for CSR workbooks; PyMuPDF, Pandoc or Typst are optional for selected import/export paths. Every diagram is draw.io, drawn by the bundled scripts. The skill asks before installing packages or tools. Network access is used for reference research or downloads the user approves.
 
-**VI** — Python 3.8 trở lên. Phần lớn script dùng thư viện chuẩn. CSR workbook cần `openpyxl`; PyMuPDF, Pandoc, Typst hoặc LaTeX chỉ cần cho các nhánh nhập/xuất được chọn. Skill hỏi trước khi cài package/công cụ. Mạng chỉ dùng để nghiên cứu tham chiếu hoặc tải nội dung đã được người dùng đồng ý.
+**VI** — Python 3.8 trở lên. Phần lớn script dùng thư viện chuẩn. CSR workbook cần `openpyxl`; PyMuPDF, Pandoc hoặc Typst chỉ cần cho các nhánh nhập/xuất được chọn. Mọi sơ đồ đều là draw.io do script đi kèm vẽ. Skill hỏi trước khi cài package/công cụ. Mạng chỉ dùng để nghiên cứu tham chiếu hoặc tải nội dung đã được người dùng đồng ý.
 
 ## Use / Cách dùng
 

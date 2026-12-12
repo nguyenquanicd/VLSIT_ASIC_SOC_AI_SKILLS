@@ -146,16 +146,9 @@ Show blocks, interfaces, memories/macros, clock/reset domains, and CDC paths. In
 <The JSON block and connections shown in the block diagram>
 ```
 
-~~~mermaid
-flowchart LR
-  IN[Input interface] --> CORE[Control and datapath]
-  CORE --> MEM[Memory or external interface]
-  CORE --> OUT[Output interface]
-~~~
-
 ### 5.3 Transaction and dataflow
 
-Describe request acceptance, processing, response/completion, and resource release. Add sequence diagrams for multi-step operations.
+Describe request acceptance, processing, response/completion, and resource release. Add sequence diagrams for multi-step operations, drawn in draw.io with `vlsit_sequence_diagram.py` (rule R-085).
 
 ### 5.4 Invariants
 
@@ -349,11 +342,11 @@ Workbook requirements:
 
 Document separate initialization, interrupt service and Direct Memory Access (DMA) sequences, followed by one separate sequence for each of at least five distinct supported operating modes (R-076). Show reset and basic configuration through enable and readiness for initialization. For interrupt service, show setup, cause detection, servicing and acknowledgement. For DMA, show ownership, buffer or descriptor setup as applicable, trigger, completion and error handling. For each mode, give its selection, operation, completion and exit or mode-switch conditions where applicable. Ask the designer about gaps. Keep an explicit applicability entry for unsupported interrupts or DMA. If fewer than five modes exist, document all supported modes and the designer-approved shortfall.
 
-Give each sequence its own numbered level-four subsection under 11.2. Within each applicable subsection, put its scope, entry prerequisites and limitations before its step table (R-077). For an unsupported sequence, keep its subsection and explain why it does not apply. Document the exact interface action and register or field references. Use N/A with a reason for non-register actions. Keep the basic Mermaid overview and its matching table. Use the same six columns for each additional sequence table.
+Give each sequence its own numbered level-four subsection under 11.2. Within each applicable subsection, put its scope, entry prerequisites and limitations before its step table (R-077). For an unsupported sequence, keep its subsection and explain why it does not apply. Document the exact interface action and register or field references. Use N/A with a reason for non-register actions. Keep the basic draw.io flowchart overview and its matching table. Use the same six columns for each additional sequence table.
 
 Use register and field names exactly as written in the workbook. Describe error clearing, safe reconfiguration, ordering, completion polling, and updates while active when applicable.
 
-This subsection must contain at least one Mermaid programming/use flowchart and a matching step-by-step table following R-043 and R-060 to R-066, even when the IP has no CSR; in that case explain why the CSR column is N/A and describe the normal interface-use sequence.
+This subsection must contain at least one draw.io programming/use flowchart built with `vlsit_flow_diagram.py` and a matching step-by-step table following R-043 and R-060 to R-066, even when the IP has no CSR; in that case explain why the CSR column is N/A and describe the normal interface-use sequence.
 
 Repeat the subsection structure for each sequence. Replace the heading, scope, limitations and sample step with specification-derived content.
 
@@ -369,9 +362,10 @@ Repeat the subsection structure for each sequence. Replace the heading, scope, l
 
 Mark every flowchart node with a unique step ID and `[M]` or `[O]`, and use the same ID and option in the table. `M` means mandatory for the shown operating path; `O` means optional or conditional, with its selection condition shown in the flowchart. The Interface column names the master-facing protocol and action. The CSR column names the exact workbook register/field and software write/read/poll value or action, or `N/A` with a reason if there are no software-visible CSRs. The Description column explains the purpose and role of the step.
 
-```mermaid
-flowchart TD
-    S01["S01 [M] <mandatory programming/use action>"]
+![Programming and use flowchart of <top module>](figures/<ip>_programming_flow.svg)
+
+```json
+<The JSON flowchart specification shown in the figure>
 ```
 
 | No. | Step | Option (M/O) | Interface | CSR | Description |

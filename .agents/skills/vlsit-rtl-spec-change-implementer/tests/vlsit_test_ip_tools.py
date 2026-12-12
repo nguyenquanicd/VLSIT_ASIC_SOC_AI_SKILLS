@@ -111,23 +111,27 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(ports["rdy"]["dir"], "output")
         self.assertEqual([p["name"] for p in self.data["modules"]["top"]["params"]], ["N", "W"])
 
-    def test_tables_and_mermaid(self):
+    def test_tables_and_drawio(self):
+        out_dir = Path(self.out).parent / "figs"
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             scan.main(["tables", str(self.out)])
-            scan.main(["mermaid", str(self.out)])
+            scan.main(["drawio", str(self.out), "--out-dir", str(out_dir), "--force"])
         text = buf.getvalue()
         self.assertIn("### Hierarchy (top-down)", text)
-        self.assertIn("```mermaid", text)
-        self.assertIn("#6a1b9a", text)
         self.assertIn("TOP block diagram: `top`", text)
+        self.assertIn("RESULT: PASS", text)
+        self.assertNotIn("mermaid", text)
+        svg = list(out_dir.glob("top_*.svg"))
+        self.assertTrue(svg and svg[0].with_suffix(".drawio").is_file())
 
-    def test_mermaid_uses_only_white_black_purple(self):
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            scan.main(["mermaid", str(self.out)])
-        colors = set(c.lower() for c in __import__("re").findall(r"#[0-9a-fA-F]{6}\b", buf.getvalue()))
-        self.assertLessEqual(colors, {"#ffffff", "#000000", "#6a1b9a"})
+    def test_drawio_uses_only_black_and_white(self):
+        out_dir = Path(self.out).parent / "figs_bw"
+        with contextlib.redirect_stdout(io.StringIO()):
+            scan.main(["drawio", str(self.out), "--out-dir", str(out_dir), "--force"])
+        text = "".join(p.read_text(encoding="utf-8") for p in out_dir.glob("*.drawio"))
+        colors = set(c.lower() for c in __import__("re").findall(r"#[0-9a-fA-F]{6}\b", text))
+        self.assertLessEqual(colors, {"#ffffff", "#000000"})
 
     def test_non_ansi_ports_and_csr_hints(self):
         write_tree(self.root, {"old.v": NON_ANSI})
@@ -160,8 +164,8 @@ def good_report(status="Awaiting user sign-off"):
              section(1, "Inputs and scope", "| Item | Value |\n|---|---|\n| Top | top |"),
              section(2, "Hierarchy (top-down)",
                      "| Level | Instance path | Module | Count | Basis | Source |\n|---|---|---|---|---|---|\n| 0 | top | top | 1 | top | top.sv:1 |\n| 1 | u_a | stage | 1 |  | top.sv:9 |\n| 2 | u_a.u_l | lane | 1 |  | stage.sv:3 |"),
-             "## 3. Block diagrams\n### 3.1 TOP block diagram: `top`\n```mermaid\nflowchart LR\n  A-->B\n```\n"
-             "#### Level 1 block diagram: `stage`\n```mermaid\nflowchart LR\n  A-->B\n```\n",
+             "## 3. Block diagrams\n### 3.1 TOP block diagram: `top`\n![TOP](figs/top_top.svg)\n"
+             "#### Level 1 block diagram: `stage`\n![L1](figs/l1_stage.svg)\n",
              section(4, "Functional analysis by instance",
                      "| Instance | Module | Role | Receives | Sends | Behavior | Evidence |\n|---|---|---|---|---|---|---|\n| u_a | stage | registers data | din | mid | pass-through | top.sv:9 |"),
              "## 5. Module interfaces and signals\n### 5.1 `top`\n| Port | Dir | Width | Domain | Kind | Protocol | Function | Evidence |\n|---|---|---|---|---|---|---|---|\n| din | input | 8 | clk | bus | custom | data | top.sv:3 |\n"
@@ -205,6 +209,16 @@ class ReportCheckTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
+        (self.dir / "figs").mkdir()
+        for stem in ("top_top", "l1_stage"):     # the draw.io block diagrams the report links (RSC-205)
+            (self.dir / "figs" / (stem + ".svg")).write_text("<svg/>", encoding="utf-8")
+            (self.dir / "figs" / (stem + ".drawio")).write_text("<mxfile/>", encoding="utf-8")
+
+    def test_mermaid_or_missing_source_is_reported(self):
+        text = good_report().replace("![L1](figs/l1_stage.svg)", "```mermaid\nflowchart LR\n  A-->B\n```")
+        self.assertTrue(any("draw.io" in e for e in self.check(text)))
+        (self.dir / "figs" / "top_top.drawio").unlink()
+        self.assertTrue(any("no draw.io source" in e for e in self.check(good_report())))
 
     def check(self, text, stage=None, scan_json=None):
         path = self.dir / "rtl_ip_report.md"

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="890" height="1460" viewBox="170 80 890 1460" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="170" y="80" width="890" height="1460" fill="#FFFFFF"/>
+<rect x="250" y="110" width="300" height="100" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="400" y="145" text-anchor="middle">S01 [M]</text>
+<text x="400" y="167" text-anchor="middle">APB manager presents setup</text>
+<text x="400" y="189" text-anchor="middle">phase</text>
+<polygon points="400,310 600,400 400,490 200,400" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="400" y="385" text-anchor="middle">S02 [M]</text>
+<text x="400" y="407" text-anchor="middle">PWRITE selects read or</text>
+<text x="400" y="429" text-anchor="middle">write</text>
+<rect x="240" y="590" width="320" height="100" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="400" y="625" text-anchor="middle">S03 [O]</text>
+<text x="400" y="647" text-anchor="middle">Provide PWDATA and supported</text>
+<text x="400" y="669" text-anchor="middle">PSTRB</text>
+<rect x="770" y="610" width="260" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="900" y="636" text-anchor="middle">S04 [O]</text>
+<text x="900" y="658" text-anchor="middle">Select read transaction</text>
+<rect x="270" y="790" width="260" height="100" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="400" y="825" text-anchor="middle">S05 [M]</text>
+<text x="400" y="847" text-anchor="middle">Assert PENABLE and hold</text>
+<text x="400" y="869" text-anchor="middle">request until PREADY</text>
+<rect x="250" y="990" width="300" height="100" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="400" y="1025" text-anchor="middle">S06 [M]</text>
+<text x="400" y="1047" text-anchor="middle">Bridge issues mapped TL-UL</text>
+<text x="400" y="1069" text-anchor="middle">request</text>
+<rect x="270" y="1180" width="260" height="120" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="400" y="1214" text-anchor="middle">S07 [M]</text>
+<text x="400" y="1236" text-anchor="middle">Bridge validates TL-UL</text>
+<text x="400" y="1258" text-anchor="middle">response or reports</text>
+<text x="400" y="1280" text-anchor="middle">error/timeout</text>
+<rect x="230" y="1410" width="340" height="100" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="400" y="1445" text-anchor="middle">S08 [M]</text>
+<text x="400" y="1467" text-anchor="middle">APB manager samples PRDATA and</text>
+<text x="400" y="1489" text-anchor="middle">PSLVERR when PREADY</text>
+<text x="437" y="518" text-anchor="middle">Write</text>
+<text x="634" y="388" text-anchor="middle">Read</text>
+<path d="M 400 210 L 400 310" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="400,310 394,298 406,298" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 400 490 L 400 590" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="400,590 394,578 406,578" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 600 400 L 900 400 L 900 610" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="900,610 894,598 906,598" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 400 690 L 400 790" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="400,790 394,778 406,778" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 900 670 L 900 760 L 460 760 L 460 790" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="460,790 454,778 466,778" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 400 890 L 400 990" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="400,990 394,978 406,978" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 400 1090 L 400 1180" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="400,1180 394,1168 406,1168" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 400 1300 L 400 1410" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="400,1410 394,1398 406,1398" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

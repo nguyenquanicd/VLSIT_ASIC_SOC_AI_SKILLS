@@ -16,7 +16,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | Protocols and reference documents | R-006 .. R-009 | 4 |
 | Reference IP | R-010 .. R-012 | 3 |
 | Specification content | R-013 .. R-056 | 27 |
-| Diagrams and waveforms | R-017 .. R-024 | 10 |
+| Diagrams and waveforms | R-017 .. R-085 | 11 |
 | Scripts and tools | R-021 .. R-084 | 31 |
 <!-- VLSIT_RULE_MAP_END -->
 
@@ -231,8 +231,13 @@ MUST include a block diagram in section 5.2 and at least one success-case and on
 - Why: a reader checks a protocol bridge by looking at its handshakes, and an image with a source can be reviewed and edited.
 - Check: manual - section 5.2 links a block diagram and each external interface has the required success and error waveforms; the complete waveform list is agreed under R-024.
 
+### R-085 Every diagram is a draw.io file
+MUST draw every diagram of the TOP file and of every module file (block diagrams, FSM diagrams, flowcharts, sequence or message-flow diagrams and any other drawing of shapes and connections) as an editable draw.io file whose shapes are clones of the VLSIT library, built with the skill's scripts (`vlsit_spec_diagram.py`, `vlsit_fsm_diagram.py`, `vlsit_flow_diagram.py`, `vlsit_sequence_diagram.py`), and link its SVG export, never Mermaid, LaTeX/TikZ, Graphviz, PlantUML, ASCII art or a hand-written SVG as the source of a diagram. Waveforms are not diagrams under this rule: they follow R-017 and R-058.
+- Why: one editable, library-consistent source format lets every reviewer open and change any figure in the same tool, and the scripts check the geometry of every figure before it enters the specification.
+- Check: `scripts/vlsit_spec_tool.py check` and `check-module` report a Mermaid, TikZ, LaTeX, Graphviz or PlantUML block and a linked figure without a same-stem `.drawio` that is not a WaveJSON waveform; manual - no diagram is drawn as text art.
+
 ### R-057 Figure source files
-MUST keep each generated figure's machine-readable source beside its linked image: a block diagram has its JSON diagram specification and editable `.drawio` source (or the approved `.tex` fallback); an FSM diagram has its JSON FSM specification and editable `.drawio` source; and a waveform has its WaveJSON `.json` source. Render delivered document figures as SVG; PNG is an additional compatibility copy only.
+MUST keep each generated figure's machine-readable source beside its linked image: a block diagram has its JSON diagram specification and editable `.drawio` source; an FSM diagram, a flowchart and a sequence diagram each have their JSON specification and editable `.drawio` source; and a waveform has its WaveJSON `.json` source. Render delivered document figures as SVG; PNG is an additional compatibility copy only.
 - Why: the specification and drawing sources let the designer inspect and revise each figure without reconstructing it from a rendered image.
 - Check: `scripts/vlsit_spec_tool.py check` reports a missing source beside a block or FSM image; `scripts/vlsit_waveform_svg.py check` prints PASS for every waveform source; manual - every linked figure has the required adjacent files.
 
@@ -242,7 +247,7 @@ MUST describe each waveform as an adjacent WaveJSON `.json` file (the WaveDrom f
 - Check: `scripts/vlsit_waveform_svg.py check <WaveJSON>` prints PASS for every WaveJSON; manual - any legacy exemption meets its date and plan conditions.
 
 ### R-018 draw.io first
-MUST draw every required block diagram as a draw.io file with `scripts/vlsit_spec_diagram.py` from a JSON diagram spec that is filled from the applicable architecture, interface and hierarchy sections of the specification; the draw.io file contains exactly two tabs in this order: `BLOCK_DIAGRAM` and `BLOCK_INFORMATION`. `BLOCK_DIAGRAM` contains only the diagram; `BLOCK_INFORMATION` contains the block-function table, interface table and symbol legend. LaTeX (`scripts/vlsit_block_diagram.py`) is the fallback only when the user asks for it or the draw.io build fails.
+MUST draw every required block diagram as a draw.io file with `scripts/vlsit_spec_diagram.py` from a JSON diagram spec that is filled from the applicable architecture, interface and hierarchy sections of the specification; the draw.io file contains exactly two tabs in this order: `BLOCK_DIAGRAM` and `BLOCK_INFORMATION`. `BLOCK_DIAGRAM` contains only the diagram; `BLOCK_INFORMATION` contains the block-function table, interface table and symbol legend.
 - Why: the editable source carries review information without crowding the figure embedded in the specification.
 - Check: `scripts/vlsit_spec_diagram.py check` and `build` print PASS; manual - the `.drawio` contains exactly the two named tabs in order and each tab has only its assigned content.
 
@@ -304,9 +309,9 @@ MUST include in section 11.2 a basic flowchart for programming and using the IP 
 - Check: manual - section 11.2 contains both artifacts, their steps agree, and the section is not marked `Not required`.
 
 ### R-060 Flowchart notation
-MUST write the section 11.2 flowchart as a Mermaid `flowchart` and label every step with a unique ID and `[M]` or `[O]`.
-- Why: consistent identifiers and option labels make each flow step traceable to its table row.
-- Check: manual - each flowchart node has a unique ID and one of the two required labels.
+MUST draw the section 11.2 flowchart in draw.io with `scripts/vlsit_flow_diagram.py` from a JSON flowchart specification and label every step with a unique ID and `[M]` or `[O]`.
+- Why: consistent identifiers and option labels make each flow step traceable to its table row, and the draw.io source keeps the flow editable in the same tool as every other figure (R-085).
+- Check: `scripts/vlsit_flow_diagram.py check` passes and `build` prints `RESULT: PASS`; manual - each flowchart node has a unique ID and one of the two required labels.
 
 ### R-061 Step-table columns
 MUST use exactly these columns in every section 11.2 step table: `No.`, `Step`, `Option (M/O)`, `Interface`, `CSR`, and `Description`.
@@ -389,7 +394,7 @@ MUST rank states by transition flow from reset or continuation and keep related 
 - Check: review the page counts, layout report, continuation references and the union of states and transitions against section 10.1.
 
 ### R-073 Machine-readable figure description
-MUST place immediately after the image link of each block or FSM figure a fenced `json` block that describes the displayed blocks/states and connections/transitions, and after each waveform image link a fenced `wavedrom` block that describes the displayed signals and edges; each block must agree with its adjacent source file and must not be hidden in an HTML comment, base64 data, or an image of text.
+MUST place immediately after the image link of each block, FSM, flowchart or sequence figure a fenced `json` block that describes the displayed blocks/states/steps/participants and connections/transitions/arrows/messages, and after each waveform image link a fenced `wavedrom` block that describes the displayed signals and edges; each block must agree with its adjacent source file and must not be hidden in an HTML comment, base64 data, or an image of text.
 - Why: the in-document description is searchable and reviewable without parsing SVG geometry.
 - Check: manual - every figure image link is followed by the matching fenced block, and names and relationships agree with the source.
 

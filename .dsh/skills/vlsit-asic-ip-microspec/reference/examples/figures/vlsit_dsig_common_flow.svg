@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="840" viewBox="170 80 380 840" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="170" y="80" width="380" height="840" fill="#FFFFFF"/>
+<rect x="220" y="110" width="280" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="136" text-anchor="middle">G01 [M]</text>
+<text x="360" y="158" text-anchor="middle">Check capability and idle</text>
+<rect x="210" y="270" width="300" height="100" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="305" text-anchor="middle">G02 [M]</text>
+<text x="360" y="327" text-anchor="middle">Stage inputs and configure</text>
+<text x="360" y="349" text-anchor="middle">operation</text>
+<rect x="220" y="470" width="280" height="100" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="505" text-anchor="middle">G03 [M]</text>
+<text x="360" y="527" text-anchor="middle">Start and wait for a new</text>
+<text x="360" y="549" text-anchor="middle">terminal event</text>
+<rect x="200" y="670" width="320" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="696" text-anchor="middle">G04 [M]</text>
+<text x="360" y="718" text-anchor="middle">Read result or diagnose error</text>
+<rect x="260" y="830" width="200" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="360" y="856" text-anchor="middle">G05 [M]</text>
+<text x="360" y="878" text-anchor="middle">Retire operation</text>
+<path d="M 360 170 L 360 270" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,270 354,258 366,258" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 360 370 L 360 470" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,470 354,458 366,458" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 360 570 L 360 670" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,670 354,658 366,658" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 360 730 L 360 830" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="360,830 354,818 366,818" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>
