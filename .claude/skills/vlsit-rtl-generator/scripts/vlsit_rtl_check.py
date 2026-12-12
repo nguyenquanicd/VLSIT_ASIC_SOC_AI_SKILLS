@@ -1214,7 +1214,9 @@ def check_file(path, f):
                 f.add("ERROR", "NAM-TBL", name, ln, "input port '%s' must start with i_" % pname)
             elif re.search(r"(^|_)clk(_|$)", pname) and not pname.startswith(("i_clk_", "i_dft_")):
                 f.add("ERROR", "NAM-TBL", name, ln, "clock input '%s' must be named i_clk_<domain>" % pname)
-            elif re.search(r"(^|_)rst(_|$)", pname) and not pname.startswith(("i_rst_n_", "i_dft_")):
+            # A reset input starts with i_rst or carries rst_n / rstn; a status input that reports a
+            # reset state (for example i_sts_hart_in_rst, NAM-10) is not a reset.
+            elif re.search(r"^i_rst(_|$)|(^|_)rstn?_n(_|$)|(^|_)rstn(_|$)", pname) and not pname.startswith(("i_rst_n_", "i_dft_")):
                 f.add("ERROR", "NAM-TBL", name, ln, "reset input '%s' must be named i_rst_n_<domain>" % pname)
         elif direction == "output":
             if typ != "logic":

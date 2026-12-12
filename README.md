@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo/q3-askill.png" alt="Q3ASKILL logo" width="560"></p>
+
 # VLSIT Skill Library / Thư viện skill VLSIT
 
 <!-- VLSIT_TERMINOLOGY_START -->
