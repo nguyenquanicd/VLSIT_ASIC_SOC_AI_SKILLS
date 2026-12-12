@@ -1,0 +1,2426 @@
+{
+ "project": "FX1",
+ "prefix": "FTEL",
+ "addr_width": 32,
+ "sources": [
+  "FX1_Diagram_v2.0.drawio (block tabs, BUSN Block, BUSS Block)",
+  "FTEL_FX1_PreAnalysis.md sections 4.1-4.6 and 10",
+  "pulp-platform/axi master (axi_xbar, axi_modify_address, axi_to_apb, axi_lite_to_apb)"
+ ],
+ "decisions": [
+  "L1 (2026-12-12): CPU0 and CPU1 do not access the Secure Block.",
+  "L3 (2026-12-12): DRAM 3 GiB, 1.5 GiB per channel.",
+  "P2 (2026-12-12): system BUS split into BLKBUSN and BLKBUSS; DRAM with two ports.",
+  "Each decode level cuts the address MSBs; full address kept only with a reason (user 2026-12-12)."
+ ],
+ "open_items": [
+  "Debug Module placement confirmed in BLKBUSN?",
+  "CLINT/ACLINT for CVA6",
+  "SDMMC ADMA presence",
+  "Sensor addresses (TS/FDD/SEC_TS/SEC_GD) proposed, not approved"
+ ],
+ "masters": [
+  {
+   "key": "C0",
+   "name": "CPU0 Dual-core RV (Linux)",
+   "block": "BLKCPU0",
+   "bus": "BUSS",
+   "kind": "CPU"
+  },
+  {
+   "key": "C1",
+   "name": "CPU1 RT CPU (RTOS)",
+   "block": "BLKCPU1",
+   "bus": "BUSN",
+   "kind": "CPU"
+  },
+  {
+   "key": "SC",
+   "name": "SEC CPU Ibex (secure)",
+   "block": "BLKSEC",
+   "bus": "BUSN",
+   "kind": "CPU"
+  },
+  {
+   "key": "DB",
+   "name": "SYSDBG System Bus Access",
+   "block": "BLKSEC",
+   "bus": "BUSN",
+   "kind": "Debug"
+  },
+  {
+   "key": "DM",
+   "name": "DMA0/1/2 (PERI)",
+   "block": "BLKPERI",
+   "bus": "BUSS",
+   "kind": "DMA"
+  },
+  {
+   "key": "ET",
+   "name": "ETH MAC DMA (HSI)",
+   "block": "BLKHSI",
+   "bus": "BUSN",
+   "kind": "DMA"
+  },
+  {
+   "key": "CS",
+   "name": "CSI-2 DMA (MM, write)",
+   "block": "BLKMM",
+   "bus": "BUSN",
+   "kind": "DMA"
+  },
+  {
+   "key": "IR",
+   "name": "ISP IDMA (MM, read)",
+   "block": "BLKMM",
+   "bus": "BUSN",
+   "kind": "DMA"
+  },
+  {
+   "key": "IW",
+   "name": "ISP ODMA (MM, write)",
+   "block": "BLKMM",
+   "bus": "BUSN",
+   "kind": "DMA"
+  },
+  {
+   "key": "NP",
+   "name": "NPU DMA + core",
+   "block": "BLKNPU",
+   "bus": "BUSS",
+   "kind": "DMA"
+  },
+  {
+   "key": "VP",
+   "name": "VPU AXI DMA bridge",
+   "block": "BLKVPU",
+   "bus": "BUSS",
+   "kind": "DMA"
+  },
+  {
+   "key": "SD",
+   "name": "SDMMC ADMA (MEM, TBD)",
+   "block": "BLKMEM",
+   "bus": "BUSS",
+   "kind": "DMA"
+  }
+ ],
+ "buses": [
+  {
+   "name": "BUSNSBUS",
+   "block": "BLKBUSN",
+   "proto": "AXI4",
+   "ip": "pulp axi_xbar 7 x 6 (+ DM port)",
+   "width": 128,
+   "managers": "CPU1, SEC (Ibex + SYSDBG), HSI Ethernet DMA, MM CSI-2 DMA / ISP IDMA / ISP ODMA, link S to N",
+   "system": true
+  },
+  {
+   "name": "BUSSSBUS",
+   "block": "BLKBUSS",
+   "proto": "AXI4",
+   "ip": "pulp axi_xbar 5 x 6",
+   "width": 128,
+   "managers": "CPU0 cluster, NPU, VPU, PERI DMA0/1/2, link N to S (SDMMC ADMA TBD)",
+   "system": true
+  },
+  {
+   "name": "CPU1SBUS",
+   "block": "BLKCPU1",
+   "proto": "AXI4",
+   "ip": "local AXI4 xbar",
+   "width": 64,
+   "managers": "RT CPU (local), S bridge from BUSNSBUS",
+   "parent": "BUSNSBUS",
+   "base": "0x0300_0000",
+   "size": "16MiB",
+   "method": "keep",
+   "note": "Keep full address: CPU1SBUS is shared with the RT CPU, which issues system addresses; one address map per xbar (pulp addr_map_i is common to all ports). Configurable per port: axi_modify_address bypassed."
+  },
+  {
+   "name": "CPU1PBUS",
+   "block": "BLKCPU1",
+   "proto": "APB",
+   "ip": "AXI2APB (axi_to_apb)",
+   "width": 32,
+   "managers": "CPU1SBUS",
+   "parent": "CPU1SBUS",
+   "base": "0x0380_0000",
+   "size": "8MiB",
+   "method": "slice"
+  },
+  {
+   "name": "HSISBUS",
+   "block": "BLKHSI",
+   "proto": "AXI4",
+   "ip": "local AXI4 interconnect",
+   "width": 32,
+   "managers": "S bridge from BUSNSBUS; Ethernet MAC DMA (M path)",
+   "parent": "BUSNSBUS",
+   "base": "0x0500_0000",
+   "size": "16MiB",
+   "method": "keep",
+   "note": "Keep full address while the Ethernet DMA shares HSISBUS (tab HSI Block). If the DMA only goes out to the BUS, switch to slice ADDR[23:0]."
+  },
+  {
+   "name": "BUSNCFGBUS",
+   "block": "BLKBUSN",
+   "proto": "AXI4-Lite",
+   "ip": "axi_to_axi_lite + pulp axi_lite_xbar 1 x 12 (CSR root)",
+   "width": 32,
+   "managers": "axi_to_axi_lite from BUSNSBUS",
+   "parent": "BUSNSBUS",
+   "base": "0x0800_0000",
+   "size": "16MiB",
+   "method": "slice"
+  },
+  {
+   "name": "CPU0SBUS",
+   "block": "BLKCPU0",
+   "proto": "AXI4",
+   "ip": "local AXI4 xbar",
+   "width": 64,
+   "managers": "Dual CPU cluster (local), S bridge from BUSSSBUS",
+   "parent": "BUSSSBUS",
+   "base": "0x0200_0000",
+   "size": "16MiB",
+   "method": "keep",
+   "note": "Keep full address: CPU0SBUS is shared with Core 0 / Core 1, which issue system addresses; one address map per xbar. Configurable per port: axi_modify_address bypassed."
+  },
+  {
+   "name": "CPU0PBUS",
+   "block": "BLKCPU0",
+   "proto": "APB",
+   "ip": "AXI2APB (axi_to_apb)",
+   "width": 32,
+   "managers": "CPU0SBUS",
+   "parent": "CPU0SBUS",
+   "base": "0x0280_0000",
+   "size": "8MiB",
+   "method": "slice"
+  },
+  {
+   "name": "PERISBUS",
+   "block": "BLKPERI",
+   "proto": "AXI4",
+   "ip": "local AXI4 xbar",
+   "width": 32,
+   "managers": "S bridge from BUSSSBUS; DMA0/1/2 (M path)",
+   "parent": "BUSSSBUS",
+   "base": "0x0400_0000",
+   "size": "16MiB",
+   "method": "keep",
+   "note": "Keep full address while DMA0/1/2 share PERISBUS and reach the peripheral FIFOs locally. If the DMAs only go out to the BUS, switch to slice ADDR[23:0]."
+  },
+  {
+   "name": "PERIPBUS0",
+   "block": "BLKPERI",
+   "proto": "APB4",
+   "ip": "AXI2APB (axi_to_apb)",
+   "width": 32,
+   "managers": "PERISBUS",
+   "parent": "PERISBUS",
+   "base": "0x0400_0000",
+   "size": "4MiB",
+   "method": "slice"
+  },
+  {
+   "name": "PERIPBUS1",
+   "block": "BLKPERI",
+   "proto": "APB4",
+   "ip": "AXI2APB (axi_to_apb)",
+   "width": 32,
+   "managers": "PERISBUS",
+   "parent": "PERISBUS",
+   "base": "0x0440_0000",
+   "size": "4MiB",
+   "method": "slice"
+  },
+  {
+   "name": "PERIPBUS2",
+   "block": "BLKPERI",
+   "proto": "APB4",
+   "ip": "AXI2APB (axi_to_apb)",
+   "width": 32,
+   "managers": "PERISBUS",
+   "parent": "PERISBUS",
+   "base": "0x0480_0000",
+   "size": "4MiB",
+   "method": "slice"
+  },
+  {
+   "name": "MEMSBUS",
+   "block": "BLKMEM",
+   "proto": "AXI4",
+   "ip": "local AXI4 xbar",
+   "width": 64,
+   "managers": "S bridge from BUSSSBUS (SDMMC ADMA TBD)",
+   "parent": "BUSSSBUS",
+   "base": "0x1000_0000",
+   "size": "256MiB",
+   "method": "slice",
+   "note": "Cut to 28 bits. If SDMMC ADMA is added on MEMSBUS (TBD), it issues system addresses: switch this rule to keep."
+  },
+  {
+   "name": "HSICFGBUS",
+   "block": "BLKHSI",
+   "proto": "AXI4-Lite",
+   "ip": "AXI4-Lite async bridge + local decoder",
+   "width": 32,
+   "managers": "BUSNCFGBUS slot 3",
+   "parent": "BUSNCFGBUS",
+   "base": "0x0830_0000",
+   "size": "1MiB",
+   "method": "slice",
+   "note": "Cut to 20 bits before the async bridge: the AXI4-Lite link through TOP carries 20 address bits."
+  },
+  {
+   "name": "MMCFGBUS",
+   "block": "BLKMM",
+   "proto": "AXI4-Lite",
+   "ip": "AXI4-Lite async bridge + local decoder",
+   "width": 32,
+   "managers": "BUSNCFGBUS slot 4",
+   "parent": "BUSNCFGBUS",
+   "base": "0x0840_0000",
+   "size": "1MiB",
+   "method": "slice",
+   "note": "Cut to 20 bits before the async bridge: the AXI4-Lite link through TOP carries 20 address bits."
+  },
+  {
+   "name": "NPUCFGBUS",
+   "block": "BLKNPU",
+   "proto": "AXI4-Lite",
+   "ip": "AXI4-Lite async bridge + local decoder",
+   "width": 32,
+   "managers": "BUSNCFGBUS slot 5",
+   "parent": "BUSNCFGBUS",
+   "base": "0x0850_0000",
+   "size": "1MiB",
+   "method": "slice",
+   "note": "Cut to 20 bits before the async bridge: the AXI4-Lite link through TOP carries 20 address bits."
+  },
+  {
+   "name": "VPUCFGBUS",
+   "block": "BLKVPU",
+   "proto": "AXI4-Lite",
+   "ip": "AXI4-Lite async bridge + local decoder",
+   "width": 32,
+   "managers": "BUSNCFGBUS slot 6",
+   "parent": "BUSNCFGBUS",
+   "base": "0x0860_0000",
+   "size": "1MiB",
+   "method": "slice",
+   "note": "Cut to 20 bits before the async bridge: the AXI4-Lite link through TOP carries 20 address bits."
+  },
+  {
+   "name": "DRAMCFGBUS_0",
+   "block": "BLKDRAM_0",
+   "proto": "AXI4-Lite",
+   "ip": "AXI4-Lite async bridge + local decoder",
+   "width": 32,
+   "managers": "BUSNCFGBUS slot 7",
+   "parent": "BUSNCFGBUS",
+   "base": "0x0870_0000",
+   "size": "1MiB",
+   "method": "slice",
+   "note": "Cut to 20 bits before the async bridge: the AXI4-Lite link through TOP carries 20 address bits."
+  },
+  {
+   "name": "DRAMCFGBUS_1",
+   "block": "BLKDRAM_1",
+   "proto": "AXI4-Lite",
+   "ip": "AXI4-Lite async bridge + local decoder",
+   "width": 32,
+   "managers": "BUSNCFGBUS slot 8",
+   "parent": "BUSNCFGBUS",
+   "base": "0x0880_0000",
+   "size": "1MiB",
+   "method": "slice",
+   "note": "Cut to 20 bits before the async bridge: the AXI4-Lite link through TOP carries 20 address bits."
+  },
+  {
+   "name": "MEMCFGBUS",
+   "block": "BLKMEM",
+   "proto": "AXI4-Lite",
+   "ip": "AXI4-Lite async bridge + local decoder",
+   "width": 32,
+   "managers": "BUSNCFGBUS slot 9",
+   "parent": "BUSNCFGBUS",
+   "base": "0x0890_0000",
+   "size": "1MiB",
+   "method": "slice",
+   "note": "Cut to 20 bits before the async bridge: the AXI4-Lite link through TOP carries 20 address bits."
+  },
+  {
+   "name": "HSIPBUS",
+   "block": "BLKHSI",
+   "proto": "APB",
+   "ip": "AXI4-Lite to APB (axi_lite_to_apb)",
+   "width": 32,
+   "managers": "HSICFGBUS",
+   "parent": "HSICFGBUS",
+   "base": "0x0832_0000",
+   "size": "128KiB",
+   "method": "slice",
+   "note": "Name per R-014 (not written on the tab)."
+  },
+  {
+   "name": "NPUPBUS",
+   "block": "BLKNPU",
+   "proto": "APB4",
+   "ip": "AXI4-Lite to APB4 (axi_lite_to_apb)",
+   "width": 32,
+   "managers": "NPUCFGBUS",
+   "parent": "NPUCFGBUS",
+   "base": "0x0852_0000",
+   "size": "128KiB",
+   "method": "slice",
+   "note": "Name per R-014 (not written on the tab)."
+  },
+  {
+   "name": "MEMPBUS",
+   "block": "BLKMEM",
+   "proto": "APB",
+   "ip": "AXI2APB (axi_lite_to_apb)",
+   "width": 32,
+   "managers": "MEMCFGBUS",
+   "parent": "MEMCFGBUS",
+   "base": "0x0891_0000",
+   "size": "192KiB",
+   "method": "sub",
+   "note": "Non-NAPOT (192 KiB at +0x1_0000): subtract 0x1_0000, or move QSPI/SDMMC/HyperRAM CSR to a 256 KiB NAPOT window to avoid the adder."
+  },
+  {
+   "name": "SECSBUS",
+   "block": "BLKSEC",
+   "proto": "AXI4",
+   "ip": "local AXI4 xbar",
+   "width": 32,
+   "managers": "SEC CPU (Ibex), SYSDBG",
+   "default_to": "BUSNSBUS",
+   "default_note": "Every address outside 0x0100_0000-0x01FF_FFFF leaves on the AXI4 (M) bridge with the full system address."
+  },
+  {
+   "name": "SECPBUS",
+   "block": "BLKSEC",
+   "proto": "APB",
+   "ip": "AXI2APB (axi_to_apb)",
+   "width": 32,
+   "managers": "SECSBUS",
+   "parent": "SECSBUS",
+   "base": "0x0110_0000",
+   "size": "1MiB",
+   "method": "slice"
+  }
+ ],
+ "links": [
+  {
+   "bus": "BUSNSBUS",
+   "base": "0x0200_0000",
+   "size": "16MiB",
+   "target": "BUSSSBUS",
+   "note": "Link N to S (CPU0 window). Keep full address: BUSNSBUS and BUSSSBUS decode the same global map, so the N/S link must not cut it."
+  },
+  {
+   "bus": "BUSNSBUS",
+   "base": "0x0400_0000",
+   "size": "16MiB",
+   "target": "BUSSSBUS",
+   "note": "Link N to S (PERI window). Keep full address: BUSNSBUS and BUSSSBUS decode the same global map, so the N/S link must not cut it."
+  },
+  {
+   "bus": "BUSNSBUS",
+   "base": "0x1000_0000",
+   "size": "256MiB",
+   "target": "BUSSSBUS",
+   "note": "Link N to S (MEM window). Keep full address: BUSNSBUS and BUSSSBUS decode the same global map, so the N/S link must not cut it."
+  },
+  {
+   "bus": "BUSSSBUS",
+   "base": "0x0000_0000",
+   "size": "64KiB",
+   "target": "BUSNSBUS",
+   "note": "Link S to N (DM window). Keep full address: BUSNSBUS and BUSSSBUS decode the same global map, so the N/S link must not cut it."
+  },
+  {
+   "bus": "BUSSSBUS",
+   "base": "0x0300_0000",
+   "size": "16MiB",
+   "target": "BUSNSBUS",
+   "note": "Link S to N (CPU1 window). Keep full address: BUSNSBUS and BUSSSBUS decode the same global map, so the N/S link must not cut it."
+  },
+  {
+   "bus": "BUSSSBUS",
+   "base": "0x0500_0000",
+   "size": "16MiB",
+   "target": "BUSNSBUS",
+   "note": "Link S to N (HSI window). Keep full address: BUSNSBUS and BUSSSBUS decode the same global map, so the N/S link must not cut it."
+  },
+  {
+   "bus": "BUSSSBUS",
+   "base": "0x0800_0000",
+   "size": "16MiB",
+   "target": "BUSNSBUS",
+   "note": "Link S to N (CSR window). Keep full address: BUSNSBUS and BUSSSBUS decode the same global map, so the N/S link must not cut it."
+  }
+ ],
+ "slaves": [
+  {
+   "name": "Debug Module (DM): halt/exception/progbuf",
+   "block": "TBD",
+   "base": "0x0000_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "Debug",
+   "access": {
+    "C0": "RWX*",
+    "C1": "RWX*",
+    "SC": "RWX*",
+    "DB": "RW"
+   },
+   "note": "Debug mode only (*). CVA6 uses execution-based debug: the DM must be reachable by CPU0/CPU1, so it cannot stay inside BLKSEC (L1). Placement TBD (proposal: BLKBUSN).",
+   "bus": "BUSNSBUS"
+  },
+  {
+   "name": "SEC ROM (boot ROM of Ibex)",
+   "block": "BLKSEC",
+   "base": "0x0100_0000",
+   "size": "256KiB",
+   "real": "128 KiB",
+   "type": "Memory",
+   "access": {
+    "SC": "RX",
+    "DB": "R*"
+   },
+   "note": "Not reachable from BUSN/BUSS: BLKSEC has no AXI4 (S) (decision L1)."
+  },
+  {
+   "name": "SEC RAM",
+   "block": "BLKSEC",
+   "base": "0x0104_0000",
+   "size": "256KiB",
+   "real": "128 KiB",
+   "type": "Memory",
+   "access": {
+    "SC": "RWX",
+    "DB": "RW*"
+   },
+   "note": ""
+  },
+  {
+   "name": "AES-GCM accelerator",
+   "block": "BLKSEC",
+   "base": "0x0108_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": ""
+  },
+  {
+   "name": "ChaCha20-Poly1305",
+   "block": "BLKSEC",
+   "base": "0x0109_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": ""
+  },
+  {
+   "name": "Digital Signature",
+   "block": "BLKSEC",
+   "base": "0x010A_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": ""
+  },
+  {
+   "name": "SHA2/SHA3 hash",
+   "block": "BLKSEC",
+   "base": "0x010B_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": ""
+  },
+  {
+   "name": "EFUSE (SECPBUS)",
+   "block": "BLKSEC",
+   "base": "0x0110_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": "eFuse write is lifecycle controlled."
+  },
+  {
+   "name": "WDT (SECPBUS)",
+   "block": "BLKSEC",
+   "base": "0x0111_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": ""
+  },
+  {
+   "name": "TRNG (SECPBUS)",
+   "block": "BLKSEC",
+   "base": "0x0112_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": ""
+  },
+  {
+   "name": "MAILBOXSC_0 Core 0 - SEC side",
+   "block": "BLKSEC",
+   "base": "0x0113_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": ""
+  },
+  {
+   "name": "MAILBOXSC_0 Core 1 - SEC side",
+   "block": "BLKSEC",
+   "base": "0x0114_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": ""
+  },
+  {
+   "name": "MAILBOXSC_1 RT CPU - SEC side",
+   "block": "BLKSEC",
+   "base": "0x0115_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": ""
+  },
+  {
+   "name": "SYSDBG registers",
+   "block": "BLKSEC",
+   "base": "0x0116_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": ""
+  },
+  {
+   "name": "SEC_TS tamper temperature sensor",
+   "block": "BLKSEC",
+   "base": "0x0117_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": ""
+  },
+  {
+   "name": "SEC_GD voltage glitch detector",
+   "block": "BLKSEC",
+   "base": "0x0118_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": ""
+  },
+  {
+   "name": "DSRAM_0 (data SRAM, not executable)",
+   "block": "BLKCPU0",
+   "base": "0x0200_0000",
+   "size": "2MiB",
+   "real": "2 MiB",
+   "type": "Memory",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "CPU0 reaches it inside BLKCPU0 (0 hop)."
+  },
+  {
+   "name": "PLIC_0 (CPU0PBUS)",
+   "block": "BLKCPU0",
+   "base": "0x0280_0000",
+   "size": "4MiB",
+   "real": "~2 MiB (4 contexts)",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": "CPU1/SEC access allowed by topology; recommend firewall to boot/debug use."
+  },
+  {
+   "name": "MAILBOXSC_0 Core 0 - CPU side (CPU0PBUS)",
+   "block": "BLKCPU0",
+   "base": "0x02C0_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "MAILBOXSC_0 Core 1 - CPU side (CPU0PBUS)",
+   "block": "BLKCPU0",
+   "base": "0x02C1_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "MAILBOXCP Core 0 - CPU0 side (CPU0PBUS)",
+   "block": "BLKCPU0",
+   "base": "0x02C2_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "MAILBOXCP Core 1 - CPU0 side (CPU0PBUS)",
+   "block": "BLKCPU0",
+   "base": "0x02C3_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TS_CPU0 temperature sensor (CPU0PBUS, APB4)",
+   "block": "BLKCPU0",
+   "base": "0x02C4_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": "Proposed address (PreAnalysis 10); IRQ to PLIC_0.",
+   "assumption": true,
+   "source": "proposed address, PreAnalysis 10"
+  },
+  {
+   "name": "FDD_CPU0 droop detector (CPU0PBUS, APB4)",
+   "block": "BLKCPU0",
+   "base": "0x02C5_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": "Proposed address (PreAnalysis 10); IRQ to PLIC_0.",
+   "assumption": true,
+   "source": "proposed address, PreAnalysis 10"
+  },
+  {
+   "name": "CLINT_0 / ACLINT timer+IPI (TBD, not drawn)",
+   "block": "BLKCPU0",
+   "base": "0x02D0_0000",
+   "size": "64KiB",
+   "real": "64 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": "Needed by CVA6 (mtime, msip); not in the block tab yet."
+  },
+  {
+   "name": "IRAM_1 (RT CPU code/data)",
+   "block": "BLKCPU1",
+   "base": "0x0300_0000",
+   "size": "1MiB",
+   "real": "1 MiB",
+   "type": "Memory",
+   "access": {
+    "C0": "RW",
+    "C1": "RWX",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "SEC loads the RT image here before releasing reset."
+  },
+  {
+   "name": "PLIC_1 (CPU1PBUS)",
+   "block": "BLKCPU1",
+   "base": "0x0380_0000",
+   "size": "4MiB",
+   "real": "~2 MiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "MAILBOXSC_1 - RT CPU side (CPU1PBUS)",
+   "block": "BLKCPU1",
+   "base": "0x03C0_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "MAILBOXCP Core 0 - RT CPU side (CPU1PBUS)",
+   "block": "BLKCPU1",
+   "base": "0x03C1_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "MAILBOXCP Core 1 - RT CPU side (CPU1PBUS)",
+   "block": "BLKCPU1",
+   "base": "0x03C2_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "CLINT_1 / ACLINT (TBD, not drawn)",
+   "block": "BLKCPU1",
+   "base": "0x03D0_0000",
+   "size": "64KiB",
+   "real": "64 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "DMA0 CSR (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0400_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "IO_SELECTION_0 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0401_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "SPI0 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0402_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "GPIO0 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0403_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "GPIO1 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0404_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "CAN0 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0405_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "CAN1 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0406_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "I2C0 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0407_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "TIMER/PWM0 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0408_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM1 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0409_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM2 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x040A_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM3 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x040B_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM4 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x040C_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM5 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x040D_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "UART0 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x040E_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "UART1 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x040F_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "UART2 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0410_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "UART3 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0411_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "DAC0 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0412_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "DAC1 (PERIPBUS0)",
+   "block": "BLKPERI",
+   "base": "0x0413_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "DMA1 CSR (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0440_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "IO_SELECTION_1 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0441_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "SPI1 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0442_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "GPIO2 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0443_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "GPIO3 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0444_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "I2C1 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0447_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "TIMER/PWM6 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0448_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM7 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0449_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM8 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x044A_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM9 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x044B_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM10 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x044C_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM11 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x044D_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "UART4 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x044E_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "UART5 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x044F_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "UART6 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0450_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "UART7 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0451_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "I2S0 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0452_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "I2S1 (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0453_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "TEMP (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0454_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "SYSCSR (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0455_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": "System control (boot address of CVA6, resets): privileged."
+  },
+  {
+   "name": "PERICSR (PERIPBUS1)",
+   "block": "BLKPERI",
+   "base": "0x0456_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": "Block CSR of BLKPERI (no AXI4-Lite bridge, user decision)."
+  },
+  {
+   "name": "DMA2 CSR (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0480_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "IO_SELECTION_2 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0481_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "SPI2 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0482_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "GPIO4 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0483_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "GPIO5 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0484_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "CAN2 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0485_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "CAN3 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0486_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "TIMER/PWM12 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0488_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM13 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0489_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM14 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x048A_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM15 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x048B_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM16 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x048C_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TIMER/PWM17 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x048D_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "UART8 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x048E_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "UART9 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x048F_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "UART10 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0490_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "UART11 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0491_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "ADC0 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0492_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "ADC1 (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0493_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "DMA reaches the data FIFO (peripheral DMA request)."
+  },
+  {
+   "name": "VODD (PERIPBUS2)",
+   "block": "BLKPERI",
+   "base": "0x0494_0000",
+   "size": "64KiB",
+   "real": "4 KiB",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "USB2.0 device FIFO port (AXI4 S)",
+   "block": "BLKHSI",
+   "base": "0x0500_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": "Data FIFO; CSR is in the HSI CSR slot."
+  },
+  {
+   "name": "OFDM frame memory (AXI4 S, 32-bit)",
+   "block": "BLKHSI",
+   "base": "0x0510_0000",
+   "size": "1MiB",
+   "real": "TBD",
+   "type": "Memory",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "SECCSR",
+   "block": "BLKSEC",
+   "base": "0x0800_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "SC": "RW",
+    "DB": "RW*"
+   },
+   "note": "CPU0/CPU1 excluded (L1)."
+  },
+  {
+   "name": "CPU0CSR",
+   "block": "BLKCPU0",
+   "base": "0x0810_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "CPU1CSR",
+   "block": "BLKCPU1",
+   "base": "0x0820_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "HSICSR",
+   "block": "BLKHSI",
+   "base": "0x0830_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "Ethernet MAC CSR",
+   "block": "BLKHSI",
+   "base": "0x0831_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "USB2.0 CSR (APB)",
+   "block": "BLKHSI",
+   "base": "0x0832_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "OFDM CSR (APB)",
+   "block": "BLKHSI",
+   "base": "0x0833_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "MMCSR",
+   "block": "BLKMM",
+   "base": "0x0840_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "CSI-2 RX registers (4 KiB)",
+   "block": "BLKMM",
+   "base": "0x0841_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "ISP registers (64 KiB)",
+   "block": "BLKMM",
+   "base": "0x0842_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "NPUCSR",
+   "block": "BLKNPU",
+   "base": "0x0850_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "NPU host MMIO / command",
+   "block": "BLKNPU",
+   "base": "0x0851_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "TS_NPU temperature sensor (APB4)",
+   "block": "BLKNPU",
+   "base": "0x0852_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "FDD_NPU droop detector (APB4)",
+   "block": "BLKNPU",
+   "base": "0x0853_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "VPUCSR",
+   "block": "BLKVPU",
+   "base": "0x0860_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "HEVC encoder config regs",
+   "block": "BLKVPU",
+   "base": "0x0861_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "DRAMCSR (DRAM_0)",
+   "block": "BLKDRAM_0",
+   "base": "0x0870_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "DDR3 controller regs (DRAM_0)",
+   "block": "BLKDRAM_0",
+   "base": "0x0871_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "DDR3 PHY regs (DRAM_0, TBD)",
+   "block": "BLKDRAM_0",
+   "base": "0x0872_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "DRAMCSR (DRAM_1)",
+   "block": "BLKDRAM_1",
+   "base": "0x0880_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "DDR3 controller regs (DRAM_1)",
+   "block": "BLKDRAM_1",
+   "base": "0x0881_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "DDR3 PHY regs (DRAM_1, TBD)",
+   "block": "BLKDRAM_1",
+   "base": "0x0882_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "MEMCSR",
+   "block": "BLKMEM",
+   "base": "0x0890_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "QSPI controller CSR",
+   "block": "BLKMEM",
+   "base": "0x0891_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "SDMMC controller CSR",
+   "block": "BLKMEM",
+   "base": "0x0892_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "HyperRAM controller CSR",
+   "block": "BLKMEM",
+   "base": "0x0893_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "BUSNCSR (QoS, perf counters, isolate)",
+   "block": "BLKBUSN",
+   "base": "0x08A0_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "BUSSCSR (QoS, perf counters, isolate)",
+   "block": "BLKBUSS",
+   "base": "0x08B0_0000",
+   "size": "64KiB",
+   "real": "TBD",
+   "type": "MMIO",
+   "access": {
+    "C0": "RW",
+    "C1": "RW",
+    "SC": "RW",
+    "DB": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "SYSRAM (4 banks x 1 MiB)",
+   "block": "BLKMEM",
+   "base": "0x1000_0000",
+   "size": "4MiB",
+   "real": "4 MiB",
+   "type": "Memory",
+   "access": {
+    "C0": "RWX",
+    "C1": "RWX",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW",
+    "ET": "RW",
+    "NP": "RW",
+    "SD": "RW"
+   },
+   "note": "Shared buffer; MM/VPU use DRAM only."
+  },
+  {
+   "name": "QSPI flash XIP window (read only)",
+   "block": "BLKMEM",
+   "base": "0x1400_0000",
+   "size": "64MiB",
+   "real": "up to 64 MiB",
+   "type": "Memory",
+   "access": {
+    "C0": "RX",
+    "C1": "RX",
+    "SC": "R",
+    "DB": "R",
+    "DM": "R"
+   },
+   "note": "Only if the QSPI controller supports XIP."
+  },
+  {
+   "name": "HyperRAM (external)",
+   "block": "BLKMEM",
+   "base": "0x1800_0000",
+   "size": "64MiB",
+   "real": "32 MiB",
+   "type": "Memory",
+   "access": {
+    "C0": "RWX",
+    "C1": "RWX",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW",
+    "SD": "RW"
+   },
+   "note": ""
+  },
+  {
+   "name": "DDR3 channel 0 (DRAM_0)",
+   "block": "BLKDRAM_0",
+   "base": "0x4000_0000",
+   "size": "1.5GiB",
+   "real": "<= 1.5 GiB",
+   "type": "Memory",
+   "access": {
+    "C0": "RWX",
+    "C1": "RWX",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW",
+    "ET": "RW",
+    "CS": "W",
+    "IR": "R",
+    "IW": "W",
+    "NP": "RW",
+    "VP": "RW",
+    "SD": "RW"
+   },
+   "note": "Decision L3: 3 GiB total, 1.5 GiB per channel; no interleave. Not a power of two: decoded as [0x4000_0000, 0xA000_0000).",
+   "ports": [
+    {
+     "bus": "BUSNSBUS",
+     "label": "port A, controller port 0",
+     "note": "Non-NAPOT window (1.5 GiB): subtract 0x4000_0000 in axi_modify_address. Controller sees 0x0000_0000-0x5FFF_FFFF (31 bits)."
+    },
+    {
+     "bus": "BUSSSBUS",
+     "label": "port B, controller port 1",
+     "note": "Subtract 0x4000_0000 (non-NAPOT)."
+    }
+   ]
+  },
+  {
+   "name": "DDR3 channel 1 (DRAM_1)",
+   "block": "BLKDRAM_1",
+   "base": "0xA000_0000",
+   "size": "1.5GiB",
+   "real": "<= 1.5 GiB",
+   "type": "Memory",
+   "access": {
+    "C0": "RWX",
+    "C1": "RWX",
+    "SC": "RW",
+    "DB": "RW",
+    "DM": "RW",
+    "ET": "RW",
+    "CS": "W",
+    "IR": "R",
+    "IW": "W",
+    "NP": "RW",
+    "VP": "RW",
+    "SD": "RW"
+   },
+   "note": "End 2^32: needs 64-bit rule_t (axi_pkg::xbar_rule_64_t).",
+   "ports": [
+    {
+     "bus": "BUSNSBUS",
+     "label": "port A, controller port 0",
+     "note": "Subtract 0xA000_0000. End 2^32: rule_t = xbar_rule_64_t."
+    },
+    {
+     "bus": "BUSSSBUS",
+     "label": "port B, controller port 1",
+     "note": "Subtract 0xA000_0000 (non-NAPOT)."
+    }
+   ]
+  }
+ ]
+}
