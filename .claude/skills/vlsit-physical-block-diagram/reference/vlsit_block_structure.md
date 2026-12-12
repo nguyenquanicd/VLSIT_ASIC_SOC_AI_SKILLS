@@ -15,15 +15,31 @@ top level. Every block-to-block connection is asynchronous.
   pipeline stage P (depth set by a parameter) between it and its bus.
 - **AXI4 direction.** A block that contains a manager (a CPU, a debugger, a DMA) drives
   AXI4 from the block to the BUS. A block without a manager receives AXI4 from the BUS.
-- **AXI4-Lite.** Used only for CSR access, from the BUS into the block (to BLKCSR).
-- **CRM.** Each block has one BLKCRM. It is controlled by an upstream BLKCRM over an async
+- **AXI4-Lite.** Used only for CSR access, from the BUS into the block (to `<block>CSR`).
+- **CRM.** Each block has one `<block>CRM`. It is controlled by an upstream CRM over an async
   interface; the root CRM with the PLL sits in the Secure Block. The topology (daisy-chain,
   star or a mix) is not frozen.
-- **Optional parts.** BLKCSR, Reserved IO and similar parts are drawn dashed when they are
+- **Optional parts.** `<block>CSR`, Reserved IO and similar parts are drawn dashed when they are
   optional for the block.
 
 Rules R-005 and R-011 are defaults: the user may request a different arrangement for a
 block with special needs; record every such deviation in the Notes panel.
+
+## Local names (R-014)
+
+Name the common parts inside a block after its short name `<block>`, with no separator:
+
+| Part | Name | Example (Secure Block, `<block>` = SEC) |
+|---|---|---|
+| CSR file | `<block>CSR` | SECCSR |
+| High-speed or main data bus | `<block>SBUS` | SECSBUS |
+| Configuration bus that reaches the CSR | `<block>CFGBUS` | SECCFGBUS |
+| Peripheral bus | `<block>PBUS` | SECPBUS |
+| Clock and Reset Manager | `<block>CRM` | SECCRM |
+
+Other common parts follow the same pattern. Put `"block": {"name": "<block>", "frame": "<frame id>"}`
+in the spec so that `check` verifies the names; parts of peer blocks drawn on the right keep the
+names of their own block.
 
 ## Page layout
 
@@ -33,7 +49,7 @@ Read left to right, as in the example:
 |---|---|
 | Left | BLKBUS frame: the BUS bar, an interface label above each lane, P, the BUS-side bridge halves |
 | Boundary | a vertical dashed "Async interface" line with a label at each end |
-| Centre | the physical block frame: block-side bridge halves, P, the block's internal bus, managers above it, subordinates below it, a peripheral bus and peripherals on the right, BLKCRM and Reserved IO on the top row |
+| Centre | the physical block frame: block-side bridge halves, P, the block's internal bus, managers above it, subordinates below it, a peripheral bus and peripherals on the right, `<block>CRM` and Reserved IO on the top row |
 | Boundary | a second vertical dashed line |
 | Right | peer blocks the block talks to directly (mailbox partners, CRM downstream, debug targets), each in its own physical frame, separated by horizontal dashed lines |
 | Bottom | the Notes panel: decisions, defaults, deviations, TBD items, the dashed-box legend |

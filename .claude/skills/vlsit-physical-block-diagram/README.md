@@ -8,8 +8,8 @@
 |---|---|---|
 | SoC | System-on-Chip | Chip gồm nhiều physical block ghép ở TOP. |
 | AXI4 / AXI4-Lite | Advanced eXtensible Interface 4 / its Lite variant | Bus chính / bus rút gọn chỉ dùng truy cập CSR. |
-| BLKCRM | Block Clock and Reset Manager | Khối quản lý clock và reset của mỗi block. |
-| BLKCSR | Block Control and Status Registers | Thanh ghi điều khiển và trạng thái của block. |
+| BLKCRM / `<block>CRM` | Block Clock and Reset Manager | Khối quản lý clock và reset của mỗi block, đặt tên theo block. |
+| BLKCSR / `<block>CSR` | Block Control and Status Registers | Thanh ghi điều khiển và trạng thái của block, đặt tên theo block. |
 | P | Pipeline stage | Tầng pipeline trên lane bus, số tầng cấu hình bằng parameter. |
 
 ## Overview
@@ -17,14 +17,14 @@
 **EN** — Draws the architecture block diagram of one physical block in a multi-physical-block SoC
 as a draw.io page built only from the VLSIT library. The page follows the generic block structure:
 async boundaries between blocks, AXI4 and AXI4-Lite bridges split into a BUS-clock half and a
-block-clock half with P stages, one BLKCRM, BLKCSR, dashed optional parts and a Notes panel. A
+block-clock half with P stages, one BLKCRM, BLKCSR, dashed optional parts and a Notes panel, with block-local names `<block>CSR`, `<block>SBUS`, `<block>CFGBUS`, `<block>CRM` (R-014). A
 checker enforces connectors of at least 40 px, no overlap of texts, shapes and connectors, and
 one-way arrows from manager to subordinate.
 
 **VI** — Vẽ block diagram kiến trúc của một physical block trong SoC nhiều physical block thành
 trang draw.io, chỉ dùng thư viện VLSIT. Trang theo cấu trúc block chung: ranh giới async giữa các
 block, cầu AXI4 và AXI4-Lite chia hai nửa (clock BUS và clock block) có tầng P, một BLKCRM,
-BLKCSR, các phần tùy chọn vẽ nét đứt và khung Notes. Bộ kiểm tra bắt buộc đường nối dài tối thiểu
+BLKCSR, các phần tùy chọn vẽ nét đứt và khung Notes; tên thành phần chung theo block: `<block>CSR`, `<block>SBUS`, `<block>CFGBUS`, `<block>CRM` (R-014). Bộ kiểm tra bắt buộc đường nối dài tối thiểu
 40 px, chữ/hình/đường nối không chồng lấn, và mũi tên một chiều từ manager đến subordinate.
 
 ## Requirement

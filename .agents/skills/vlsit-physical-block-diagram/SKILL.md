@@ -1,6 +1,6 @@
 ---
 name: vlsit-physical-block-diagram
-description: Draw the architecture block diagram of one physical block in a multi-physical-block SoC as an editable draw.io page with the VLSIT library, following the generic block structure (two-half async bridges, pipeline stages, BLKCRM, BLKCSR) and checking connector length, text overlap and manager-to-subordinate arrow direction. Use when the user asks to draw or update a physical block diagram.
+description: Draw the architecture block diagram of one physical block in a multi-physical-block SoC as an editable draw.io page with the VLSIT library, following the generic block structure (two-half async bridges, pipeline stages, <block>CRM, <block>CSR, block-local bus names) and checking connector length, text overlap, names and manager-to-subordinate arrow direction. Use when the user asks to draw or update a physical block diagram.
 compatibility: Python 3.8 or later using the standard library only, on Windows or Linux; no network access. The render action needs the draw.io desktop application. The VLSIT draw.io library is read from the sibling skill vlsit-rtl-hierarchy-diagram (assets/VLSIT_DRAWIO_LIB_V1.drawio.xml). Windows PowerShell 5.1 (Windows) or POSIX sh (Linux, macOS) is used only to locate or install Python.
 ---
 
@@ -12,7 +12,7 @@ Reply to the user in the language they use.
 
 If instructions differ, follow them in this order: [rule.md](rule.md) first, then this file, then the files in `reference/`.
 
-Terms used below: Advanced eXtensible Interface 4 (AXI4), block Clock and Reset Manager (BLKCRM), block Control and Status Registers (BLKCSR), pipeline stage (P). See [reference/vlsit_glossary.md](reference/vlsit_glossary.md).
+Terms used below: Advanced eXtensible Interface 4 (AXI4), Clock and Reset Manager (CRM), Control and Status Registers (CSR), pipeline stage (P); `<block>` is the short name of the physical block, and BLKCRM and BLKCSR stand for its `<block>CRM` and `<block>CSR`. See [reference/vlsit_glossary.md](reference/vlsit_glossary.md).
 
 <!-- VLSIT_CHECKLIST_START -->
 ## Progress checklist
@@ -21,13 +21,13 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 
 - [ ] 1. Read the rules
 - [ ] 2. Find Python
-- [ ] 3. Collect the block content (rules: R-003, R-005, R-011, R-013)
+- [ ] 3. Collect the block content (rules: R-003, R-005, R-011, R-013, R-014)
 - [ ] 4. Write the spec JSON
 - [ ] 5. Choose the target (rules: R-002)
 - [ ] 6. Generate
-- [ ] 7. Check (rules: R-008, R-009, R-010, R-011, R-006, R-004)
+- [ ] 7. Check (rules: R-008, R-009, R-010, R-011, R-006, R-004, R-014)
 - [ ] 8. Render and look (rules: R-012)
-- [ ] 9. Verify against the rules (rules: R-001 to R-013, R-003, R-005, R-011, R-007, R-002)
+- [ ] 9. Verify against the rules (rules: R-001 to R-014, R-003, R-005, R-011, R-007, R-002)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -52,7 +52,7 @@ The first line is for Windows, the second for Linux and macOS. The locator print
 
 ### 3. Collect the block content
 
-Read [reference/vlsit_block_structure.md](reference/vlsit_block_structure.md). Gather from the user and from the material they name (an existing draw.io page, a specification): the block name and clock, its managers and subordinates, its internal buses, its peripherals, its BLKCRM role, the peer blocks it talks to directly (mailboxes, debug, CRM downstream) and every arrow direction. To read an existing draw.io page, list its cells with their labels and positions and keep the source page name for each component.
+Read [reference/vlsit_block_structure.md](reference/vlsit_block_structure.md). Gather from the user and from the material they name (an existing draw.io page, a specification): the block name and its short name `<block>` for the local names of R-014 (`<block>CSR`, `<block>SBUS`, `<block>CFGBUS`, `<block>CRM`), its clock, its managers and subordinates, its internal buses, its peripherals, its BLKCRM role, the peer blocks it talks to directly (mailboxes, debug, CRM downstream) and every arrow direction. To read an existing draw.io page, list its cells with their labels and positions and keep the source page name for each component.
 
 Ask the user only for what is missing, in one short message at the point where it is needed; never invent a component or a direction (R-003). If the user asks for a bus arrangement or an arrow convention that differs from R-005 or R-011, accept it and plan a Notes entry for it. If the user states a new drawing rule, ask whether it should be added to rule.md (R-013).
 

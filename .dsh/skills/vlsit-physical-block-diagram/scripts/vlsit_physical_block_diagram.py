@@ -248,6 +248,9 @@ def read_page(path, page_name):
     raise ValueError('page "%s" not found; pages: %s' % (page_name, ', '.join(p.get('name', '') for p in pages)))
 
 
+LOCAL_SUFFIXES = ('CFGBUS', 'SBUS', 'PBUS', 'CSR', 'CRM')
+
+
 def label_lines(value):
     text = html.unescape(re.sub(r'<br\s*/?>|</div>|</p>', '\n', value or '', flags=re.I))
     text = re.sub(r'<[^>]+>', '', text)
@@ -416,7 +419,7 @@ def action_check(args):
                 errors.append('R-008 %s fill is not white or transparent' % name_of(c))
 
     # R-011 one-way arrows
-    spec_dir = {}
+    spec_dir, spec = {}, {}
     if args.spec:
         spec = json.loads(Path(args.spec).read_text(encoding='utf-8'))
         spec_dir = {(e['from'], e['to']) for e in spec.get('edges', [])}
@@ -507,9 +510,33 @@ def action_check(args):
 
     # R-004 generic structure items
     labels = ' | '.join(' '.join(label_lines(v.get('value'))) for v in vertices)
-    for item in ('async bridge', 'BLKCRM', 'BLKCSR', 'Notes', 'P'):
-        if not re.search(r'(^|\W)%s(\W|$)' % re.escape(item), labels, re.I):
+    for item, pattern in (('async bridge', r'(^|\W)async bridge(\W|$)'), ('<block>CRM', r'\w*CRM\b'),
+                          ('<block>CSR', r'\w*CSR\b'), ('Notes', r'(^|\W)Notes(\W|$)'), ('P', r'(^|\W)P(\W|$)')):
+        if not re.search(pattern, labels, re.I if item in ('async bridge', 'Notes') else 0):
             warns.append('R-004 no "%s" found on the page' % item)
+
+    # R-014 block-local names: <block>CSR, <block>CRM, <block>SBUS, <block>CFGBUS, <block>PBUS
+    block = dict(spec.get('block') or {})
+    if args.block:
+        block['name'] = args.block
+    if args.block_frame:
+        block['frame'] = args.block_frame
+    if not block.get('name') or not block.get('frame'):
+        warns.append('R-014 skipped: no block name and frame (spec "block" or --block/--block-frame)')
+    elif block['frame'] not in geos:
+        errors.append('R-014 block frame "%s" is not on the page' % block['frame'])
+    else:
+        outer = geos[block['frame']]
+        for v in vertices:
+            vid = v.get('id')
+            lines = label_lines(v.get('value'))
+            if vid == block['frame'] or not lines or not contains(outer, geos[vid]):
+                continue
+            token = re.split(r'[\s(]', lines[0])[0]
+            m = re.fullmatch(r'([A-Za-z0-9_]*?)(%s)' % '|'.join(LOCAL_SUFFIXES), token)
+            if m and m.group(1) != block['name']:
+                errors.append('R-014 "%s" (%s) in block %s must be named "%s%s"'
+                              % (token, vid, block['name'], block['name'], m.group(2)))
     if not boundaries:
         warns.append('R-004 no async boundary line found')
 
@@ -594,6 +621,8 @@ def main():
     c.add_argument('--page', required=True)
     c.add_argument('--spec', help='spec JSON, to compare connector directions')
     c.add_argument('--library', help='path to %s' % LIB_NAME)
+    c.add_argument('--block', help='block name for R-014 (overrides "block.name" of the spec)')
+    c.add_argument('--block-frame', help='id of the block frame for R-014 (overrides "block.frame" of the spec)')
     c.add_argument('--skip', nargs='*', choices=['library'], help='skip a check group (legacy pages)')
     c.add_argument('--max-lines', type=int, default=40)
     r = sub.add_parser('render', help='export one page to PNG with draw.io desktop')

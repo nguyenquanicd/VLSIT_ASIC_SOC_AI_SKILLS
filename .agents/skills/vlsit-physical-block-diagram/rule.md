@@ -4,7 +4,7 @@ These rules are mandatory every time this skill runs. When this file, SKILL.md a
 
 Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is never reused or renumbered, a statement that starts with MUST or MUST NOT, a Why line and a Check line. No two rules may repeat or contradict each other.
 
-Terms: System-on-Chip (SoC); Advanced eXtensible Interface 4 (AXI4) and its Lite variant (AXI4-Lite); block Clock and Reset Manager (BLKCRM); block Control and Status Registers (BLKCSR); pipeline stage (P). See [reference/vlsit_glossary.md](reference/vlsit_glossary.md).
+Terms: System-on-Chip (SoC); Advanced eXtensible Interface 4 (AXI4) and its Lite variant (AXI4-Lite); Clock and Reset Manager (CRM); Control and Status Registers (CSR); pipeline stage (P). `<block>` is the short name of the physical block, as the user gives it (for example SEC for the Secure Block); BLKCRM and BLKCSR stand for the `<block>CRM` and `<block>CSR` of any block. See [reference/vlsit_glossary.md](reference/vlsit_glossary.md).
 
 <!-- VLSIT_RULE_MAP_START -->
 **Rule map** (generated; the rules below are the authority)
@@ -12,7 +12,7 @@ Terms: System-on-Chip (SoC); Advanced eXtensible Interface 4 (AXI4) and its Lite
 | Section | Rules | Count |
 |---|---|---:|
 | General | R-001 .. R-002 | 2 |
-| Content | R-003 .. R-007 | 5 |
+| Content | R-003 .. R-007, R-014 | 6 |
 | Drawing | R-008 .. R-011 | 4 |
 | Process | R-012 .. R-013 | 2 |
 <!-- VLSIT_RULE_MAP_END -->
@@ -55,6 +55,11 @@ MUST route every connection between two physical blocks across a drawn async bou
 MUST draw the BLKCRM chain topology (daisy-chain, star or a mix) only as the user states it, and otherwise mark it as TBD.
 - Why: the CRM topology is not frozen, and a drawn choice would be read as a decision.
 - Check: manual - the CRM link label or the Notes panel states the topology or TBD.
+
+### R-014 Block-local names
+MUST name the common parts inside a physical block after the block: `<block>CSR` for its CSR, `<block>SBUS` for its high-speed or main data bus, `<block>CFGBUS` for its configuration bus that reaches the CSR, `<block>CRM` for its CRM, and the same pattern for any other common part (for example `<block>PBUS` for a peripheral bus), with no separator between `<block>` and the suffix, unless the user explicitly requests other names, which are then recorded in the Notes panel.
+- Why: one naming pattern tells at a glance which block a register file, bus or CRM belongs to, across every diagram of the SoC.
+- Check: `check` with the spec key `block` (or `--block` and `--block-frame`) reports every CSR, CRM, SBUS, CFGBUS or PBUS name inside the block frame that does not start with `<block>`.
 
 ## Drawing
 

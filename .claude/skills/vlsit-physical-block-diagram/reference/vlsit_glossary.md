@@ -12,8 +12,9 @@ kept exactly as the source writes them.
 | APB | Advanced Peripheral Bus |
 | CSR | Control and Status Register |
 | BLKBUS | the physical block that holds the system BUS |
-| BLKCSR | the CSR file of a block |
-| BLKCRM | the Clock and Reset Manager of a block |
+| BLKCSR, `<block>CSR` | the CSR file of a block, named after the block (R-014) |
+| BLKCRM, `<block>CRM` | the Clock and Reset Manager of a block, named after the block (R-014) |
+| `<block>SBUS`, `<block>CFGBUS`, `<block>PBUS` | the main data bus, the configuration bus to the CSR and the peripheral bus of a block |
 | CRM | Clock and Reset Manager |
 | PLL | Phase-Locked Loop |
 | P | pipeline stage on a bus lane, depth set by a parameter |

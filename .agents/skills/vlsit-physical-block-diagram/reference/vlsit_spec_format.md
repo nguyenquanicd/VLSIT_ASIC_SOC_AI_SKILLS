@@ -13,6 +13,7 @@ example is [vlsit_example_secure_block.json](vlsit_example_secure_block.json).
 | `nodes` | list | shapes and texts |
 | `edges` | list | connectors, each one-way from `from` to `to` |
 | `boundaries` | list | dashed async boundary lines, each `[x1, y1, x2, y2]` |
+| `block` | object | `{"name": "<block>", "frame": "<frame id>"}`: the short block name and its frame; `check --spec` verifies the local names of R-014 inside that frame |
 
 Coordinates are absolute page pixels; y grows downward.
 
