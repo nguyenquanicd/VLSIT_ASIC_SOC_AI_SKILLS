@@ -118,9 +118,9 @@ MUST classify each crossing into one mechanism of `reference/vlsit_rdc_mechanism
 - Check: the report names one mechanism per crossing and `vlsit_rdc_mechanism.py` prints the distribution.
 
 ### R-018 One figure per mechanism
-MUST produce one SVG figure for every mechanism that appears in the report, linking it from the section that describes the mechanism.
-- Why: a reset hazard is a timing argument, and the picture of the deassertion order is what a reviewer checks.
-- Check: `vlsit_rdc_check.py` reports a mechanism without a figure and a figure that the report does not link.
+MUST produce one figure for every mechanism that appears in the report as an editable draw.io file drawn with the VLSIT library, with its SVG export beside it, linking the SVG from the section that describes the mechanism, never a figure drawn in Mermaid, LaTeX/TikZ, Graphviz, PlantUML, ASCII art or hand-written SVG.
+- Why: a reset hazard is a timing argument, and the picture of the deassertion order is what a reviewer checks and corrects; a draw.io source can be edited, a generated picture cannot.
+- Check: `vlsit_rdc_check.py` reports a mechanism without a figure, a figure that the report does not link and an SVG without its same-stem `.drawio`.
 
 ### R-019 No mechanism without RTL evidence
 MUST show the RTL construct that proves the mechanism (the synchroniser chain, the sequencer state, the shared reset pin), marking a mechanism as `claimed` when only the naming suggests it.
@@ -189,7 +189,7 @@ MUST keep one parser per tool (`vlsit_rdc_parse_spyglass.py`, `vlsit_rdc_parse_q
 - Check: the run report names the parser used and the tool version it accepted.
 
 ### R-031 Deliver the four artefacts
-MUST deliver `RDC_REVIEW_<design>.md`, `rdc_data.json`, `violations.json` and the figure folder `svg/` with one file per mechanism.
+MUST deliver `RDC_REVIEW_<design>.md`, `rdc_data.json`, `violations.json` and the figure folder `svg/` with one file per mechanism (each SVG with its `.drawio` source).
 - Why: the Markdown is read, the JSON is re-checked, the violations file is diffed between runs, and the SVG is what a review meeting looks at.
 - Check: `vlsit_rdc_check.py` reports each artefact family present and non-empty.
 

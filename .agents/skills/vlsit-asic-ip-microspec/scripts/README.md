@@ -16,9 +16,10 @@ All scripts in this directory support the workflows in `../SKILL.md`. Run Python
 | `vlsit_layout_search.py` | Compare candidate block-diagram layouts. |
 | `vlsit_protocol_docs.py` | Inspect and, after approval, retrieve protocol documents. |
 | `vlsit_doc_to_md.py`, `vlsit_pdf_to_md.py` | Convert standards and documents to Markdown for analysis. |
-| `vlsit_pdf_render.py` | Render selected PDF pages or diagrams. |
+| `vlsit_pdf_render.py` | Render selected PDF pages of a standard for reading (not a figure source, R-085). |
 | `vlsit_ip_search.py` | Research public reference-IP evidence. |
 | `vlsit_spec_export.py` | Export the Markdown specification to selected DOCX/PDF formats. |
-| `vlsit_block_diagram.py` | Legacy LaTeX/TikZ fallback when requested or needed. |
+| `vlsit_flow_diagram.py` | draw.io flowchart (11.2 and any other flow) with geometry check and Markdown insert. |
+| `vlsit_sequence_diagram.py` | draw.io sequence diagram with layout report and Markdown insert. |
 
 The `tests/` directory contains existing script checks. This consolidation did not run them.

@@ -10,7 +10,7 @@
 | Status | <Draft for engineering review. No part of this document is a sign-off.> |
 | Author | <name, or AI agent and model version (R-117)> |
 | Companion documents | <machine-readable companions only: vplan.csv, testlist, run records, `sim/docs/bug_report.md`; every older narrative document is listed in 1.6> |
-| Diagram source | <path of the editable .drawio or Mermaid source of every figure> |
+| Diagram source | <editable draw.io source of every figure, e.g. figures/dv_env.drawio> |
 
 **How to read this document.** <State the evidence rule: every number was read from a named file on a named date; file references use `path:line` relative to the IP root; where no file shows a fact, the document says "unknown", "not measured" or "not implemented". Map the sections: which describe the environment and the method, which give the inventory and the results, which list the gaps. State that no RTL or test file was changed to write the document.>
 

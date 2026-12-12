@@ -126,7 +126,7 @@ class Svg:
             self.parts.append(f'<text x="{tx:g}" y="{ty:g}" text-anchor="{anchor}"{wt}>{esc(ln)}</text>')
         self.box(x, y, w, h)
 
-    def polyline(self, pts, sw, jumps, arrow):
+    def polyline(self, pts, sw, jumps, arrow, dash=False):
         d = f"M {pts[0][0]:g} {pts[0][1]:g}"
         for i in range(1, len(pts)):
             (x1, y1), (x2, y2) = pts[i - 1], pts[i]
@@ -139,7 +139,8 @@ class Svg:
                     sgn = 1 if y2 > y1 else -1
                     d += f" L {hx:g} {hy - sgn * HOP:g} A {HOP:g} {HOP:g} 0 0 {0 if sgn > 0 else 1} {hx:g} {hy + sgn * HOP:g}"
             d += f" L {x2:g} {y2:g}"
-        self.parts.append(f'<path d="{d}" fill="none" stroke="#000000" stroke-width="{sw}"/>')
+        dd = ' stroke-dasharray="8 4"' if dash else ""
+        self.parts.append(f'<path d="{d}" fill="none" stroke="#000000" stroke-width="{sw}"{dd}/>')
         for x, y in pts:
             self.minx, self.miny, self.maxx, self.maxy = min(self.minx, x), min(self.miny, y), max(self.maxx, x), max(self.maxy, y)
         if arrow and len(pts) >= 2:
@@ -215,6 +216,23 @@ def render_page(page):
         dashed = st.get("dashed") == "1"
         if "ellipse" in st:
             svg.ellipse(x, y, w, h, 2)
+        elif "rhombus" in st:                   # decision (library entry 34)
+            svg.box(x, y, w, h)
+            svg.parts.append(f'<polygon points="{x + w / 2:g},{y:g} {x + w:g},{y + h / 2:g} {x + w / 2:g},{y + h:g} '
+                             f'{x:g},{y + h / 2:g}" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>')
+        elif st.get("shape") == "partialRectangle":   # library entries 28-31: only the enabled borders
+            svg.box(x, y, w, h)
+            d = ' stroke-dasharray="8 4"' if dashed else ""
+            sides = {"top": (x, y, x + w, y), "bottom": (x, y + h, x + w, y + h),
+                     "left": (x, y, x, y + h), "right": (x + w, y, x + w, y + h)}
+            for name, (x1, y1, x2, y2) in sides.items():
+                if st.get(name, "1") != "0":
+                    svg.parts.append(f'<line x1="{x1:g}" y1="{y1:g}" x2="{x2:g}" y2="{y2:g}" stroke="#000000" '
+                                     f'stroke-width="{st.get("strokeWidth", "2")}"{d}/>')
+        elif st.get("rounded") == "1":          # start/end terminator (library entry 33)
+            svg.box(x, y, w, h)
+            svg.parts.append(f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="{min(w, h) * 0.15:g}" '
+                             f'fill="#FFFFFF" stroke="#000000" stroke-width="2"/>')
         else:
             svg.rect(x, y, w, h, 2, dashed)
         if lines:
@@ -265,7 +283,8 @@ def render_page(page):
                         p = seg_cross((pts[i - 1], pts[i]), (other[j - 1], other[j]))
                         if p:
                             jumps.setdefault(i - 1, []).append(p)
-        svg.polyline(pts, float(st.get("strokeWidth", 2)), jumps, st.get("endArrow", "block") != "none")
+        svg.polyline(pts, float(st.get("strokeWidth", 2)), jumps, st.get("endArrow", "block") != "none",
+                     st.get("dashed") == "1")
         drawn.append(pts)
         if c.get("value"):
             svg.edge_label(pts, c.get("value"))

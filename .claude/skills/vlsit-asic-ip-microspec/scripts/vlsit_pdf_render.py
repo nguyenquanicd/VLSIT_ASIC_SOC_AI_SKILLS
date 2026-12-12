@@ -8,10 +8,10 @@
 # Author   : VLSI Technology
 # GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 # ---------------------------------------------------------------------------
-"""Turn the first page of a PDF (for example a compiled LaTeX block diagram) into an SVG or PNG image.
+"""Turn the first page of a PDF (for example a page of a standard) into an SVG or PNG image.
 
-Purpose : the specification is Markdown, which shows images but not PDF pages; this converts the output of
-          vlsit_block_diagram.py build into figures/NAME.svg or .png so that section 5.2 shows the diagram.
+Purpose : lets the reader look at a PDF page as an image while studying a standard; it is never the
+          source of a specification figure, which is always a draw.io file (rule R-085).
 Usage   : vlsit_pdf_render.py FILE.pdf [--svg OUT.svg] [--png OUT.png] [--dpi 160] [--force]
 Output  : the requested image files; one result line.
 Exit    : 0 success, 1 error, 3 PyMuPDF missing (python -m pip install pymupdf; ask the user first).

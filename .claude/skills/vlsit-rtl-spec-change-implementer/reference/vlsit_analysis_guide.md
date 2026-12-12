@@ -14,7 +14,7 @@ Guidance only; the mandatory requirements are RSC-200 to RSC-206 and RSC-230 to 
 4. Complete the function of every port (section 5) after the instance relations are clear; a signal is explained by who drives it and who uses it.
 5. Read the register path (section 6). `vlsit_rtl_ip_scan.py csr-hints <RTL_DIR> --module <csr_module>` lists address-like ports, offset constants and `case` labels of the address decode; every offset, field, access type and reset value is then confirmed in the RTL. A supplied CSR workbook is analyzed with `vlsit_analyze_excel.py` and cross-checked against the RTL.
 6. Derive the basic software sequence (section 7) from the register map and the RTL behavior: reset release, clock and mode registers, enable bits, readiness polling, the first operation.
-7. Generate the Mermaid diagrams: `vlsit_rtl_ip_scan.py mermaid scan.json` prints them for the report; `--out-dir DIR` writes `.mmd` files.
+7. Generate the draw.io block diagrams: `vlsit_rtl_ip_scan.py drawio scan.json --out-dir figures --report-dir .` writes one `.drawio`, `.svg`, `.json` and layout report per diagram and prints the Markdown for section 3 of the report.
 
 ## 2. Diagram levels
 

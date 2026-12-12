@@ -71,6 +71,7 @@ def make(work, cells, group=None):
     out = work / ('case_%d' % len(list(work.iterdir())))
     (out / 'svg').mkdir(parents=True)
     (out / 'svg' / '01_two_flop.svg').write_text('<svg/>', encoding='utf-8')
+    (out / 'svg' / '01_two_flop.drawio').write_text('<mxfile/>', encoding='utf-8')
     (out / 'violations.json').write_text('{"violations": []}', encoding='utf-8')
     register = REGISTER % cells if cells is not None else ''
     (out / 'vlsit_cdc_2026-12-12.md').write_text(REPORT % register, encoding='utf-8')

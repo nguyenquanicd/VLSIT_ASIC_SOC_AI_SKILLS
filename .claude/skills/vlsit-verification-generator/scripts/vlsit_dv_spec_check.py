@@ -227,10 +227,12 @@ def check_diagrams(text, path, rep):
 
     head = text.split('\n## ', 1)[0]
     source_cell = next((r[1] for r in table_rows(head) if r and r[0] == 'Diagram source' and len(r) > 1), '')
-    sources = re.findall(r'[\w./\\-]+\.(?:drawio|mmd|mermaid)\b', source_cell)
-    if not sources and 'mermaid' not in source_cell.lower():
-        rep.error('R-296', 'the Diagram source row names no .drawio or Mermaid source')
-    diagram_text = '\n'.join(re.findall(r'```mermaid.*?```', text, flags=re.S))
+    sources = re.findall(r'[\w./\\-]+\.drawio\b', source_cell)
+    if not sources:
+        rep.error('R-296', 'the Diagram source row names no .drawio source (every figure is a draw.io file)')
+    for fence in re.findall(r'^```\s*(mermaid|tikz|latex|dot|graphviz|plantuml|puml)\b', text, flags=re.M | re.I):
+        rep.error('R-296', 'a %s diagram block is used; every figure is a draw.io file' % fence)
+    diagram_text = ''
     for name in sources:
         found = find_file(name, path.parent)
         if found is None:

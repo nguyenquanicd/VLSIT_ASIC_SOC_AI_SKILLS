@@ -68,10 +68,10 @@ Confirm every offset, field, access type and reset value in the RTL, record the 
 ### 4. Block diagrams (RSC-205)
 
 ```powershell
-<python> "scripts/vlsit_rtl_ip_scan.py" mermaid scan.json
+<python> "scripts/vlsit_rtl_ip_scan.py" drawio scan.json --out-dir figures --report-dir .
 ```
 
-The output holds the TOP, level 1 and level 2 diagrams in white, black and purple. Paste them into section 3 of the report. Produce the draw.io file with the skill `vlsit-rtl-hierarchy-diagram` (diagram level 3) and link it in section 3.4; when that skill is missing, ask for its path or record "not produced" with the reason.
+The command writes the TOP, level 1 and level 2 diagrams as draw.io files with SVG exports (VLSIT library, black and white) and prints the Markdown for section 3 of the report: paste it unchanged. Every arrow layout is checked; a module too dense for one readable diagram falls back to fewer arrows or to its blocks only, and the printed content tier says which tables hold the omitted connections. Mermaid is not used (RSC-205). Produce the draw.io file with the skill `vlsit-rtl-hierarchy-diagram` (diagram level 3) and link it in section 3.4; when that skill is missing, ask for its path or record "not produced" with the reason.
 
 ### 5. Write the report, sections 1 to 7 (RSC-030, RSC-031, RSC-200)
 
@@ -119,7 +119,7 @@ Add section 9 (traceability, changed files, change percentage with its counts, l
 | `rtl_ip_report.md` | the single report: analysis (sections 1-7), modification analysis and gate (section 8), implementation results (section 9) |
 | `<IP>_CSR.xlsx` | the CSR workbook in the APB-CSR-Generator format, only when the IP has software-visible registers (baseline when none was supplied, modified after the change) |
 | `regs.json`, `baseline_regs.json` | working CSR JSON descriptions |
-| diagrams | Mermaid inside the report; the draw.io file from `vlsit-rtl-hierarchy-diagram` |
+| diagrams | draw.io files and their SVG exports from `vlsit_rtl_ip_scan.py drawio`, linked in the report; the detailed draw.io file from `vlsit-rtl-hierarchy-diagram` |
 | verification directory | testbenches, `tests.json`, lint and simulation logs, outside the RTL tree |
 
 ## Folder map
@@ -138,7 +138,8 @@ Add section 9 (traceability, changed files, change percentage with its counts, l
 |---|---|
 | `scripts/vlsit_find_python.ps1`, `.sh` | Before the first script call (RSC-096) |
 | `scripts/vlsit_rtl_change_metrics.py` | Step 2 snapshot before the first edit; step 9 compare for the percentage |
-| `scripts/vlsit_rtl_ip_scan.py` | Steps 2 to 4: scan, tables, Mermaid diagrams and CSR hints |
+| `scripts/vlsit_rtl_ip_scan.py` | Steps 2 to 4: scan, tables, draw.io block diagrams (`drawio`) and CSR hints |
+| `scripts/vlsit_flow_diagram.py`, `vlsit_library_symbols.py`, `vlsit_drawio_to_svg.py` | Used by `vlsit_rtl_ip_scan.py drawio` with the VLSIT library `reference/drawio/VLSIT_DRAWIO_LIB_V1.drawio.xml`; copies of the files of `vlsit-asic-ip-microspec` (keep identical; the converter has no PNG option) |
 | `scripts/vlsit_ip_report_check.py` | Steps 7 and 10, and after any edit of the report |
 | `scripts/vlsit_ip_verify.py` | Step 9: tool detection, lint-diff and the before/after test matrix |
 | `scripts/vlsit_csr_info.py` | Step 8: `diff` of the register map against the baseline (`info` and `check` only when the user asks for the INFO file) |

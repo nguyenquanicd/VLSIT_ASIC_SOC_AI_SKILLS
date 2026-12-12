@@ -1,6 +1,6 @@
 ---
 name: vlsit-cdc-review
-description: "Review clock domain crossings (CDC) — analyse the RTL and the SDC independently, list every asynchronous clock domain and every crossing signal with its function and pulse/level nature, identify the synchronisation mechanism with an SVG figure, parse Spyglass, Questa or VC CDC reports and the waiver, group violations by root cause, and give a fix, SDC or waiver verdict with the risk of each. Use when the user asks for a CDC review or a CDC sign-off."
+description: "Review clock domain crossings (CDC) — analyse the RTL and the SDC independently, list every asynchronous clock domain and every crossing signal with its function and pulse/level nature, identify the synchronisation mechanism with a draw.io figure, parse Spyglass, Questa or VC CDC reports and the waiver, group violations by root cause, and give a fix, SDC or waiver verdict with the risk of each. Use when the user asks for a CDC review or a CDC sign-off."
 compatibility: "Python 3.8 or later, standard library only, no network access, no install step"
 ---
 
@@ -133,7 +133,7 @@ evidence and a `claimed` flag (rule R-017, rule R-019).
 <python> "<skill folder>/scripts/vlsit_cdc_svg.py" <work>/mechanisms.json --out <out>/svg
 ```
 
-One SVG per mechanism used (rule R-018); link each from the mechanism section.
+One draw.io file (VLSIT library) and its SVG export per mechanism used (rule R-018); link each SVG from the mechanism section and deliver the `.drawio` beside it.
 
 ### 11. Write the report
 
@@ -185,7 +185,7 @@ not analysed and the open questions.
 | `scripts/vlsit_cdc_waiver.py` | Step 7: apply the waiver |
 | `scripts/vlsit_cdc_group.py` | Step 8: groups by root cause and proposed verdicts |
 | `scripts/vlsit_cdc_mechanism.py` | Step 9: mechanism per crossing |
-| `scripts/vlsit_cdc_svg.py` | Step 10: one SVG per mechanism |
+| `scripts/vlsit_cdc_svg.py` | Step 10: one draw.io figure and its SVG per mechanism (uses `vlsit_drawio_page.py`, `vlsit_library_symbols.py`, `vlsit_drawio_to_svg.py` and the VLSIT library `reference/drawio/VLSIT_DRAWIO_LIB_V1.drawio.xml`; the last three are copies from `vlsit-asic-ip-microspec`, the converter without its PNG option) |
 | `scripts/vlsit_cdc_check.py` | Step 13: report name, sections, verdicts, counts, figures, findings register |
 
 `tests/vlsit_test_cdc_check.py` checks the findings register rules of `vlsit_cdc_check.py` on a minimal report; run it after changing that script.

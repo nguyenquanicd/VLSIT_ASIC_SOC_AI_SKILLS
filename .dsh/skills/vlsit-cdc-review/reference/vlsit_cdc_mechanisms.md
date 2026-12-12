@@ -5,7 +5,7 @@ Terminology: Register-Transfer Level (RTL); Clock-Domain Crossing (CDC). See the
 <!-- VLSIT_TERMINOLOGY_END -->
 
 Seven mechanisms, one per crossing (rule R-017), each with the RTL pattern that proves it
-(rule R-019) and one SVG figure (rule R-018).
+(rule R-019) and one draw.io figure with its SVG export (rule R-018).
 
 | Id | Mechanism | RTL pattern | Risk if assumed wrongly | Figure |
 |---|---|---|---|---|
@@ -28,7 +28,7 @@ Seven mechanisms, one per crossing (rule R-017), each with the RTL pattern that 
 
 ## Figure rules
 
-- one page per mechanism, `<NN>_<mechanism>.svg`, at least 900 by 420;
+- one draw.io file per mechanism, `<NN>_<mechanism>.drawio` with the VLSIT library, exported to `<NN>_<mechanism>.svg` beside it, at least 900 by 420;
 - the source domain on the left, the destination on the right, the crossing arrows in
   between;
 - the RTL citation under the chain, never invented.

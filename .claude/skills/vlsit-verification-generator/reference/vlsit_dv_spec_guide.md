@@ -133,8 +133,9 @@ keeps this section unchanged as the record of the decision.
   4. Every component of section 5 appears in at least one figure, and every block in a figure is
      described in section 5 or in the file map.
   5. A legend explains every symbol, line style and colour.
-  6. The editable source (`.drawio` or Mermaid) is listed in the "Diagram source" row and kept next
-     to the rendered SVG; regenerate the SVG after every edit.
+  6. The editable source is a `.drawio` file drawn with the VLSIT library (no Mermaid, LaTeX/TikZ,
+     Graphviz, PlantUML or ASCII art), listed in the "Diagram source" row and kept next to the
+     rendered SVG; regenerate the SVG after every edit.
 
   The prose below the figures says what one test instantiates, the clocks and resets with their
   values, and which differences between instances are deliberate (for example clock offsets or

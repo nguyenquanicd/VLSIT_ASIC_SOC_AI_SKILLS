@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-# Function: Scan Verilog/SystemVerilog RTL top-down: modules, ports, parameters, instances, instance counts, connections, Mermaid block diagrams.
+# Function: Scan Verilog/SystemVerilog RTL top-down: modules, ports, parameters, instances, instance counts, connections, draw.io block diagrams.
 # Author: VLSI Technology
 # GitHub: https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 """Top-down structural scan of an existing RTL tree (read-only).
 
 Purpose : gives the facts that the analysis report needs (RSC-200..203): the module hierarchy from the top,
           how many instances each module has under every parent and in total, the ports and parameters of
-          every module, the net-level connections between sibling instances, and Mermaid block diagrams
+          every module, the net-level connections between sibling instances, and draw.io block diagrams
           (top, level 1, level 2). The RTL is only read (RSC-022, RSC-092).
 Usage   : vlsit_rtl_ip_scan.py scan RTL_DIR [RTL_DIR ...] [--top MODULE] [--out scan.json]
           vlsit_rtl_ip_scan.py tables SCAN_JSON            (Markdown: hierarchy, instance counts, interfaces)
-          vlsit_rtl_ip_scan.py mermaid SCAN_JSON [--levels 3] [--out-dir DIR]
+          vlsit_rtl_ip_scan.py drawio SCAN_JSON --out-dir DIR [--levels 3] [--report-dir DIR] [--force]
           vlsit_rtl_ip_scan.py csr-hints RTL_DIR --module MODULE   (address-decode hints for the register map)
 Input   : *.v, *.sv, *.vh, *.svh below RTL_DIR (an RTL file list is not needed).
-Output  : JSON (scan), Markdown (tables, csr-hints) or Mermaid files/text (mermaid).
+Output  : JSON (scan), Markdown (tables, csr-hints) or draw.io + SVG files with the Markdown for the report (drawio).
 Exit    : 0 success, 1 findings that need attention (unresolved modules, several top candidates), 2 usage error.
 Limits  : text-level parser. Compiler directives are not evaluated, so every `ifdef branch is read; generate
           constructs are not elaborated, so an instance inside a generate loop gets a count only when the loop
@@ -568,7 +568,7 @@ def cmd_tables(args):
     return 0
 
 
-# ----------------------------------------------------------------------------- Mermaid
+# ----------------------------------------------------------------------------- draw.io block diagrams
 
 def safe_id(name):
     return re.sub(r"\W", "_", name)
@@ -579,44 +579,33 @@ def net_names(expr, port_names):
     return [t for t in re.findall(r"[A-Za-z_]\w*", expr) if t not in KEYWORDS]
 
 
-MERMAID_INIT = ('%%{init: {"theme": "base", "themeVariables": {"background": "#ffffff", "primaryColor": "#ffffff", '
-                '"primaryTextColor": "#000000", "primaryBorderColor": "#000000", "lineColor": "#000000", '
-                '"clusterBkg": "#ffffff", "clusterBorder": "#6a1b9a", "fontFamily": "Arial"}}}%%')
-
-
-def diagram_for(data, mod):
-    """Mermaid flowchart of the children of one module, with net-level links between siblings."""
+def diagram_for(data, mod, out_name):
+    """draw.io diagram spec (vlsit_flow_diagram.py format) of the children of one module, with
+    net-level links between siblings and the module's input and output ports as terminators."""
     info = data["modules"][mod]
     modules = data["modules"]
     insts = info["instances"]
     if not insts:
         return None
     port_dir = {p["name"]: p["dir"] for p in info["ports"]}
-    lines = [MERMAID_INIT, "flowchart LR"]
-    lines.append('  subgraph TOPBOX["%s (%s)"]' % (mod, info["file"]))
-    lines.append("    direction LR")
+    nodes = [{"id": "PIN", "kind": "start", "text": "inputs of %s" % mod}]
     for inst in insts:
-        child = modules[inst["module"]]
-        label = "%s<br/>%s" % (inst["inst"], inst["module"])
+        text = "%s\n%s" % (inst["inst"], inst["module"])
         if inst["array"]:
-            label += "<br/>array %s" % inst["array"]
-        lines.append('    %s["%s"]' % (safe_id(inst["inst"]), label))
-    lines.append("  end")
-    lines.append('  PIN(["inputs of %s"])' % mod)
-    lines.append('  POUT(["outputs of %s"])' % mod)
+            text += "\narray %s" % inst["array"]
+        nodes.append({"id": "I_" + safe_id(inst["inst"]), "kind": "block", "text": text})
     drivers, loads, pins, pouts = {}, {}, {}, {}
     for inst in insts:
         child = modules[inst["module"]]
         cdir = {p["name"]: p["dir"] for p in child["ports"]}
         names = [p["name"] for p in child["ports"]]
-        conns = inst["connections"]
-        for idx, c in enumerate(conns):
+        for idx, c in enumerate(inst["connections"]):
             port = c["port"] or (names[idx] if idx < len(names) else None)
             if not port or port == "*":
                 continue
             d = cdir.get(port)
             for net in net_names(c["expr"], port_dir):
-                sid = safe_id(inst["inst"])
+                sid = "I_" + safe_id(inst["inst"])
                 if d == "output":
                     if net in port_dir and port_dir[net] == "output":
                         pouts.setdefault(sid, set()).add(net)
@@ -638,23 +627,20 @@ def diagram_for(data, mod):
 
     def label(names):
         names = sorted(names)
-        txt = ", ".join(names[:3])
-        return txt + (" +%d" % (len(names) - 3) if len(names) > 3 else "")
+        txt = ", ".join(names[:2])
+        return txt + (" +%d" % (len(names) - 2) if len(names) > 2 else "")
 
-    for (src, dst), nets in sorted(links.items()):
-        lines.append('  %s -->|"%s"| %s' % (src, label(nets), dst))
-    for sid, nets in sorted(pins.items()):
-        lines.append('  PIN -->|"%s"| %s' % (label(nets), sid))
-    for sid, nets in sorted(pouts.items()):
-        lines.append('  %s -->|"%s"| POUT' % (sid, label(nets)))
-    ids = [safe_id(i["inst"]) for i in insts]
-    lines.append("  classDef inst fill:#ffffff,stroke:#000000,color:#000000;")
-    lines.append("  classDef pin fill:#6a1b9a,stroke:#000000,color:#ffffff;")
-    lines.append("  class %s inst;" % ",".join(ids))
-    lines.append("  class PIN,POUT pin;")
-    lines.append("  style TOPBOX fill:#ffffff,stroke:#6a1b9a,stroke-width:2px")
-    return "\n".join(lines)
-
+    edges = [{"src": "PIN", "dst": sid, "label": label(nets)} for sid, nets in sorted(pins.items())]
+    edges += [{"src": s, "dst": d, "label": label(nets)} for (s, d), nets in sorted(links.items())]
+    if pouts:
+        nodes.append({"id": "POUT", "kind": "end", "text": "outputs of %s" % mod})
+        edges += [{"src": sid, "dst": "POUT", "label": label(nets)} for sid, nets in sorted(pouts.items())]
+    reached = {"PIN"} | {e["dst"] for e in edges}
+    for n in nodes:     # an instance with no traced input still has to be reachable from the input terminator
+        if n["id"] not in reached and n["id"] != "PIN":
+            edges.append({"src": "PIN", "dst": n["id"], "label": "not traced"})
+    return {"title": "Children of %s (%s)" % (mod, info["file"]), "out_name": out_name,
+            "layout": {"allow_crossings": True}, "nodes": nodes, "edges": edges}
 
 def levels_of(data, depth):
     """List of (level, module) pairs: level 0 = top; level n = unique modules n levels below the top."""
@@ -672,34 +658,60 @@ def levels_of(data, depth):
     return out
 
 
-def cmd_mermaid(args):
+def cmd_drawio(args):
+    """Write one draw.io file and its SVG per diagram; print the Markdown for section 3 of the report."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import vlsit_flow_diagram as flow
     with open(args.scan_json, encoding="utf-8") as handle:
         data = json.load(handle)
     # level L diagram = the children of each module that sits L levels below the top (TOP = children of the top)
     pairs = levels_of(data, max(args.levels - 1, 0))
-    written, skipped = [], []
-    if args.out_dir:
-        os.makedirs(args.out_dir, exist_ok=True)
+    os.makedirs(args.out_dir, exist_ok=True)
+    skipped, failed = [], []
     for level, mod in pairs:
-        text = diagram_for(data, mod)
-        if text is None:
+        stem = "%s_%s" % ("top" if level == 0 else "l%d" % level, safe_id(mod))
+        spec = diagram_for(data, mod, stem + ".drawio")
+        if spec is None:
             skipped.append(mod)
             continue
+        # Tier 1: ports and sibling links; tier 2: sibling links only; tier 3: the blocks only. Each tier
+        # must pass the geometry check; a lower tier says where the omitted connections are documented.
+        links = [e for e in spec["edges"] if e["src"] != "PIN" and e["dst"] != "POUT"]
+        blocks = [n for n in spec["nodes"] if n["id"] not in ("PIN", "POUT")]
+        bare = lambda edges: [dict(e, label="") for e in edges]
+        tiers = []
+        if len(spec["edges"]) <= min(80, 6 * len(blocks)):
+            tiers += [("full", spec),
+                      ("all arrows; net names are in the interface tables", dict(spec, edges=bare(spec["edges"]))),
+                      ("sibling links only; port connections are in the interface tables",
+                       dict(spec, nodes=blocks, edges=links)),
+                      ("sibling links without net names; nets and ports are in the interface tables",
+                       dict(spec, nodes=blocks, edges=bare(links)))]
+        grid = {"allow_crossings": True, "columns": {n["id"]: i % 5 for i, n in enumerate(blocks)},
+                "ranks": {n["id"]: i // 5 for i, n in enumerate(blocks)}}
+        tiers.append(("blocks only; %d connections are in the functional and interface tables" % len(spec["edges"]),
+                      dict(spec, nodes=blocks, edges=[], layout=grid)))
+        for tier, candidate in tiers:
+            if not candidate["edges"] and tier != tiers[-1][0]:
+                continue
+            ok, report, drawio = flow.render(candidate, args.out_dir, True if tier != "full" else args.force)
+            if ok is None:
+                print(report[0])
+                return 1
+            if ok:
+                break
+        if not ok:
+            failed.append(mod)
         title = "TOP" if level == 0 else "Level %d" % level
-        if args.out_dir:
-            fn = os.path.join(args.out_dir, "%s_%s.mmd" % ("top" if level == 0 else "l%d" % level, mod))
-            with open(fn, "w", encoding="utf-8") as handle:
-                handle.write(text + "\n")
-            written.append(fn)
-        else:
-            print("#### %s block diagram: `%s`\n\n```mermaid\n%s\n```\n" % (title, mod, text))
-    if args.out_dir:
-        print("Mermaid files written: %d; leaf modules without children: %s"
-              % (len(written), ", ".join(skipped) if skipped else "none"))
-        for fn in written:
-            print("  " + fn)
-    elif skipped:
-        print("Leaf modules (no child instance, no block diagram): " + ", ".join(skipped))
+        rel = lambda p: os.path.relpath(str(p), args.report_dir or ".").replace(os.sep, "/")
+        print("#### %s block diagram: `%s`\n\n![%s block diagram of %s](%s)\n\nSource: `%s` (draw.io, VLSIT "
+              "library, generated by `vlsit_rtl_ip_scan.py drawio`); content: %s; layout check: %s.\n"
+              % (title, mod, title, mod, rel(drawio.with_suffix(".svg")), rel(drawio), tier,
+                 [r for r in report if r.startswith("RESULT")][0]))
+    print("Leaf modules without children: %s" % (", ".join(skipped) if skipped else "none"))
+    if failed:
+        print("LAYOUT FINDINGS in: %s; read the *_layout_report.txt files and record them in the report"
+              % ", ".join(failed))
     return 0
 
 
@@ -760,11 +772,13 @@ def main(argv=None):
     p = sub.add_parser("tables", help="Markdown hierarchy, instance-count and interface tables")
     p.add_argument("scan_json")
     p.set_defaults(fn=cmd_tables)
-    p = sub.add_parser("mermaid", help="Mermaid block diagrams for the top and the next levels")
+    p = sub.add_parser("drawio", help="draw.io block diagrams (and SVG) for the top and the next levels")
     p.add_argument("scan_json")
     p.add_argument("--levels", type=int, default=3, help="number of diagram levels; 1 = TOP only, 2 = TOP and level 1, 3 = TOP, level 1 and level 2 (default 3)")
-    p.add_argument("--out-dir")
-    p.set_defaults(fn=cmd_mermaid)
+    p.add_argument("--out-dir", required=True, help="folder for the .drawio, .svg, .json and layout reports")
+    p.add_argument("--report-dir", help="folder of rtl_ip_report.md, for relative image links (default: current folder)")
+    p.add_argument("--force", action="store_true", help="overwrite existing diagram files")
+    p.set_defaults(fn=cmd_drawio)
     p = sub.add_parser("csr-hints", help="address-decode hints of a register-access module")
     p.add_argument("rtl_dir")
     p.add_argument("--module", required=True)

@@ -182,7 +182,7 @@ Internal interface between the two modules (all wires, no register crosses the b
 
 ![Block diagram of m_apb_tlul_bridge](figures/block_diagram.svg)
 
-*Figure 5-1. Source: `figures/block_diagram.json`, generated as TikZ (`figures/block_diagram.tex`) by `scripts/vlsit_block_diagram.py`.*
+*Figure 5-1. Source: `figures/block_diagram.drawio` (draw.io, VLSIT library), generated from `figures/block_diagram.json` by `scripts/vlsit_spec_diagram.py`.*
 
 ### 5.3 Transaction and dataflow
 
