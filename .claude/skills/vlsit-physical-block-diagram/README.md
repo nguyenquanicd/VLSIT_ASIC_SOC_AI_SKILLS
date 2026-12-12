@@ -17,14 +17,14 @@
 **EN** — Draws the architecture block diagram of one physical block in a multi-physical-block SoC
 as a draw.io page built only from the VLSIT library. The page follows the generic block structure:
 async boundaries between blocks, AXI4 and AXI4-Lite bridges split into a BUS-clock half and a
-block-clock half with P stages, one BLKCRM, BLKCSR, dashed optional parts and a Notes panel, with block-local names `<block>CSR`, `<block>SBUS`, `<block>CFGBUS`, `<block>CRM` (R-014). A
+block-clock half with P stages, one BLKCRM, BLKCSR, dashed optional parts and a Notes panel, with block-local names `<block>CSR`, `<block>SBUS`, `<block>CFGBUS`, `<block>CRM` (R-014), and every part outside the drawn block in gray (R-015). A
 checker enforces connectors of at least 40 px, no overlap of texts, shapes and connectors, and
 one-way arrows from manager to subordinate.
 
 **VI** — Vẽ block diagram kiến trúc của một physical block trong SoC nhiều physical block thành
 trang draw.io, chỉ dùng thư viện VLSIT. Trang theo cấu trúc block chung: ranh giới async giữa các
 block, cầu AXI4 và AXI4-Lite chia hai nửa (clock BUS và clock block) có tầng P, một BLKCRM,
-BLKCSR, các phần tùy chọn vẽ nét đứt và khung Notes; tên thành phần chung theo block: `<block>CSR`, `<block>SBUS`, `<block>CFGBUS`, `<block>CRM` (R-014). Bộ kiểm tra bắt buộc đường nối dài tối thiểu
+BLKCSR, các phần tùy chọn vẽ nét đứt và khung Notes; tên thành phần chung theo block: `<block>CSR`, `<block>SBUS`, `<block>CFGBUS`, `<block>CRM` (R-014), các khối nằm ngoài block vẽ màu xám (R-015). Bộ kiểm tra bắt buộc đường nối dài tối thiểu
 40 px, chữ/hình/đường nối không chồng lấn, và mũi tên một chiều từ manager đến subordinate.
 
 ## Requirement

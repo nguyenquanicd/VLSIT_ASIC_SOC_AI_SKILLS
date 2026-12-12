@@ -41,6 +41,14 @@ Other common parts follow the same pattern. Put `"block": {"name": "<block>", "f
 in the spec so that `check` verifies the names; parts of peer blocks drawn on the right keep the
 names of their own block.
 
+## Colors (R-015)
+
+The block being drawn is white with black lines and text. Everything outside its frame - the
+BLKBUS frame and its contents, peer blocks, dashed external references - is gray: fill
+`#f5f5f5`, border `#666666`, text `#333333`. Connectors, free texts and the Notes panel stay
+black. `generate` applies this from the spec key `block` and draws larger shapes first, so a
+filled frame never hides the shapes inside it.
+
 ## Page layout
 
 Read left to right, as in the example:

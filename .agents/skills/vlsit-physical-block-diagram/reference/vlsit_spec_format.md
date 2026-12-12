@@ -13,7 +13,7 @@ example is [vlsit_example_secure_block.json](vlsit_example_secure_block.json).
 | `nodes` | list | shapes and texts |
 | `edges` | list | connectors, each one-way from `from` to `to` |
 | `boundaries` | list | dashed async boundary lines, each `[x1, y1, x2, y2]` |
-| `block` | object | `{"name": "<block>", "frame": "<frame id>"}`: the short block name and its frame; `check --spec` verifies the local names of R-014 inside that frame |
+| `block` | object | `{"name": "<block>", "frame": "<frame id>"}`: the short block name and its frame; `check --spec` verifies the local names of R-014 inside that frame; `generate` draws every box outside it gray (R-015) |
 
 Coordinates are absolute page pixels; y grows downward.
 
@@ -26,6 +26,7 @@ Coordinates are absolute page pixels; y grows downward.
 | `x`, `y`, `w`, `h` | yes | geometry |
 | `kind` | no | `box` (default, library entry 32) or `text` (entry 0) |
 | `physical` | no | `true` for a physical block frame; R-006 is checked between these frames |
+| `gray` | no | overrides R-015: `true` draws the box gray, `false` keeps it white; by default a box outside the `block` frame is gray, except the Notes panel |
 | `dashed` | no | `true` for optional, reserved or external-reference boxes |
 | `align`, `verticalAlign`, `spacingLeft` | no | label placement, for example `verticalAlign: bottom` for a frame title |
 

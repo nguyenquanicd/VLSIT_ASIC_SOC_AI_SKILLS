@@ -25,9 +25,9 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 4. Write the spec JSON
 - [ ] 5. Choose the target (rules: R-002)
 - [ ] 6. Generate
-- [ ] 7. Check (rules: R-008, R-009, R-010, R-011, R-006, R-004, R-014)
+- [ ] 7. Check (rules: R-008, R-009, R-010, R-011, R-006, R-004, R-014, R-015)
 - [ ] 8. Render and look (rules: R-012)
-- [ ] 9. Verify against the rules (rules: R-001 to R-014, R-003, R-005, R-011, R-007, R-002)
+- [ ] 9. Verify against the rules (rules: R-001 to R-015, R-003, R-005, R-011, R-007, R-002)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -58,7 +58,7 @@ Ask the user only for what is missing, in one short message at the point where i
 
 ### 4. Write the spec JSON
 
-Write the spec in the format of [reference/vlsit_spec_format.md](reference/vlsit_spec_format.md), starting from [reference/vlsit_example_secure_block.json](reference/vlsit_example_secure_block.json). Mark each physical frame `physical`, write each edge from manager to subordinate, use two edges with separate `at` values for two-way links, and fill the Notes panel with decisions, defaults, deviations and TBD items. Save the spec next to the target file so that the page can be regenerated later.
+Write the spec in the format of [reference/vlsit_spec_format.md](reference/vlsit_spec_format.md), starting from [reference/vlsit_example_secure_block.json](reference/vlsit_example_secure_block.json). Mark each physical frame `physical`, set `block` to the short name and frame of the drawn block (R-014; `generate` then draws every shape outside that frame gray, R-015), write each edge from manager to subordinate, use two edges with separate `at` values for two-way links, and fill the Notes panel with decisions, defaults, deviations and TBD items. Save the spec next to the target file so that the page can be regenerated later.
 
 ### 5. Choose the target
 

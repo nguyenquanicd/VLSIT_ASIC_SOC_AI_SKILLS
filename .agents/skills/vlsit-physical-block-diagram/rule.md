@@ -13,7 +13,7 @@ Terms: System-on-Chip (SoC); Advanced eXtensible Interface 4 (AXI4) and its Lite
 |---|---|---:|
 | General | R-001 .. R-002 | 2 |
 | Content | R-003 .. R-007, R-014 | 6 |
-| Drawing | R-008 .. R-011 | 4 |
+| Drawing | R-008 .. R-011, R-015 | 5 |
 | Process | R-012 .. R-013 | 2 |
 <!-- VLSIT_RULE_MAP_END -->
 
@@ -64,7 +64,7 @@ MUST name the common parts inside a physical block after the block: `<block>CSR`
 ## Drawing
 
 ### R-008 Library styles only
-MUST build every shape and connector from the VLSIT draw.io library (entry 0 text, entries 1 and 27 connectors, entry 32 rectangles) with black text and lines on white or transparent fills, the only allowed non-template element being the dashed "Async interface" boundary line without arrowheads.
+MUST build every shape and connector from the VLSIT draw.io library (entry 0 text, entries 1 and 27 connectors, entry 32 rectangles) with black text and lines on white or transparent fills (or the gray of R-015 for parts outside the drawn block), the only allowed non-template element being the dashed "Async interface" boundary line without arrowheads.
 - Why: the library is the house standard, and one visual language keeps all diagrams consistent.
 - Check: `check` validates the library provenance and the protected style keys of every cell.
 
@@ -74,14 +74,19 @@ MUST give every connector a length of at least 40 px between its two end shapes.
 - Check: `check` measures every connector and fails below 40 px.
 
 ### R-010 No overlap
-MUST NOT let a text overlap a shape, another text or a connector, let a connector pass through a shape that is not its own end or container, or let two shapes overlap unless one fully contains the other.
+MUST NOT let a text overlap a shape, another text or a connector, let a connector pass through a shape that is not its own end or container, let two shapes overlap unless one fully contains the other, or draw a filled shape above a shape it contains.
 - Why: an overlapped label, such as an interface name partly hidden under a P block, becomes unreadable.
-- Check: `check` reports every overlapping pair, using an estimate of the rendered text size.
+- Check: `check` reports every overlapping pair, using an estimate of the rendered text size, and every filled shape drawn above a shape inside it; `generate` draws containers first.
 
 ### R-011 One-way arrows
 MUST draw every arrow in one direction only - bus from manager to subordinate, mailbox from the writing side to the side that receives the interrupt, CRM from the upstream to the downstream CRM, interrupt from source to sink, debug from debugger to target - drawing two separate arrows when both directions exist, unless the user explicitly requests another convention, which is then recorded in the Notes panel.
 - Why: a two-headed arrow hides which side starts a transaction, and that is the information the reader needs.
 - Check: `check` fails on any two-headed arrow and, with `--spec`, on any connector whose direction differs from the spec JSON.
+
+### R-015 Gray parts outside the block
+MUST draw every shape outside the frame of the block being drawn - BLKBUS, peer blocks, external references and everything inside them - gray (fill #f5f5f5, border #666666, text #333333), and every shape inside the block white with black border and text; connectors, free texts and the Notes panel stay black on white, unless the user explicitly requests other colors, which are then recorded in the Notes panel.
+- Why: the gray context makes the block under study stand out, so the reader sees at once which parts belong to it.
+- Check: `check` with the spec key `block` (or `--block-frame`) reports every shape outside the block frame that is not gray and every shape inside it that is gray; `generate` applies the colors.
 
 ## Process
 

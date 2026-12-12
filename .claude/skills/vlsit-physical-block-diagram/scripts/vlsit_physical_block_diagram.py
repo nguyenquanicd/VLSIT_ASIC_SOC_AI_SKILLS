@@ -54,6 +54,7 @@ EDITABLE = {
 }
 BLACK = {'#000000', '#000', 'black'}
 WHITE = {'#ffffff', '#fff', 'white'}
+GRAY = {'fillColor': '#f5f5f5', 'strokeColor': '#666666', 'fontColor': '#333333'}   # R-015 outside parts
 ENTRY = {'text': 0, 'box': 32, 'edge': 1, 'ortho': 27}
 SIDES = {'L': (0.0, 0.5), 'R': (1.0, 0.5), 'T': (0.5, 0.0), 'B': (0.5, 1.0)}
 
@@ -101,10 +102,26 @@ def style_text(mapping):
 
 
 # ----------------------------------------------------------------- generate
-def node_style(template, node):
+def is_notes(node):
+    return node.get('id') == 'notes' or node.get('label', '').lstrip().startswith('<b>Notes')
+
+
+def outside_block(node, frame):
+    """R-015: a box outside the frame of the drawn block (not the Notes panel) is drawn gray."""
+    if node.get('kind', 'box') == 'text' or frame is None or node is frame or is_notes(node):
+        return False
+    if 'gray' in node:
+        return bool(node['gray'])
+    r = (node['x'], node['y'], node['w'], node['h'])
+    return not contains((frame['x'], frame['y'], frame['w'], frame['h']), r)
+
+
+def node_style(template, node, gray=False):
     s = style_map(template)
     if node.get('kind', 'box') == 'text':
         s.update({'fontColor': '#000000', 'fontSize': '18'})
+    elif gray:
+        s.update(dict(GRAY, fontSize='18'))
     else:
         s.update({'fontColor': '#000000', 'strokeColor': '#000000', 'fillColor': '#ffffff', 'fontSize': '18'})
     if node.get('dashed'):
@@ -150,12 +167,16 @@ def build_page(spec, sha, templates):
         return (' vlsit_library_sha256="%s" vlsit_library_entry="%d" vlsit_library_cell="%s"'
                 ' vlsit_library_instance="%s"' % (sha, entry, templates[entry][0], inst))
 
-    for n in spec['nodes']:
+    frame = nodes.get((spec.get('block') or {}).get('frame'))
+    # containers first, so that a filled frame never hides the shapes inside it
+    ordered = sorted(spec['nodes'], key=lambda n: (n.get('kind') == 'text', -n['w'] * n['h']))
+    for n in ordered:
         entry = ENTRY['text' if n.get('kind') == 'text' else 'box']
-        extra = ' vlsit_pbd_physical="1"' if n.get('physical') else ''
+        gray = outside_block(n, frame)
+        extra = (' vlsit_pbd_physical="1"' if n.get('physical') else '') + (' vlsit_pbd_outside="1"' if gray else (' vlsit_pbd_outside="0"' if n.get('gray') is False else ''))
         cells.append('<mxCell id="%s" value="%s" style="%s" vertex="1" parent="1"%s%s>'
                      '<mxGeometry x="%s" y="%s" width="%s" height="%s" as="geometry"/></mxCell>'
-                     % (n['id'], html.escape(n.get('label', ''), quote=True), node_style(templates[entry][1], n),
+                     % (n['id'], html.escape(n.get('label', ''), quote=True), node_style(templates[entry][1], n, gray),
                         meta(entry, n['id']), extra, n['x'], n['y'], n['w'], n['h']))
     for i, e in enumerate(spec.get('edges', [])):
         src, dst = nodes[e['from']], nodes[e['to']]
@@ -411,12 +432,13 @@ def action_check(args):
                              if k not in EDITABLE and tpl.get(k, '<absent>') != cur.get(k, '<absent>'))
             if changed:
                 errors.append('R-008 %s changes protected style keys: %s' % (name_of(c), ', '.join(changed)))
-            if cur.get('fontColor', '#000000').lower() not in BLACK or str(cur.get('fontSize', '18')) != '18':
-                errors.append('R-008 %s text is not black 18 px' % name_of(c))
-            if cur.get('strokeColor', '#000000').lower() not in BLACK | {'none'}:
-                errors.append('R-008 %s border is not black' % name_of(c))
-            if cur.get('fillColor', 'none').lower() not in WHITE | {'none'}:
-                errors.append('R-008 %s fill is not white or transparent' % name_of(c))
+            if cur.get('fontColor', '#000000').lower() not in BLACK | {GRAY['fontColor']} \
+                    or str(cur.get('fontSize', '18')) != '18':
+                errors.append('R-008 %s text is not black (or R-015 gray) 18 px' % name_of(c))
+            if cur.get('strokeColor', '#000000').lower() not in BLACK | {'none', GRAY['strokeColor']}:
+                errors.append('R-008 %s border is not black (or R-015 gray)' % name_of(c))
+            if cur.get('fillColor', 'none').lower() not in WHITE | {'none', GRAY['fillColor']}:
+                errors.append('R-008 %s fill is not white, transparent or R-015 gray' % name_of(c))
 
     # R-011 one-way arrows
     spec_dir, spec = {}, {}
@@ -466,6 +488,15 @@ def action_check(args):
                 errors.append('R-010 connector %s -> %s crosses text %s'
                               % (c.get('source'), c.get('target'), name_of(cells[tid])))
 
+    # R-010 a filled shape must not be drawn above a shape it contains
+    order = {c.get('id'): i for i, c in enumerate(model.iter('mxCell'))}
+    for a, ra in shapes.items():
+        if style_map(cells[a].get('style')).get('fillColor', 'none').lower() == 'none':
+            continue
+        for b, rb in shapes.items():
+            if a != b and contains(ra, rb) and not contains(rb, ra) and order[a] > order[b]:
+                errors.append('R-010 filled shape %s is drawn above %s and hides it' % (name_of(cells[a]), name_of(cells[b])))
+
     # R-010 overlaps between shapes and texts
     sids = list(shapes)
     for i, a in enumerate(sids):
@@ -510,6 +541,25 @@ def action_check(args):
 
     # R-004 generic structure items
     labels = ' | '.join(' '.join(label_lines(v.get('value'))) for v in vertices)
+    # R-015 outside parts gray, inside parts white
+    rblock = dict(spec.get('block') or {})
+    if args.block_frame:
+        rblock['frame'] = args.block_frame
+    if rblock.get('frame') in geos:
+        fr = geos[rblock['frame']]
+        for sid, rs in shapes.items():
+            v = cells[sid]
+            if sid == rblock['frame'] or label_lines(v.get('value'))[:1] == ['Notes']:
+                continue
+            fill = style_map(v.get('style')).get('fillColor', 'none').lower()
+            inside = contains(fr, rs)
+            if inside and fill == GRAY['fillColor']:
+                errors.append('R-015 %s is inside the block but drawn gray' % name_of(v))
+            elif not inside and fill != GRAY['fillColor'] and v.get('vlsit_pbd_outside') != '0':
+                errors.append('R-015 %s is outside the block but not gray' % name_of(v))
+    else:
+        warns.append('R-015 skipped: no block frame (spec "block" or --block-frame)')
+
     for item, pattern in (('async bridge', r'(^|\W)async bridge(\W|$)'), ('<block>CRM', r'\w*CRM\b'),
                           ('<block>CSR', r'\w*CSR\b'), ('Notes', r'(^|\W)Notes(\W|$)'), ('P', r'(^|\W)P(\W|$)')):
         if not re.search(pattern, labels, re.I if item in ('async bridge', 'Notes') else 0):
