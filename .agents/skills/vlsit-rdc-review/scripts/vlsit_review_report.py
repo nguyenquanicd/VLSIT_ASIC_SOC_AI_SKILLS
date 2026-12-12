@@ -14,8 +14,14 @@ Purpose : one shared report shape for every review skill. Each finding carries a
           one with a detailed behaviour analysis (RI-NN), and the potential bugs found
           by that analysis (PB-NN), each with its trigger, behaviour, impact and the test
           that would confirm it.
+          Every report carries one findings register: a table with one row per finding
+          (F-NN) and per potential bug (PB-NN) and the columns `Engineer Confirmation`,
+          `Engineer`, `Date` and `Resolution`. The AI writes `Pending`; only a named
+          engineer sets the decision (Fix RTL, Update document, Waive, Need more info or
+          the values of the review), with a name and an ISO date.
 Usage   : vlsit_review_report.py build --review spec --date 2026-11-14 --out DIR [--design IP]
-          vlsit_review_report.py check DIR/vlsit_spec_2026-11-14.md
+          vlsit_review_report.py check DIR/vlsit_spec_2026-11-14.md [--require-confirmation]
+          --require-confirmation fails while any row is still Pending (use at sign-off).
 Output  : build writes the skeleton; check prints one line per problem and RESULT.
 Exit    : 0 success or pass, 1 error or fail.
 """
@@ -27,8 +33,25 @@ from pathlib import Path
 
 REVIEWS = {'spec': 'Specification review', 'impl': 'Implementation review',
            'sdc': 'SDC and timing review', 'rdc': 'Reset domain crossing review',
-           'lec': 'Equivalence check review'}
-NAME = re.compile(r'^vlsit_(spec|impl|sdc|rdc|lec)_(\d{4}-\d{2}-\d{2})\.md$')
+           'lec': 'Equivalence check review', 'cdc': 'Clock domain crossing review',
+           'soc': 'SoC integration review', 'lint': 'Lint review'}
+NAME = re.compile(r'^vlsit_(%s)_(\d{4}-\d{2}-\d{2})\.md$' % '|'.join(REVIEWS))
+# Engineer decision on each finding (gate policy section 8). The AI writes `Pending`;
+# only a named engineer replaces it with one of the values of the review.
+PENDING = 'Pending'
+CONFIRMATIONS = {
+    'spec': ('Update specification', 'Fix RTL', 'Waive', 'Need more info'),
+    'impl': ('Fix RTL', 'Update document', 'Waive', 'Need more info'),
+    'sdc': ('Fix SDC', 'Fix RTL', 'Waive', 'Need more info'),
+    'rdc': ('Fix RTL', 'Fix SDC', 'Waive', 'Need more info'),
+    'cdc': ('Fix RTL', 'Fix SDC', 'Waive', 'Need more info'),
+    'lec': ('Fix setup', 'Fix RTL', 'Waive', 'Need more info'),
+    'soc': ('Fix RTL', 'Update HAS', 'Waive', 'Need more info'),
+    'lint': ('Fix RTL', 'Fix lint setup', 'Waive', 'Need more info'),
+}
+REGISTER_COLUMNS = ('ID', 'Severity', 'Title', 'Evidence', 'Proposed verdict',
+                    'Engineer Confirmation', 'Engineer', 'Date', 'Resolution')
+ISO_DATE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 VERDICTS = {'waive', 'fix', 'none'}
 FIELDS = ('Evidence', 'Assessment', 'Verdict')
 ITEM_REVIEWS = ('spec', 'impl')          # reviews that need review items and potential bugs
@@ -116,13 +139,29 @@ def build(review, date, out, design):
     if items:
         lines += ['| Review items | 0 |', '| Items with issues | 0 |', '| Potential bugs | 0 |']
     lines += ['| Findings | 0 |', '| Critical | 0 |', '| High | 0 |', '| Medium | 0 |', '| Low | 0 |',
-              '| Waivable | 0 |', '| Fixable | 0 |', '']
+              '| Waivable | 0 |', '| Fixable | 0 |', '| Engineer confirmed | 0 |',
+              '| Pending confirmation | 0 |', '']
     if items:
         lines += item_skeleton(review)
     lines += [
         '## %d. Findings' % num, '',
         'Each finding has an assessment, a verdict and, when it can be fixed, the RTL change',
         'and the reason it works.', '',
+        '**Findings register.** One row per finding%s. The AI fills the first five columns' % (
+            ' and per potential bug' if items else ''),
+        'and writes `%s` in `Engineer Confirmation`; the engineer replaces it with one of' % PENDING,
+        '%s and fills Engineer, Date (YYYY-MM-DD) and Resolution' % ', '.join(
+            '`%s`' % value for value in CONFIRMATIONS[review]),
+        '(commit, document revision or waiver ID).', '',
+        '| %s |' % ' | '.join(REGISTER_COLUMNS),
+        '|%s' % ('---|' * len(REGISTER_COLUMNS)),
+        '| F-01 | <severity> | <short title> | `<file>:<line>` | <fix / waive / none> | %s |  |  |  |' % PENDING,
+    ]
+    if items:
+        lines.append('| PB-01 | <severity> | <short title> | <location> | <fix / waive / none> | %s |  |  |  |'
+                     % PENDING)
+    lines += [
+        '',
         '### F-01 <short title>', '',
         '- Evidence: `<file>:<line>`',
         '- Assessment: <what is wrong and why it matters>',
@@ -224,6 +263,76 @@ def check_items(review, text, problems):
     return len(items), issues, bugs
 
 
+def register_rows(text):
+    """Return (header, rows) of the findings register: the table whose header has
+    an `Engineer Confirmation` column; ([], []) when the report has none."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if line.strip().startswith('|') and 'engineer confirmation' in line.lower():
+            header = [c.strip() for c in line.strip().strip('|').split('|')]
+            rows = []
+            for row in lines[index + 1:]:
+                if not row.strip().startswith('|'):
+                    break
+                cells = [c.strip() for c in row.strip().strip('|').split('|')]
+                if all(re.fullmatch(r':?-{3,}:?', c) for c in cells if c):
+                    continue
+                rows.append(cells + [''] * (len(header) - len(cells)))
+            return header, rows
+    return [], []
+
+
+def check_register(review, text, ids, problems, warnings, require):
+    """Check the findings register; return (confirmed, pending)."""
+    header, rows = register_rows(text)
+    if not header:
+        if ids:
+            problems.append('no findings register: add the table with the columns %s'
+                            % ', '.join(REGISTER_COLUMNS))
+        return 0, 0
+    lower = [h.lower() for h in header]
+    missing = [name for name in REGISTER_COLUMNS if name.lower() not in lower]
+    if missing:
+        problems.append('the findings register has no column %s' % ', '.join(missing))
+        return 0, 0
+    col = {name: lower.index(name.lower()) for name in REGISTER_COLUMNS}
+    allowed = CONFIRMATIONS.get(review, sorted({v for vals in CONFIRMATIONS.values() for v in vals}))
+    allowed_lower = {value.lower(): value for value in allowed}
+    seen, confirmed, pending = set(), 0, 0
+    for row in rows:
+        rid = row[col['ID']].strip('` ')
+        if not rid or placeholder(rid):
+            continue
+        seen.add(rid)
+        decision = row[col['Engineer Confirmation']].strip('` ')
+        engineer = row[col['Engineer']].strip()
+        date = row[col['Date']].strip('` ')
+        if decision.lower() == PENDING.lower() or not decision:
+            pending += 1
+            if not decision:
+                problems.append('register row %s has an empty Engineer Confirmation; write %s' % (rid, PENDING))
+            if require:
+                problems.append('register row %s is still waiting for the engineer decision' % rid)
+            continue
+        if decision.lower() not in allowed_lower:
+            problems.append('register row %s: Engineer Confirmation %r is not one of %s or %s'
+                            % (rid, decision, ', '.join(allowed), PENDING))
+            continue
+        confirmed += 1
+        if placeholder(engineer) or engineer in ('-', ''):
+            problems.append('register row %s is decided (%s) without the engineer name' % (rid, decision))
+        if not ISO_DATE.match(date):
+            problems.append('register row %s is decided (%s) without a YYYY-MM-DD date' % (rid, decision))
+        if decision.lower() not in ('need more info',) and not row[col['Resolution']].strip():
+            warnings.append('register row %s is decided (%s) without a resolution (commit, revision or waiver ID)'
+                            % (rid, decision))
+    for rid in sorted(ids - seen):
+        problems.append('%s is not listed in the findings register' % rid)
+    for rid in sorted(seen - ids):
+        problems.append('the findings register lists %s, which the report does not define' % rid)
+    return confirmed, pending
+
+
 def section(text, heading):
     if heading not in text:
         return ''
@@ -232,12 +341,12 @@ def section(text, heading):
     return body[:nxt.start()] if nxt else body
 
 
-def check(path):
+def check(path, require_confirmation=False):
     path = Path(path)
     problems, warnings = [], []
     match = NAME.match(path.name)
     if not match:
-        problems.append('file name %r is not vlsit_<spec|impl|sdc|rdc|lec>_<YYYY-MM-DD>.md' % path.name)
+        problems.append('file name %r is not vlsit_<%s>_<YYYY-MM-DD>.md' % (path.name, '|'.join(REVIEWS)))
     if not path.exists():
         print('ERROR: %s does not exist' % path)
         return 1
@@ -274,7 +383,11 @@ def check(path):
             check_fix('potential bug', block.splitlines()[0].strip(), block, problems, warnings, bug_counts)
         rows += [('Review items', n_items), ('Items with issues', n_issues), ('Potential bugs', len(bugs))]
         extra = ', %d review item(s), %d with issues, %d potential bug(s)' % (n_items, n_issues, len(bugs))
-    rows += [('Waivable', counts['waive']), ('Fixable', counts['fix'])]
+    ids = set(re.findall(r'^### ((?:F|PB)-\d+)', text, re.M))
+    confirmed, pending = check_register(review, text, ids, problems, warnings, require_confirmation)
+    rows += [('Waivable', counts['waive']), ('Fixable', counts['fix']),
+             ('Engineer confirmed', confirmed), ('Pending confirmation', pending)]
+    extra += ', engineer confirmed %d, pending %d' % (confirmed, pending)
     summary = text.split('## 2.')[0]
     for key, value in rows:
         row = re.search(r'\|\s*%s\s*\|\s*`?(\d+)`?' % key, summary)
@@ -301,10 +414,12 @@ def main():
     b.add_argument('--design', default='')
     c = sub.add_parser('check')
     c.add_argument('report')
+    c.add_argument('--require-confirmation', action='store_true',
+                   help='fail while any register row is still Pending (sign-off)')
     args = parser.parse_args()
     if args.action == 'build':
         return build(args.review, args.date, args.out, args.design)
-    return check(args.report)
+    return check(args.report, args.require_confirmation)
 
 
 if __name__ == '__main__':

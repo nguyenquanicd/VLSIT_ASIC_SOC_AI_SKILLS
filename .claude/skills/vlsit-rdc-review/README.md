@@ -23,7 +23,7 @@
 
 - **Required / Bắt buộc:** RTL source directory and SDC file. / Thư mục RTL và file SDC.
 - **Optional / Tùy chọn:** RDC tool report, waiver, specification or reset requirements, and reference documents. / Báo cáo RDC, waiver, specification hoặc yêu cầu reset và tài liệu tham chiếu.
-- **Output / Đầu ra:** dated `vlsit_rdc_<date>.md` report with reset-domain evidence, findings, verdicts, and justified fixes. / Báo cáo ngày có bằng chứng reset domain, findings, verdict và đề xuất sửa có lý do.
+- **Output / Đầu ra:** dated `vlsit_rdc_<date>.md` report with reset-domain evidence, findings, verdicts, and justified fixes, plus a findings register where the engineer confirms each finding (`Engineer Confirmation`, `Engineer`, `Date`, `Resolution`; the AI writes `Pending`). / Báo cáo ngày có bằng chứng reset domain, findings, verdict và đề xuất sửa có lý do, kèm bảng findings register để kỹ sư xác nhận từng finding (AI ghi `Pending`).
 
 ## Use / Cách gọi
 

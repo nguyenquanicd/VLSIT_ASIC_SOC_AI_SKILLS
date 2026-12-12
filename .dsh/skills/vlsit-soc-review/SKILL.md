@@ -20,11 +20,14 @@ English and then Vietnamese. Instructions rank in this order: [rule.md](rule.md)
 then this file, then `reference/`.
 
 > **Final report.** Write `vlsit_soc_<YYYY-MM-DD>.md`; every finding carries a severity,
-> an assessment, a verdict and, for a fix, the RTL change and the reason it works. A
-> script that needs a change during a run is updated in the skill and mirrored at once.
+> an assessment, a verdict and, for a fix, the RTL change and the reason it works. Every
+> finding is also a row of the findings register, whose `Engineer Confirmation` the AI
+> writes as `Pending` and only the named engineer decides (`Fix RTL`, `Update HAS`,
+> `Waive`, `Need more info`) with the name and the date (rule R-036). A script that needs
+> a change during a run is updated in the skill and mirrored at once.
 
 
-> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
+> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. Every finding stays `Pending` until a named engineer decides it; at sign-off run `metrics` with `--require-confirmation`, which fails while any finding is `Pending`. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
 
 <!-- VLSIT_CHECKLIST_START -->
 ## Progress checklist
@@ -40,9 +43,9 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 7. Review the connections (rules: R-018, R-022, R-021)
 - [ ] 8. Review the floating, tied-off and pulse signals (rules: R-023, R-024)
 - [ ] 9. Review the destination limitations (rules: R-025)
-- [ ] 10. Write the report (rules: R-027, R-028, R-005)
+- [ ] 10. Write the report (rules: R-027, R-028, R-005, R-036)
 - [ ] 11. Assemble the data file (rules: R-029, R-033)
-- [ ] 12. Verify, clean up and report (rules: R-030, R-031, R-033, R-032)
+- [ ] 12. Verify, clean up and report (rules: R-030, R-031, R-036, R-033, R-032)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -139,14 +142,17 @@ Write `<out>/vlsit_soc_<YYYY-MM-DD>.md` with the nine sections of
 [reference/vlsit_soc_report_template.md](reference/vlsit_soc_report_template.md): inputs,
 HAS coverage, system facts, hierarchy and connections, connection findings, tie and pulse
 findings, limitation findings, actions, and limits (rule R-027, rule R-028). Every
-section is English and then Vietnamese (rule R-005).
+section is English and then Vietnamese (rule R-005). Section 8 opens with the findings
+register: one row per `F-NN` with `Engineer Confirmation` written as `Pending` and the
+`Engineer`, `Date` and `Resolution` cells left empty for the engineer (rule R-036).
 
 ### 11. Assemble the data file
 
 Write `<out>/soc_data.json` with the counts (instances, nets, connections, findings per
 severity, inferred roles) and the finding ids and verdicts, and `<out>/findings.json`
 with one record per finding in the canonical schema of `vlsit_review_gate.py`
-(id, severity, verdict, root_cause, evidence, owner, invalidation); the checker
+(id, severity, verdict, root_cause, evidence, owner, invalidation, and
+`engineer_confirmation` = `Pending`, `engineer` and `date` left empty); the checker
 compares the report with it and the gate reads it (rule R-029, rule R-033).
 
 ### 12. Verify, clean up and report
@@ -156,7 +162,9 @@ compares the report with it and the gate reads it (rule R-029, rule R-033).
 ```
 
 It checks the name, the nine sections and their Vietnamese blocks, the severities, the
-fix proposals, the counts, the citations and the artefacts (rule R-030, rule R-031).
+fix proposals, the counts, the citations, the artefacts and the findings register
+(rule R-030, rule R-031, rule R-036). At sign-off, after the engineer has decided every
+row, run it and the gate `metrics` again with `--require-confirmation`.
 
 ```powershell
 <python> "<skill folder>/scripts/vlsit_review_gate.py" metrics <out>/findings.json --out <out>/gate.json
@@ -187,5 +195,7 @@ was not reviewed and every question open.
 | `scripts/vlsit_rtl_top.py` | Step 6: tree, connections, fanout, functions, pure-RTL check, comment-free copies |
 | `scripts/vlsit_conn_review.py` | Step 7: role pair, protocol change, direction, width |
 | `scripts/vlsit_soc_checks.py` | Step 8 and 9: `tie`, `pulse`, `limit` checks |
-| `scripts/vlsit_soc_check.py` | Step 12: report name, sections, findings, counts, artefacts |
+| `scripts/vlsit_soc_check.py` | Step 12: report name, sections, findings, counts, artefacts, findings register |
 | `scripts/vlsit_review_report.py` | Optional shared helper: `build --review soc` creates the dated report, `check` verifies a finding's verdict and fix proposal |
+
+`tests/vlsit_test_soc_check.py` checks the findings register rules of `vlsit_soc_check.py` on a minimal report; run it after changing that script.

@@ -9,10 +9,14 @@
 
 Fails on a missing chapter, an unpaired English or Vietnamese block, a finding
 without a locator or a severity, a placeholder and a finding that the scorecard
-does not contain.
+does not contain. Every finding (and potential bug) needs one row in the
+findings register with `Engineer Confirmation` set to `Pending` or a decision
+of the review; a decided row needs the engineer name and a YYYY-MM-DD date.
+--require-confirmation also fails every row still Pending (use at sign-off).
 
 Usage:
     vlsit_report_check.py REVIEW_<IP>.md --scorecard scorecard.json [--out findings.json]
+        [--require-confirmation]
 """
 
 import argparse
@@ -47,6 +51,80 @@ CHAPTERS = [
 SEVERITIES = ("Blocker", "Major", "Minor", "Observation")
 PLACEHOLDERS = ("[INSERT", "TODO", "XXX", "<fill", "[to be filled")
 
+# Findings register (gate policy section 8). The AI writes `Pending` in Engineer
+# Confirmation; only the named engineer sets a decision, with a name and a YYYY-MM-DD date.
+PENDING = "Pending"
+CONFIRMATIONS = ("Update specification", "Fix RTL", "Waive", "Need more info")
+REGISTER_COLUMNS = ("ID", "Severity", "Title", "Evidence", "Proposed verdict",
+                    "Engineer Confirmation", "Engineer", "Date", "Resolution")
+ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def register_table(lines):
+    """Return (header, rows, line indexes) of the findings register: the table whose
+    header has an `Engineer Confirmation` column; ([], [], set()) when there is none."""
+    for index, line in enumerate(lines):
+        if line.strip().startswith("|") and "engineer confirmation" in line.lower():
+            header = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            rows, used = [], {index}
+            for number in range(index + 1, len(lines)):
+                row = lines[number]
+                if not row.strip().startswith("|"):
+                    break
+                used.add(number)
+                cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
+                if all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells if cell):
+                    continue
+                rows.append(cells + [""] * (len(header) - len(cells)))
+            return header, rows, used
+    return [], [], set()
+
+
+def check_register(header, rows, ids, errors, require):
+    """Check the findings register against the finding IDs; return {id: decision}."""
+    decisions = {}
+    if not header:
+        if ids:
+            errors.append("no findings register: add the table with the columns %s"
+                          % ", ".join(REGISTER_COLUMNS))
+        return decisions
+    lower = [name.lower() for name in header]
+    missing = [name for name in REGISTER_COLUMNS if name.lower() not in lower]
+    if missing:
+        errors.append("the findings register has no column %s" % ", ".join(missing))
+        return decisions
+    col = {name: lower.index(name.lower()) for name in REGISTER_COLUMNS}
+    allowed = {value.lower(): value for value in CONFIRMATIONS}
+    for row in rows:
+        rid = row[col["ID"]].strip("` ")
+        if not rid or rid.startswith("<"):
+            continue
+        decision = row[col["Engineer Confirmation"]].strip("` ")
+        engineer = row[col["Engineer"]].strip()
+        date = row[col["Date"]].strip("` ")
+        decisions[rid] = {"engineer_confirmation": decision or PENDING, "engineer": engineer,
+                          "date": date, "resolution": row[col["Resolution"]].strip()}
+        if not decision or decision.lower() == PENDING.lower():
+            if not decision:
+                errors.append("register row %s has an empty Engineer Confirmation; write %s" % (rid, PENDING))
+            if require:
+                errors.append("register row %s is still waiting for the engineer decision" % rid)
+            continue
+        if decision.lower() not in allowed:
+            errors.append("register row %s: Engineer Confirmation %r is not one of %s or %s"
+                          % (rid, decision, ", ".join(CONFIRMATIONS), PENDING))
+            continue
+        if not engineer or engineer in ("-", "<name>"):
+            errors.append("register row %s is decided (%s) without the engineer name" % (rid, decision))
+        if not ISO_DATE.match(date):
+            errors.append("register row %s is decided (%s) without a YYYY-MM-DD date" % (rid, decision))
+    for rid in sorted(ids - set(decisions)):
+        errors.append("%s is not listed in the findings register" % rid)
+    for rid in sorted(set(decisions) - ids):
+        errors.append("the findings register lists %s, which the report does not define" % rid)
+    return decisions
+
+
 
 def read(path):
     with open(path, "r", encoding="utf-8-sig") as handle:
@@ -76,6 +154,8 @@ def main():
     parser.add_argument("--matrix", help="the consistency matrix CSV")
     parser.add_argument("--inventory", help="inventory.json, to require a matrix row per requirement")
     parser.add_argument("--out", default="findings.json")
+    parser.add_argument("--require-confirmation", action="store_true",
+                        help="fail while any findings-register row is still Pending (sign-off)")
     args = parser.parse_args()
 
     try:
@@ -105,8 +185,15 @@ def main():
         if placeholder.lower() in text.lower():
             errors.append("placeholder left in the report: %s" % placeholder)
 
-    findings = []
-    for line in text.splitlines():
+    lines = text.splitlines()
+    register_header, register_rows, register_lines = register_table(lines)
+    findings, potential_bugs = [], set()
+    for number, line in enumerate(lines):
+        if number in register_lines:
+            continue
+        bug = re.match(r"^\s*(?:###\s+|\|\s*)(PB-\d+)\b", line)
+        if bug:
+            potential_bugs.add(bug.group(1))
         if not line.strip().startswith("| F-"):
             continue
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
@@ -125,6 +212,18 @@ def main():
             errors.append("finding %s has no locator" % finding_id)
         findings.append({"id": finding_id, "severity": severity, "label": label,
                          "locator": locator, "cells": cells})
+
+    decisions = check_register(register_header, register_rows,
+                               {finding["id"] for finding in findings} | potential_bugs,
+                               errors, args.require_confirmation)
+    for finding in findings:
+        decision = decisions.get(finding["id"], {})
+        finding["engineer_confirmation"] = decision.get("engineer_confirmation", PENDING)
+        finding["engineer"] = decision.get("engineer", "")
+        finding["date"] = decision.get("date", "")
+        finding["resolution"] = decision.get("resolution", "")
+    pending = sum(1 for decision in decisions.values()
+                  if decision["engineer_confirmation"].lower() == PENDING.lower())
 
     if args.scorecard:
         try:
@@ -185,6 +284,8 @@ def main():
 
     print("CHAPTERS  %d (expected %d)" % (len(chapters), len(CHAPTERS)))
     print("FINDINGS  %d" % len(findings))
+    print("REGISTER  %d row(s), engineer confirmed %d, pending %d"
+          % (len(decisions), len(decisions) - pending, pending))
     for warning in warnings:
         print("WARN  %s" % warning)
     for error in errors:

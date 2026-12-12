@@ -39,10 +39,10 @@ Vietnamese (R-020).
 | `run_report.md` | what was reviewed, what was not, and the approved plan |
 
 
-> **Final report.** Write the dated file `vlsit_sdc_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review sdc --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
+> **Final report.** Write the dated file `vlsit_sdc_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review sdc --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. The report carries one findings register with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, one row per finding: the AI writes `Pending` and never fills the last three columns; only the named engineer sets `Fix SDC`, `Fix RTL`, `Waive` or `Need more info` with a name and a `YYYY-MM-DD` date (R-029). A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
 
 
-> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
+> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. `Pending` rows of the findings register are reported, not failed, until sign-off; at sign-off `vlsit_report_check.py`, `vlsit_review_report.py check` and `metrics` run with `--require-confirmation` and fail every row still `Pending` (R-029). The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
 
 <!-- VLSIT_CHECKLIST_START -->
 ## Progress checklist
@@ -59,7 +59,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 8. Analyse the timing report, if there is one (rules: R-014, R-015)
 - [ ] 9. Propose the patch (rules: R-016)
 - [ ] 10. Score (rules: R-019)
-- [ ] 11. Write the report and check it (rules: R-020, F-001, R-021)
+- [ ] 11. Write the report and check it (rules: R-020, F-001, R-021, R-029)
 - [ ] 12. Verify against the rules and report (rules: see step 12)
 <!-- VLSIT_CHECKLIST_END -->
 
@@ -173,15 +173,18 @@ the proposed patch (R-021).
 
 It fails on a missing chapter, an unpaired language block, a finding without a locator, severity
 or owner, a clock or crossing missing from the matrix, a missing proposed patch and a placeholder.
-Re-run until `RESULT: PASS`.
+It also fails a finding missing from the findings register (section 1.2 of the template), a
+register value outside `Pending`, `Fix SDC`, `Fix RTL`, `Waive` and `Need more info`, and a decided
+row without the engineer name or a `YYYY-MM-DD` date (R-029). Re-run until `RESULT: PASS`.
 
 ### 12. Verify against the rules and report
 
 Check every rule ID of [rule.md](rule.md): R-007, R-009, R-011 and R-012 through the cross-check,
-R-014 through the STA scan, R-017, R-019, R-020 and R-021 through the report check and the
+R-014 through the STA scan, R-017, R-019, R-020, R-021 and R-029 through the report check and the
 scorecard, the rest by reading the report. Report to the user: the three inputs and their dates,
 the clock and crossing findings, the exceptions that hide a real path, the violations with their
-owner, the proposed patch size, and what could not be analysed.
+owner, the proposed patch size, the findings register count (engineer confirmed and `Pending`, which
+the engineer must decide before sign-off), and what could not be analysed.
 
 ## Scripts
 

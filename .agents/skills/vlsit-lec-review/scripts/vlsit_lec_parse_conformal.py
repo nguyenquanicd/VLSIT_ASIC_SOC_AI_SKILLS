@@ -73,6 +73,9 @@ def main():
         risks.append({'id': 'C-%02d' % len(risks), 'item': 'constant',
                       'severity': 'Critical' if 'scan' not in entry['text'].lower() else 'Medium',
                       'detail': 'constant on %s' % entry['object'], 'line': entry['line']})
+    # every risk starts Pending: only the named engineer decides it (rule R-041)
+    for risk in risks:
+        risk.update({'engineer_confirmation': 'Pending', 'engineer': '', 'date': ''})
     config = {'tool': 'conformal', 'setup': Path(args.setup).name, 'svf': '',
               'commands': commands, 'dont_verify': dont_verify, 'constants': constants,
               'mapping': mapping, 'black_boxes': black_boxes, 'risks': risks,

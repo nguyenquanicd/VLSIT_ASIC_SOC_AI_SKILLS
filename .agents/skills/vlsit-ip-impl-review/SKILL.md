@@ -35,10 +35,10 @@ Vietnamese (R-013).
 | `run_report.md` | what was reviewed, the approved test plan, what could not be assessed |
 
 
-> **Final report.** Write the dated file `vlsit_impl_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review impl --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. Section 2 lists every review item with its RTL location and behaviour analysis, and section 3 every potential bug with its trigger, impact and confirming test (R-030 to R-033). A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
+> **Final report.** Write the dated file `vlsit_impl_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review impl --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. Section 2 lists every review item with its RTL location and behaviour analysis, and section 3 every potential bug with its trigger, impact and confirming test (R-030 to R-033). The report carries one findings register with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, one row per finding and potential bug: the AI writes `Pending` and never fills the last three columns; only the named engineer sets `Fix RTL`, `Update document`, `Waive` or `Need more info` with a name and a `YYYY-MM-DD` date (R-034). A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
 
 
-> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
+> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. `Pending` rows of the findings register are reported, not failed, until sign-off; at sign-off `vlsit_report_check.py`, `vlsit_review_report.py check` and `metrics` run with `--require-confirmation` and fail every row still `Pending` (R-034). The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
 
 <!-- VLSIT_CHECKLIST_START -->
 ## Progress checklist
@@ -56,8 +56,8 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 8. Review the artefacts (rules: R-022, R-023)
 - [ ] 9. Propose additional tests and get approval (rules: R-024)
 - [ ] 10. Analyse and score
-- [ ] 11. Write the report and the matrix (rules: R-013, R-025)
-- [ ] 12. Verify against the rules and report (rules: R-020, R-022, R-023, R-025, R-030 to R-033, R-013, R-014)
+- [ ] 11. Write the report and the matrix (rules: R-013, R-025, R-034)
+- [ ] 12. Verify against the rules and report (rules: R-020, R-022, R-023, R-025, R-030 to R-034, R-013, R-014)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -190,15 +190,18 @@ English block and then the Vietnamese block (R-013). The matrix has one row per 
 ```
 
 It fails on a missing chapter, an unpaired language block, a finding without a locator or
-severity, a requirement missing from the matrix and a placeholder. Re-run until `RESULT: PASS`.
+severity, a requirement missing from the matrix and a placeholder. It also fails a finding or
+potential bug missing from the findings register (section 1.2 of the template), a register value
+outside `Pending`, `Fix RTL`, `Update document`, `Waive` and `Need more info`, and a decided row
+without the engineer name or a `YYYY-MM-DD` date (R-034). Re-run until `RESULT: PASS`.
 
 ### 12. Verify against the rules and report
 
-Check every rule ID of [rule.md](rule.md): R-020, R-022, R-023, R-025 and R-030 to R-033 through the script
+Check every rule ID of [rule.md](rule.md): R-020, R-022, R-023, R-025 and R-030 to R-034 through the script
 results, R-013 and R-014 through the report check, the rest by reading the report. Report to the
 user: the artefacts reviewed and their dates, the static and behaviour mismatches, the verdict,
-the number of review items with their results, the potential bugs with their severity and confidence, the five most important findings with their owner, the approved test plan and its result, and what
-could not be assessed.
+the number of review items with their results, the potential bugs with their severity and confidence, the five most important findings with their owner, the approved test plan and its result, the findings register count (engineer confirmed and
+`Pending`, which the engineer must decide before sign-off), and what could not be assessed.
 
 ## Scripts
 
@@ -214,6 +217,7 @@ could not be assessed.
 | [`scripts/vlsit_rtl_deep_check.py`](scripts/vlsit_rtl_deep_check.py) | RTL analysis: latch, missing case default, blocking assignment in always_ff, multiple drivers, reset without a synchroniser |
 | [`scripts/vlsit_review_report.py`](scripts/vlsit_review_report.py) | Final report `vlsit_impl_<date>.md`: `build` creates it, `check` verifies the review items, the potential bugs and the verdict and fix proposal of every finding |
 | [`tests/vlsit_test_review_report.py`](tests/vlsit_test_review_report.py) | After changing `vlsit_review_report.py` |
+| [`tests/vlsit_test_report_check.py`](tests/vlsit_test_report_check.py) | After changing `vlsit_report_check.py` or `vlsit_scorecard.py` (findings register) |
 
 ## Reference
 

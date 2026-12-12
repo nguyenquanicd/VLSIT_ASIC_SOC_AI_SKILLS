@@ -18,12 +18,17 @@ Checks (each line printed as PASS or FAIL with the rule ID):
   R-016  every group has a known verdict, an explanation, RTL evidence with file:line,
          at least two options, a recommendation and a risk
   R-010  the log assessment is written when the log scan found blocking or degrading lines
+  R-024  the findings register of the phase has one row per group with a proposed verdict;
+         every decided row in any phase has an allowed value, the designer name and a
+         YYYY-MM-DD date; with --require-confirmation no row of any phase is Pending
 
 On PASS the section hash is stored in lint_state.json, which allows the next
-phase to be opened when the designer submits revised RTL.
+phase to be opened when the designer submits revised RTL. The hash leaves out the
+Engineer Confirmation, Engineer, Date and Resolution cells of the findings register, so
+the designer can record a decision in a frozen section.
 
 Actions:
-  check --out DIR [--no-freeze]
+  check --out DIR [--no-freeze] [--require-confirmation]
 
 Exit codes: 0 PASS, 1 FAIL or error.
 
@@ -41,9 +46,56 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vlsit_lint_phase as P  # noqa: E402
 
 FIELDS = ["Verdict", "Explanation", "RTL evidence", "Recommendation", "Risk if left unresolved"]
+ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def check(out, freeze):
+def register_problems(sec, col, group_ids, require):
+    """Check the findings register of one phase section (rule R-024).
+
+    group_ids is the set of group IDs the register must list (None for a closed phase,
+    where only the decisions are checked). Return (problems, confirmed, pending)."""
+    header, rows = P.register_table(sec)
+    if not header:
+        return (["%s has no findings register" % col] if group_ids else []), 0, 0
+    lower = [h.lower() for h in header]
+    missing = [c for c in P.REGISTER_COLUMNS if c.lower() not in lower]
+    if missing:
+        return ["%s register has no column %s" % (col, ", ".join(missing))], 0, 0
+    ix = {c: lower.index(c.lower()) for c in P.REGISTER_COLUMNS}
+    allowed = {c.lower() for c in P.CONFIRMATIONS}
+    probs, seen, confirmed, pending = [], set(), 0, 0
+    for _j, cells in rows:
+        rid = cells[ix["ID"]].strip("` ")
+        if not rid:
+            continue
+        seen.add(rid)
+        proposed = cells[ix["Proposed verdict"]].strip("` ")
+        if group_ids is not None and not any(proposed.startswith(v) for v in P.VERDICTS):
+            probs.append("%s proposed verdict is not one of %s" % (rid, "|".join(P.VERDICTS)))
+        decision = cells[ix["Engineer Confirmation"]].strip("` ")
+        if not decision or decision.lower() == P.PENDING.lower():
+            pending += 1
+            if not decision:
+                probs.append("%s has an empty Engineer Confirmation; write %s" % (rid, P.PENDING))
+            elif require:
+                probs.append("%s is still Pending" % rid)
+            continue
+        if decision.lower() not in allowed:
+            probs.append("%s Engineer Confirmation %r is not one of %s or %s"
+                         % (rid, decision, ", ".join(P.CONFIRMATIONS), P.PENDING))
+            continue
+        confirmed += 1
+        if cells[ix["Engineer"]].strip() in ("", "-"):
+            probs.append("%s is decided without the designer name" % rid)
+        if not ISO_DATE.match(cells[ix["Date"]].strip("` ")):
+            probs.append("%s is decided without a YYYY-MM-DD date" % rid)
+    if group_ids is not None:
+        probs += ["%s is not in the register" % g for g in sorted(group_ids - seen)]
+        probs += ["the register lists %s, which is not a group of %s" % (g, col) for g in sorted(seen - group_ids)]
+    return probs, confirmed, pending
+
+
+def check(out, freeze, require=False):
     out = Path(out)
     st = P.load_state(out)
     if not st["phases"]:
@@ -64,7 +116,7 @@ def check(out, freeze):
         "differs from (the RTL changed after the run: if the designer changed it, the analysis is stale - open the next phase; the skill itself must never edit RTL)"))
     for old in st["phases"][:-1]:
         sec = P.section_text(text, old["n"])
-        ok = sec is not None and P.sha_text(sec) == old.get("section_sha")
+        ok = sec is not None and P.section_sha(sec) == old.get("section_sha")
         res("R-011", ok, "closed section %s %s" % (P.pname(old["n"]), "unchanged" if ok else "is missing or was edited after closure"))
     sec = P.section_text(text, n)
     if sec is None:
@@ -109,6 +161,15 @@ def check(out, freeze):
         if probs:
             bad.append("%s (%s)" % (head, ", ".join(probs)))
     res("R-016", not bad, "group analysis complete" if not bad else "incomplete: %s" % "; ".join(bad[:8]))
+    probs, confirmed, pending = register_problems(sec, col, {"%s-%s" % (col, g["id"]) for g in groups}, require)
+    for old in st["phases"][:-1]:
+        old_sec = P.section_text(text, old["n"])
+        if old_sec is not None:
+            more, c_old, p_old = register_problems(old_sec, P.pname(old["n"]), None, require)
+            probs += more
+            confirmed, pending = confirmed + c_old, pending + p_old
+    res("R-024", not probs, "findings register: designer confirmed %d, pending %d%s" % (
+        confirmed, pending, ("; " + "; ".join(probs[:8])) if probs else ""))
     scan = stats.get("log_scan", {})
     if scan and scan.get("verdict") != "CLEAN":
         m = re.search(r"### %s\.2 Log analysis(.*?)### %s\.3" % (col, col), sec, re.S)
@@ -118,7 +179,7 @@ def check(out, freeze):
     ok_all = all(results)
     if ok_all and freeze:
         ph["checked"] = True
-        ph["section_sha"] = P.sha_text(sec)
+        ph["section_sha"] = P.section_sha(sec)
         P.save_state(out, st)
     print("RESULT: %s (%d checks, %d failed)%s" % ("PASS" if ok_all else "FAIL", len(results), results.count(False),
           "; %s frozen, waiting for revised RTL" % col if ok_all and freeze else ""))
@@ -133,8 +194,10 @@ def main():
     c = sub.add_parser("check")
     c.add_argument("--out", required=True)
     c.add_argument("--no-freeze", action="store_true")
+    c.add_argument("--require-confirmation", action="store_true",
+                   help="fail while any register row of any phase is Pending (sign-off)")
     args = ap.parse_args()
-    return check(args.out, not args.no_freeze)
+    return check(args.out, not args.no_freeze, args.require_confirmation)
 
 
 if __name__ == "__main__":

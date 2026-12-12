@@ -50,6 +50,14 @@
 | Group | Root cause | Members | Verdict | Mechanism | Risk | Owner |
 |---|---|---|---|---|---|---|
 
+Findings register (rule R-038): one row per `F-NN`. The AI writes `Pending`; the engineer
+writes `Fix RTL`, `Fix SDC`, `Waive` or `Need more info`, the name, the date and the
+resolution (commit or waiver ID).
+
+| ID | Severity | Title | Evidence | Proposed verdict | Engineer Confirmation | Engineer | Date | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| F-01 | `<severity>` | `<one line>` | `<file:line>` | `<verdict>` | Pending | | | |
+
 ### F-01 `<group title>`
 
 - Severity: `Critical` / `High` / `Medium` / `Low`
@@ -78,4 +86,7 @@
 - every finding has a severity, an evidence line and a verdict;
 - a `fix RTL` shows the change and a short snippet when it fits, a `fix SDC` quotes the
   command, a `waive` states the risk and the invalidation condition;
-- the counts of section 1 equal the tables and `cdc_data.json`.
+- the counts of section 1 equal the tables and `cdc_data.json`;
+- every `F-NN` has one register row; the AI never fills `Engineer`, `Date` or
+  `Resolution`, and a decided row without a name and a `YYYY-MM-DD` date fails
+  `vlsit_cdc_check.py` (`--require-confirmation` also fails `Pending` rows at sign-off).

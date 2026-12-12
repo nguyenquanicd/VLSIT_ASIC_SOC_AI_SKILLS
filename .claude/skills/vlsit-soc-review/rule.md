@@ -18,7 +18,7 @@ Keywords: MUST and MUST NOT admit no waiver. SHOULD is followed by default and m
 | D. Connection review | R-018 .. R-022 | 5 |
 | E. Signal checks | R-023 .. R-026 | 4 |
 | F. Report | R-027 .. R-029 | 3 |
-| G. Delivery | R-030 .. R-035 | 6 |
+| G. Delivery | R-030 .. R-036 | 7 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## A. Foundations
@@ -209,3 +209,8 @@ MUST draw the deterministic audit sample with `vlsit_review_gate.py sample`, jud
 MUST analyse in depth at most the first ten findings of each group, aggregate the rest by root cause, and ask the user before analysing more (rule R-003).
 - Why: the deep analysis cost is linear in the findings and its value falls after the first few of a group.
 - Check: the report states how many findings were traced and how many are aggregated.
+
+### R-036 Engineer confirmation of every finding
+MUST put every finding in one findings register table with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, write `Pending` in `Engineer Confirmation` and leave `Engineer`, `Date` and `Resolution` for the named engineer, who replaces `Pending` with `Fix RTL`, `Update HAS`, `Waive` or `Need more info`; a decided row without the engineer name or a `YYYY-MM-DD` date is invalid, and sign-off requires no `Pending` row.
+- Why: the verdict of the review is a proposal, and only a named and dated engineer decision makes it an accountable sign-off.
+- Check: `vlsit_soc_check.py` reports a finding missing from the register or a decided row without name or date, and `--require-confirmation` (also on `vlsit_review_gate.py metrics`) fails every `Pending` row at sign-off.

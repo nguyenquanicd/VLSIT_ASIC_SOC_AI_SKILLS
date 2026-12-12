@@ -18,10 +18,10 @@ English and then Vietnamese. Instructions rank in this order: [rule.md](rule.md)
 then this file, then the files in `reference/`.
 
 
-> **Final report.** Write the dated file `vlsit_lec_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review lec --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
+> **Final report.** Write the dated file `vlsit_lec_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review lec --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. The report carries one findings register with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, one row per configuration risk, traced fail and other finding: the AI writes `Pending` and never fills the last three columns; only the named engineer sets `Fix setup`, `Fix RTL`, `Waive` or `Need more info` with a name and a `YYYY-MM-DD` date (R-041). A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
 
 
-> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
+> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. `Pending` rows of the findings register are reported, not failed, until sign-off; at sign-off `vlsit_lec_check.py`, `vlsit_review_report.py check` and `metrics` run with `--require-confirmation` and fail every row still `Pending` (R-041). The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
 
 <!-- VLSIT_CHECKLIST_START -->
 ## Progress checklist
@@ -38,9 +38,9 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 8. Trace the first five fails (rules: R-025)
 - [ ] 9. Prove or disprove each cone (rules: R-026)
 - [ ] 10. Draw the cones (rules: R-030)
-- [ ] 11. Write the report (rules: R-029, R-005, R-019, R-031)
+- [ ] 11. Write the report (rules: R-029, R-005, R-019, R-031, R-041)
 - [ ] 12. Ask before the next batch (rules: R-003, R-028)
-- [ ] 13. Verify, clean up and report (rules: R-034, R-035, R-036)
+- [ ] 13. Verify, clean up and report (rules: R-034, R-035, R-041, R-036)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -147,7 +147,10 @@ Write `<out>/LEC_REVIEW_<design>.md` with the five sections of
 [reference/vlsit_report_template.md](reference/vlsit_report_template.md): environment,
 configuration risks, logs, the five fails, and the summary with actions (rule R-029).
 Every section is English and then Vietnamese (rule R-005), every finding has a severity
-(rule R-019) and the counts agree with `lec_data.json` (rule R-031).
+(rule R-019) and the counts agree with `lec_data.json` (rule R-031). Section 5 carries the
+findings register: one row per configuration risk, traced fail and other finding, with
+`Engineer Confirmation` set to `Pending` and the `Engineer`, `Date` and `Resolution` columns
+left for the engineer (rule R-041).
 
 ### 12. Ask before the next batch
 
@@ -162,13 +165,16 @@ answer in the report.
 ```
 
 It checks the five sections and their two language blocks, the severities, the counts,
-the citations, the cone figures and the four artefact families (rule R-034, rule R-035).
+the citations, the cone figures and the four artefact families (rule R-034, rule R-035),
+and the findings register: a missing row, a value outside `Pending`, `Fix setup`, `Fix RTL`,
+`Waive` and `Need more info`, or a decided row without the engineer name or a `YYYY-MM-DD`
+date fails (rule R-041). Add `--require-confirmation` at sign-off to fail every row still `Pending`.
 Fix every `ERROR` and re-run to `PASS`; judge every `WARN`.
 
 Then delete the work folder (rule R-036), confirm the hashes are unchanged, and report
 the inputs, the counts, the check result, the artefacts, the severity distribution, the
-five traced fails with their status, what was not analysed and why, and the question of
-step 12.
+five traced fails with their status, the findings register count (engineer confirmed and
+`Pending`), what was not analysed and why, and the question of step 12.
 
 ## Reference
 
@@ -191,4 +197,5 @@ step 12.
 | `scripts/vlsit_lec_trace.py` | Step 8: the cone of the first five fails on both sides |
 | `scripts/vlsit_lec_equiv.py` | Step 9: structural and truth-table equivalence per cone |
 | `scripts/vlsit_lec_svg.py` | Step 10: one SVG cone per traced fail |
-| `scripts/vlsit_lec_check.py` | Step 13: sections, language blocks, severities, counts, figures |
+| `scripts/vlsit_lec_check.py` | Step 13: sections, language blocks, severities, counts, figures, findings register |
+| `tests/vlsit_test_lec_check.py` | After changing `vlsit_lec_check.py` (findings register) |

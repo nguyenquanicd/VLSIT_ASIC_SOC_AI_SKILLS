@@ -22,8 +22,10 @@ FINDINGS = []
 
 
 def add(severity, rule, file, line, message, fix):
+    # engineer_confirmation stays Pending: only the named engineer decides (gate policy section 8)
     FINDINGS.append({'severity': severity, 'rule': rule, 'file': file, 'line': line,
-                     'message': message, 'fix': fix})
+                     'message': message, 'fix': fix,
+                     'engineer_confirmation': 'Pending', 'engineer': '', 'date': ''})
 
 
 def check_file(path):

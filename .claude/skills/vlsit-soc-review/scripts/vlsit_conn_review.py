@@ -53,6 +53,9 @@ def main():
                              'net': net['name'], 'severity': 'Low',
                              'detail': 'at least one port has no role in the dictionary or the HAS',
                              'inferred': True})
+    for finding in findings:
+        # the engineer decision (gate policy section 8): Pending until a named engineer decides
+        finding.update({'engineer_confirmation': 'Pending', 'engineer': '', 'date': ''})
     document_out = {'schema': 'vlsit-soc-connections/1', 'findings': findings,
                     'counts': {'nets': len(document['nets']), 'findings': len(findings),
                                'inferred': sum(1 for f in findings if f['inferred'])}}

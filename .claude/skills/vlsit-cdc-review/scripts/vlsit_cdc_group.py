@@ -10,7 +10,8 @@
 Purpose : the raw count overstates the work; one path reported in three sections is one
           fix, and one missing synchroniser is one fix for every path it affects.
 Usage   : vlsit_cdc_group.py violations_waived.json --out groups.json
-Output  : the JSON file and the group table.
+Output  : the JSON file and the group table. Every group starts with
+          engineer_confirmation 'Pending' and an empty engineer and date.
 Exit    : 0 success, 1 error.
 """
 import argparse
@@ -61,7 +62,9 @@ def main():
                  'sections': sections,
                  'waived': len(waived), 'active': len(members) - len(waived),
                  'verdict': verdict, 'mechanism': '', 'risk': '', 'invalidation': '',
-                 'owner': '', 'sdc_command': ''}
+                 'owner': '', 'sdc_command': '',
+                 # the engineer decision (gate policy section 8): Pending until a named engineer decides
+                 'engineer_confirmation': 'Pending', 'engineer': '', 'date': ''}
         groups.append(group)
     family_count = {}
     for group in groups:

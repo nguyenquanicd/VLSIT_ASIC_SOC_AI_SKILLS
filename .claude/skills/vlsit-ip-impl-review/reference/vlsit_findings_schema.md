@@ -23,7 +23,11 @@ The machine-readable half of an implementation review: `findings.json` for the f
       "title": "Port width differs from the specification",
       "detail": "The specification declares i_tlul_d_sink as PARA_D_SINK_W wide; the RTL declares 1 bit.",
       "owner": "RTL",
-      "action": "Drive the width from the parameter or remove the parameter."
+      "action": "Drive the width from the parameter or remove the parameter.",
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
     }
   ]
 }
@@ -40,6 +44,15 @@ The machine-readable half of an implementation review: `findings.json` for the f
 | `detail` | yes | the evidence and the consequence |
 | `owner` | yes | `RTL`, `specification`, `verification`, `SDC/timing`, `synthesis environment`, `unknown` |
 | `action` | no | the concrete change proposed |
+| `engineer_confirmation` | yes | `Pending`, written by the reviewer; only the named engineer replaces it with `Fix RTL`, `Update document`, `Waive` or `Need more info` (R-034) |
+| `engineer` | when decided | the name of the engineer who decided; empty while `Pending` |
+| `date` | when decided | the decision date as `YYYY-MM-DD`; empty while `Pending` |
+| `resolution` | no | the commit, document revision or waiver ID that closes the finding; for `Need more info`, the question |
+
+`vlsit_report_check.py` copies these four fields from the findings register of the report
+(columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`,
+`Engineer`, `Date`, `Resolution`). A decided finding without the engineer name or an ISO date
+fails the check, and `--require-confirmation` fails every finding still `Pending` at sign-off.
 
 ## matrix.csv
 

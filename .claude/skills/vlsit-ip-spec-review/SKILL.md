@@ -32,10 +32,10 @@ and technical, English first and then Vietnamese (R-013).
 The report skeleton, the scorecard schema and the criterion for every area ship with the skill.
 
 
-> **Final report.** Write the dated file `vlsit_spec_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review spec --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. Section 2 lists every review item with its behaviour walk-through, and section 3 every potential bug with its trigger, impact and confirming question or test (R-023 to R-026). A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
+> **Final report.** Write the dated file `vlsit_spec_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review spec --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. Section 2 lists every review item with its behaviour walk-through, and section 3 every potential bug with its trigger, impact and confirming question or test (R-023 to R-026). The report carries one findings register with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, one row per finding and potential bug: the AI writes `Pending` and never fills the last three columns; only the named engineer sets `Update specification`, `Fix RTL`, `Waive` or `Need more info` with a name and a `YYYY-MM-DD` date (R-027). A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
 
 
-> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
+> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. `Pending` rows of the findings register are reported, not failed, until sign-off; at sign-off `vlsit_report_check.py`, `vlsit_review_report.py check` and `metrics` run with `--require-confirmation` and fail every row still `Pending` (R-027). The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
 
 <!-- VLSIT_CHECKLIST_START -->
 ## Progress checklist
@@ -52,8 +52,8 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 8. Review the technical areas (rules: R-002)
 - [ ] 8b. Review item by item and hunt potential bugs (rules: R-023, R-024, R-025)
 - [ ] 9. Score
-- [ ] 10. Write the report and check it (rules: R-013, F-001, F-002)
-- [ ] 11. Verify against the rules and report (rules: R-002, R-003, R-012, R-013, R-014, R-023 to R-026)
+- [ ] 10. Write the report and check it (rules: R-013, F-001, F-002, R-027)
+- [ ] 11. Verify against the rules and report (rules: R-002, R-003, R-012, R-013, R-014, R-023 to R-027)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -172,16 +172,21 @@ English block, then the Vietnamese block, for every chapter (R-013). Keep findin
 ```
 
 It fails on a missing chapter, an unpaired language block, a finding without a locator or a
-severity, an unlabelled statement and a leftover placeholder. Fix and re-run until it prints
-`RESULT: PASS`. The same run writes `findings.json`, the machine-readable form of the findings.
+severity, an unlabelled statement and a leftover placeholder. It also fails a finding or
+potential bug missing from the findings register (section 1.2 of the template), a register value
+outside `Pending`, `Update specification`, `Fix RTL`, `Waive` and `Need more info`, and a decided
+row without the engineer name or a `YYYY-MM-DD` date (R-027). Fix and re-run until it prints
+`RESULT: PASS`. The same run writes `findings.json`, the machine-readable form of the findings,
+with `engineer_confirmation`, `engineer` and `date` copied from the register.
 
 ### 11. Verify against the rules and report
 
 Check every rule ID of [rule.md](rule.md): R-002, R-003, R-012, R-013 and R-014 through the two
-script results, R-023 to R-026 through `vlsit_review_report.py check`, the rest by reading the report. Then report to the user, in their language: the
+script results, R-023 to R-027 through `vlsit_review_report.py check`, the rest by reading the report. Then report to the user, in their language: the
 input reviewed, the confirmed review list, the verdict and the score, the number of review items with their results, the potential bugs
 with their severity and confidence, the five most important
-findings, what could not be assessed and why, and where the files are.
+findings, the findings register count (engineer confirmed and `Pending`, which the engineer
+must decide before sign-off), what could not be assessed and why, and where the files are.
 
 ## Scripts
 
@@ -193,6 +198,7 @@ findings, what could not be assessed and why, and where the files are.
 | [`scripts/vlsit_report_check.py`](scripts/vlsit_report_check.py) | Step 10 and after any edit of the report |
 | [`scripts/vlsit_review_report.py`](scripts/vlsit_review_report.py) | Final report `vlsit_spec_<date>.md`: `build` creates it, `check` verifies the review items, the potential bugs and the verdict and fix proposal of every finding |
 | [`tests/vlsit_test_review_report.py`](tests/vlsit_test_review_report.py) | After changing `vlsit_review_report.py` |
+| [`tests/vlsit_test_report_check.py`](tests/vlsit_test_report_check.py) | After changing `vlsit_report_check.py` or `vlsit_scorecard.py` (findings register) |
 
 ## Reference
 

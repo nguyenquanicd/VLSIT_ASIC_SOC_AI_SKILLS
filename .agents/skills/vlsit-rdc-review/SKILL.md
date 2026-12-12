@@ -18,10 +18,10 @@ deliverable is written in scientific and engineering English. Instructions rank 
 order: [rule.md](rule.md) first, then this file, then the files in `reference/`.
 
 
-> **Final report.** Write the dated file `vlsit_rdc_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review rdc --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
+> **Final report.** Write the dated file `vlsit_rdc_<YYYY-MM-DD>.md`; `vlsit_review_report.py build --review rdc --date <YYYY-MM-DD> --out <out>` creates it and `vlsit_review_report.py check <file>` verifies it. Every finding carries an assessment, a verdict (`waive`, `fix`, `none`) and, for a `fix`, the RTL change and the reason it works. Every finding is also a row of the findings register, whose `Engineer Confirmation` the AI writes as `Pending` and only the named engineer decides (`Fix RTL`, `Fix SDC`, `Waive`, `Need more info`) with the name and the date (rule R-037); at sign-off `check` runs with `--require-confirmation`. A script that needs a change during a run is updated in the skill and mirrored at once, so the next run reuses it.
 
 
-> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
+> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. Every finding stays `Pending` until a named engineer decides it; at sign-off run `metrics` with `--require-confirmation`, which fails while any finding is `Pending`. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
 
 <!-- VLSIT_CHECKLIST_START -->
 ## Progress checklist
@@ -39,8 +39,8 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 9. Group by root cause (rules: R-021)
 - [ ] 10. Classify the mechanism (rules: R-017, R-019)
 - [ ] 11. Draw one figure per mechanism (rules: R-018)
-- [ ] 12. Write the report (rules: R-026, R-028, R-023, R-025)
-- [ ] 13. Verify, clean up and report (rules: R-031, R-032)
+- [ ] 12. Write the report (rules: R-026, R-028, R-023, R-025, R-037)
+- [ ] 13. Verify, clean up and report (rules: R-031, R-032, R-037)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -169,7 +169,9 @@ Write `<out>/RDC_REVIEW_<design>.md` with the nine sections of
 reset domains, crossings, mechanisms, tool violation summary, groups, verdicts, SDC
 gaps, and the open questions (rule R-026 to rule R-028). Every verdict carries its
 evidence and its risk (rule R-023 to rule R-025), and the summary counts must match the
-tables and `rdc_data.json`.
+tables and `rdc_data.json`. Section 7 holds the findings register: one row per group with
+`Engineer Confirmation` written as `Pending` and the `Engineer`, `Date` and `Resolution`
+cells left empty for the engineer (rule R-037).
 
 ### 13. Verify, clean up and report
 
@@ -178,8 +180,10 @@ tables and `rdc_data.json`.
 ```
 
 It checks the nine sections, the counts, the citations against the RTL and the SDC, the
-figure links, the four artefact families and the four-verdict rule (rule R-031,
-rule R-032). Fix every `ERROR` and re-run to `PASS`; judge every `WARN`.
+figure links, the four artefact families, the four-verdict rule and the findings
+register (rule R-031, rule R-032, rule R-037). Fix every `ERROR` and re-run to `PASS`;
+judge every `WARN`. At sign-off, after the engineer has decided every row, run it again
+with `--require-confirmation`.
 
 Then delete the work folder, confirm the input hashes are unchanged, and report the
 inputs, the counts, the check result, the artefacts, the verdict distribution, what was
@@ -210,4 +214,6 @@ not analysed and why, and every question still open.
 | `scripts/vlsit_rdc_group.py` | Step 9: groups by root cause |
 | `scripts/vlsit_rdc_mechanism.py` | Step 10: mechanism per crossing |
 | `scripts/vlsit_rdc_svg.py` | Step 11: one SVG per mechanism |
-| `scripts/vlsit_rdc_check.py` | Step 13: sections, counts, citations, figures, verdicts |
+| `scripts/vlsit_rdc_check.py` | Step 13: sections, counts, citations, figures, verdicts, findings register |
+
+`tests/vlsit_test_rdc_check.py` checks the findings register rules of `vlsit_rdc_check.py` on a minimal report; run it after changing that script.

@@ -8,11 +8,16 @@
 """Compute the score and the verdict of an IP specification review.
 
 Usage:
-    vlsit_scorecard.py scorecard.json [--out scorecard.md]
+    vlsit_scorecard.py scorecard.json [--out scorecard.md] [--require-confirmation]
+
+A finding may carry engineer_confirmation (default Pending), engineer and date.
+A decided finding needs the engineer name and a YYYY-MM-DD date;
+--require-confirmation also fails every finding still Pending (sign-off).
 """
 
 import argparse
 import json
+import re
 import sys
 
 AREAS = {
@@ -36,6 +41,10 @@ AREAS = {
     "market_position": 1.0,
 }
 SEVERITIES = ("Blocker", "Major", "Minor", "Observation")
+# Engineer decision on each finding (gate policy section 8); the AI writes Pending.
+PENDING = "Pending"
+CONFIRMATIONS = ("Fix RTL", "Update document", "Waive", "Need more info")
+ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def load(path):
@@ -57,6 +66,8 @@ def main():
     parser = argparse.ArgumentParser(description="Score an IP specification review.")
     parser.add_argument("scorecard", help="the scorecard JSON")
     parser.add_argument("--out", help="write the Markdown table to this file")
+    parser.add_argument("--require-confirmation", action="store_true",
+                        help="fail while any finding is still Pending (sign-off)")
     args = parser.parse_args()
 
     try:
@@ -99,6 +110,7 @@ def main():
 
     findings = data.get("findings", [])
     has_blocker = False
+    pending = 0
     for finding in findings:
         for field in ("id", "area", "severity", "label", "locator", "title"):
             if not str(finding.get(field, "")).strip():
@@ -109,6 +121,19 @@ def main():
             has_blocker = True
         if finding.get("label") not in ("FACT", "INFERENCE"):
             errors.append("finding %s has label %r" % (finding.get("id", "?"), finding.get("label")))
+        decision = str(finding.get("engineer_confirmation") or PENDING).strip()
+        if decision.lower() == PENDING.lower():
+            pending += 1
+            if args.require_confirmation:
+                errors.append("finding %s is still waiting for the engineer decision" % finding.get("id", "?"))
+        elif decision not in CONFIRMATIONS:
+            errors.append("finding %s has engineer_confirmation %r, expected %s or %s"
+                          % (finding.get("id", "?"), decision, ", ".join(CONFIRMATIONS), PENDING))
+        else:
+            if not str(finding.get("engineer", "")).strip():
+                errors.append("finding %s is decided (%s) without the engineer name" % (finding.get("id", "?"), decision))
+            if not ISO_DATE.match(str(finding.get("date", "")).strip()):
+                errors.append("finding %s is decided (%s) without a YYYY-MM-DD date" % (finding.get("id", "?"), decision))
 
     weighted = round(total_score / total_weight, 2) if total_weight else 0.0
     verdict = verdict_of(weighted, has_blocker)
@@ -132,6 +157,8 @@ def main():
         with open(args.out, "w", encoding="utf-8") as handle:
             handle.write(table + "\n")
 
+    print("CONFIRMATION  %d finding(s), engineer confirmed %d, pending %d"
+          % (len(findings), len(findings) - pending, pending))
     print("RESULT: %s (weighted %.2f, verdict %s, %d errors, %d warnings)"
           % ("PASS" if not errors else "FAIL", weighted, verdict, len(errors), len(warnings)))
     return 0 if not errors else 2

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ---------------------------------------------------------------------------
 # File     : vlsit_dv_spec_check.py
-# Function : check a design verification specification against the template and rules R-248, R-249, R-290 to R-296
+# Function : check a design verification specification against the template and rules R-248, R-249, R-290 to R-305
 # Author   : VLSI Technology
 # GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 # ---------------------------------------------------------------------------
@@ -16,7 +16,13 @@ Checks : the document control table and the evidence paragraph (R-290); every se
          qualification and the pass rule (R-294); for the as-built issue, the inventory,
          results, coverage, gaps and recommendations with their sources (R-295); the
          environment and testbench structure figures, the legend, the diagram source, an internal
-         diagram entry per component and the component names in the diagram sources (R-296).
+         diagram entry per component and the component names in the diagram sources (R-296);
+         the superseded-documents table (R-297); the DUT boundary and the signal-level
+         interface table (R-298); the independent build flow without scratch or personal
+         paths (R-299); the testcase structure, seed and self-checking policy (R-300); the
+         bind-able checker table with hit counting and the unexercised-checker rule (R-301);
+         the scoreboard table (R-302); the coverage strategy (R-303); the regression tiers
+         and branches (R-304); the generated traceability table (R-305).
 Output : one ERROR or WARN line per problem, then RESULT: PASS or FAIL.
 Exit   : 0 pass, 1 fail, 2 usage error.
 It checks the structure and the completeness, not the truth of the content: the human
@@ -28,14 +34,14 @@ import sys
 from pathlib import Path
 
 SECTIONS = [
-    ('1', 'Introduction', ['1.1', '1.2', '1.3', '1.4']),
-    ('2', 'Verification strategy', ['2.1', '2.2', '2.3', '2.4', '2.5']),
+    ('1', 'Introduction', ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6']),
+    ('2', 'Verification strategy', ['2.1', '2.2', '2.3', '2.4', '2.5', '2.6']),
     ('3', 'Environment options', ['3.1', '3.2', '3.3', '3.4']),
-    ('4', 'Environment architecture', ['4.1', '4.2', '4.3', '4.4', '4.5']),
+    ('4', 'Environment architecture', ['4.1', '4.2', '4.3', '4.4', '4.5', '4.6', '4.7']),
     ('5', 'Component description', []),
-    ('6', 'Methodology', ['6.1', '6.2']),
-    ('7', 'How to write a test', ['7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7']),
-    ('8', 'How correctness is ensured', ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.7']),
+    ('6', 'Methodology', ['6.1', '6.2', '6.3', '6.4']),
+    ('7', 'How to write a test', ['7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '7.8']),
+    ('8', 'How correctness is ensured', ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.7', '8.8', '8.9']),
     ('9', 'Test inventory', []),
     ('10', 'Results', []),
     ('11', 'Coverage and assertion status', []),
@@ -48,6 +54,9 @@ PLACEHOLDER = re.compile(r'<[A-Za-z][^<>\n]*>')
 CODE_PLACEHOLDER = re.compile(r'<[a-z][a-z ,./:()\'"-]{8,}>')
 SOURCE_REF = re.compile(r'[\w./-]+\.(?:log|json|csv|txt|sv|svh|v|py|md|xml|yaml|dat)\b|`[^`]+:\d+')
 NOT_RUN = re.compile(r'not run', re.I)
+# a path that ties the build to one machine, one user or a scratch area (R-299)
+LOCAL_PATH = re.compile(r'(?:\b[A-Za-z]:[\\/]|(?:^|[\s"\'=])/(?:tmp|home|Users|scratch)/|~/|\$HOME\b|%USERPROFILE%'
+                        r'|\bAppData\b|\bscratch(?:pad)?\b|[\\/]tmp[\\/])', re.I)
 
 
 class Report:
@@ -312,6 +321,101 @@ def check_results(text, issue, rep):
         rep.warn('R-295', 'every test of section 9 is "not run" in the as-built issue')
 
 
+def tables(body):
+    """Every Markdown table of `body` as (header, rows), in order."""
+    out, header, rows = [], None, []
+    for line in (body or '').splitlines() + ['']:
+        if line.strip().startswith('|'):
+            cells = [c.strip() for c in line.strip().strip('|').split('|')]
+            if header is None:
+                header = cells
+            elif not all(re.fullmatch(r':?-{3,}:?', c) for c in cells):
+                rows.append(cells + [''] * (len(header) - len(cells)))
+        elif header is not None:
+            out.append((header, rows))
+            header, rows = None, []
+    return out
+
+
+def column(header, rows, word):
+    """Cells of the first column whose header contains `word` (case-insensitive), or None."""
+    for i, name in enumerate(header):
+        if word.lower() in name.lower():
+            return [row[i] if i < len(row) else '' for row in rows]
+    return None
+
+
+def require_columns(rule, where, body, words, rep, index=0):
+    found = tables(body)
+    if len(found) <= index or not found[index][1]:
+        rep.error(rule, '%s has no table row' % where)
+        return None
+    header, rows = found[index]
+    for word in words:
+        cells = column(header, rows, word)
+        if cells is None:
+            rep.error(rule, '%s has no %r column' % (where, word))
+            continue
+        for row, cell in zip(rows, cells):
+            if empty(cell):
+                rep.error(rule, '%s row %r has no %s' % (where, row[0][:40], word))
+    return header, rows
+
+
+def check_environment_contract(text, rep):
+    """R-297 to R-305: the sections that make the specification one complete, reusable description."""
+    sup = table_rows(find_section(text, '1.6', 3))
+    if not sup:
+        rep.warn('R-297', 'the superseded-documents table of 1.6 has no row; write "None" when there is no earlier document')
+    require_columns('R-298', 'the DUT boundary table of 1.5', find_section(text, '1.5', 3), ['Value'], rep)
+    require_columns('R-298', 'the interface table of 4.6', find_section(text, '4.6', 3),
+                    ['Signals', 'Direction', 'Clock', 'Reset'], rep)
+
+    build = find_section(text, '4.7', 3) or ''
+    if require_columns('R-299', 'the build table of 4.7', build, ['Filelist', 'Command'], rep):
+        for lineno, line in enumerate(strip_code(build).splitlines(), 1):
+            hit = LOCAL_PATH.search(line)
+            if hit and line.strip().startswith('|'):
+                rep.error('R-299', 'section 4.7 ties the build to a local, personal or scratch path: %r'
+                          % line.strip()[:70])
+
+    tc = (find_section(text, '7.8', 3) or '').lower()
+    for word, what in (('seed', 'the seed policy'), ('replay', 'how to replay a seed'),
+                       ('self-check', 'the self-checking rule')):
+        if word not in tc:
+            rep.error('R-300', 'section 7.8 does not state %s' % what)
+
+    chk = find_section(text, '8.8', 3) or ''
+    require_columns('R-301', 'the checker table of 8.8', chk, ['Bind', 'Requirement', 'Hit count'], rep)
+    if 'unexercised' not in chk.lower():
+        rep.error('R-301', 'section 8.8 does not state what happens to an unexercised assertion or checker')
+
+    require_columns('R-302', 'the scoreboard table of 8.9', find_section(text, '8.9', 3),
+                    ['Matching', 'End-of-test'], rep)
+
+    cov = find_section(text, '6.3', 3) or ''
+    require_columns('R-303', 'the coverage metric table of 6.3', cov, ['Target'], rep)
+    for label in ('Merge:', 'Exclusions', 'Fast closure:'):
+        found = re.search(r'^\s*-\s*%s[^\n]*' % re.escape(label), cov, re.M)
+        if not found or len(found.group(0).strip()) < len(label) + 12:
+            rep.error('R-303', 'section 6.3 does not describe %r' % label.rstrip(':'))
+
+    reg = find_section(text, '6.4', 3) or ''
+    require_columns('R-304', 'the regression tier table of 6.4', reg, ['Seeds', 'budget'], rep)
+    branches = require_columns('R-304', 'the branch table of 6.4', reg, ['Applies'], rep, index=1)
+    if branches:
+        names = ' '.join(row[0] for row in branches[1]).lower()
+        for name in ('rtl', 'netlist', 'metastab'):
+            if name not in names:
+                rep.error('R-304', 'the branch table of 6.4 has no %s branch row (write "no" and the reason when it does not apply)'
+                          % name)
+
+    trace = find_section(text, '2.6', 3) or ''
+    if '```' not in trace:
+        rep.error('R-305', 'section 2.6 gives no command that generates the traceability table')
+    require_columns('R-305', 'the traceability table of 2.6', trace, ['Testcases', 'Checks'], rep)
+
+
 def check_evidence(text, path, rep):
     refs = len(re.findall(r'`[^`\n]+:\d+(?:-\d+)?`|[\w./-]+\.\w+:\d+', text))
     if refs == 0:
@@ -344,6 +448,7 @@ def main(argv=None):
     check_test_writing(text, rep)
     check_correctness(text, rep)
     check_results(text, args.issue, rep)
+    check_environment_contract(text, rep)
     check_evidence(text, path, rep)
     for line in rep.errors + rep.warnings:
         print(line)

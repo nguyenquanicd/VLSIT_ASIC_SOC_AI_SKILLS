@@ -20,7 +20,7 @@
 
 - **Required / Bắt buộc:** RTL source directory and SDC file. / Thư mục RTL và file SDC.
 - **Optional / Tùy chọn:** CDC tool report, waiver, specification, and reference documents. / Báo cáo CDC, waiver, specification và tài liệu tham chiếu.
-- **Output / Đầu ra:** dated `vlsit_cdc_<date>.md` report with evidence, severity, verdict (`fix RTL`, `fix SDC`, `waive`, or `not CDC`), and a justified change for fixable findings. / Báo cáo ngày có evidence, severity, verdict và thay đổi kèm lý do.
+- **Output / Đầu ra:** dated `vlsit_cdc_<date>.md` report with evidence, severity, verdict (`fix RTL`, `fix SDC`, `waive`, or `not CDC`), and a justified change for fixable findings, plus a findings register where the engineer confirms each finding (`Engineer Confirmation`, `Engineer`, `Date`, `Resolution`; the AI writes `Pending`). / Báo cáo ngày có evidence, severity, verdict và thay đổi kèm lý do, kèm bảng findings register để kỹ sư xác nhận từng finding (AI ghi `Pending`).
 
 ## Use / Cách gọi
 

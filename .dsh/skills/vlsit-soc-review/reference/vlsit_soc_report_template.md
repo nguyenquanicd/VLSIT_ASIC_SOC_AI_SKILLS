@@ -72,6 +72,14 @@
 
 ## 8. Findings and fixes
 
+Findings register (rule R-036): one row per `F-NN`. The AI writes `Pending`; the engineer
+writes `Fix RTL`, `Update HAS`, `Waive` or `Need more info`, the name, the date and the
+resolution (commit or HAS revision).
+
+| ID | Severity | Title | Evidence | Proposed verdict | Engineer Confirmation | Engineer | Date | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| F-01 | `<severity>` | `<one line>` | `<file:line>` | `<verdict>` | Pending | | | |
+
 ### F-01 `<title>`
 
 - Severity: `Critical` / `High` / `Medium` / `Low`
@@ -99,4 +107,7 @@
 
 - a role and a map entry carry the evidence they come from;
 - an `inferred` finding says which source it lacks and is counted in section 1;
-- a `fix RTL` shows the change and a short snippet when it fits.
+- a `fix RTL` shows the change and a short snippet when it fits;
+- every `F-NN` has one register row; the AI never fills `Engineer`, `Date` or
+  `Resolution`, and a decided row without a name and a `YYYY-MM-DD` date fails
+  `vlsit_soc_check.py` (`--require-confirmation` also fails `Pending` rows at sign-off).

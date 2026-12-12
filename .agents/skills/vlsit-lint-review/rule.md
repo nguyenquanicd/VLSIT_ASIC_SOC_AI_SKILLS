@@ -13,7 +13,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | B. Running the tool | R-006 .. R-010 | 5 |
 | C. Phases | R-011 .. R-013 | 3 |
 | D. Analysis | R-014 .. R-021 | 8 |
-| E. Delivery | R-022 .. R-023 | 2 |
+| E. Delivery | R-022 .. R-024 | 3 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## A. Foundations
@@ -140,3 +140,8 @@ MUST run `vlsit_lint_check.py check` until the result is PASS before the phase i
 MUST end each phase by telling the user the report path, the counts and the trend, the groups to fix first, the open questions, and that the next phase starts when the designer submits revised RTL.
 - Why: the designer needs to know what to do next and that the review continues from the same report.
 - Check: manual - the final message of the phase has these items.
+
+### R-024 Engineer confirmation of every group
+MUST put every violation group of a phase in the findings register table of section `.5` with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, write `Pending` in `Engineer Confirmation` and leave `Engineer`, `Date` and `Resolution` for the named designer, who replaces `Pending` with `Fix RTL`, `Fix lint setup`, `Waive` or `Need more info`; a decided row without the designer name or a `YYYY-MM-DD` date is invalid, and sign-off requires no `Pending` row in any phase.
+- Why: the handling options are proposals, and only a named and dated designer decision records which option was taken and by whom.
+- Check: `vlsit_lint_check.py check` reports a group missing from the register or a decided row without name or date, and `--require-confirmation` fails every `Pending` row at sign-off.

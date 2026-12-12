@@ -1,6 +1,6 @@
 # Lint analysis guide
 
-Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-016 to R-020). Read it at step 8, before writing the analysis of a group.
+Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-016 to R-020, R-024). Read it at step 8, before writing the analysis of a group.
 
 ## Who does what
 
@@ -38,6 +38,19 @@ Give at least two options per group. Each states what changes, the effect and th
 - **Waive** - why the structure is safe, the condition under which the waiver stays valid (for example "while `PARA_W` stays 8"), and the waiver text in the syntax of the tool (`waive -rule ... -file ... -line ...` for SpyGlass, `/* verilator lint_off RULE */` for Verilator, and so on).
 - **Change the lint setup** - the ruleset, define, parameter, top or filelist change, and why the current setup is wrong for this design.
 - **Defer with recorded risk** - only for `style` or `intent-ok`, with the risk stated.
+
+## Findings register and the designer decision
+
+Section `.5` of each phase opens with the findings register (rule R-024): one row per group with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`. The skill fills `Proposed verdict` with the verdict and the recommended option and leaves `Engineer Confirmation` at `Pending`. The designer records which option was taken:
+
+| Option taken by the designer | `Engineer Confirmation` | `Resolution` |
+|---|---|---|
+| Fix RTL | `Fix RTL` | commit or RTL revision |
+| Change the lint setup | `Fix lint setup` | the ruleset, define, top or filelist change |
+| Waive, or defer with recorded risk | `Waive` | the waiver text or the deferral record |
+| None yet; the question of section `.6` is open | `Need more info` | the question |
+
+A decided row needs the designer name and a `YYYY-MM-DD` date. The four designer columns are left out of the frozen hash, so a decision can be written after the phase was checked or closed. `vlsit_lint_check.py check --require-confirmation` fails while any row of any phase is `Pending`; run it at lint sign-off.
 
 ## Common rule families
 

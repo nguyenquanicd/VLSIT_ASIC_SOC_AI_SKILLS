@@ -18,11 +18,14 @@ in this order: [rule.md](rule.md) first, then this file, then `reference/`.
 
 > **Final report.** Write `vlsit_cdc_<YYYY-MM-DD>.md`; every finding carries an
 > assessment, a verdict (`fix RTL`, `fix SDC`, `waive`, `not CDC`) and, for a fix, the
-> RTL change and the reason it works. A script that needs a change during a run is
-> updated in the skill and mirrored at once, so the next run reuses it.
+> RTL change and the reason it works. Every finding is also a row of the findings
+> register, whose `Engineer Confirmation` the AI writes as `Pending` and only the named
+> engineer decides (`Fix RTL`, `Fix SDC`, `Waive`, `Need more info`) with the name and the
+> date (rule R-038). A script that needs a change during a run is updated in the skill and
+> mirrored at once, so the next run reuses it.
 
 
-> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
+> **Gate.** Run `vlsit_review_gate.py metrics`, `sample` and `group` before delivery: no unwaived Critical, waivers inside budget, every finding with a verdict and the waiver fields, a deterministic audit sample of at least 10 percent, and the findings grouped by root cause. Every finding stays `Pending` until a named engineer decides it; at sign-off run `metrics` with `--require-confirmation`, which fails while any finding is `Pending`. The full policy is [reference/vlsit_gate_policy.md](reference/vlsit_gate_policy.md).
 
 <!-- VLSIT_CHECKLIST_START -->
 ## Progress checklist
@@ -39,9 +42,9 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 8. Group by root cause (rules: R-021, R-022)
 - [ ] 9. Classify the mechanism (rules: R-017, R-019)
 - [ ] 10. Draw the figures (rules: R-018)
-- [ ] 11. Write the report (rules: R-026, R-029)
+- [ ] 11. Write the report (rules: R-026, R-029, R-038)
 - [ ] 12. Assemble the data file
-- [ ] 13. Verify, clean up and report (rules: R-032, R-033, R-034)
+- [ ] 13. Verify, clean up and report (rules: R-032, R-033, R-038, R-034)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -137,7 +140,9 @@ One SVG per mechanism used (rule R-018); link each from the mechanism section.
 Write `<out>/vlsit_cdc_<YYYY-MM-DD>.md` with the eight sections of
 [reference/vlsit_cdc_report_template.md](reference/vlsit_cdc_report_template.md):
 summary, clock domains, crossings, mechanisms, tool violations, groups and verdicts,
-actions, limits (rule R-026 to rule R-029).
+actions, limits (rule R-026 to rule R-029). Section 6 holds the findings register: one row
+per `F-NN` with `Engineer Confirmation` written as `Pending` and the `Engineer`, `Date` and
+`Resolution` cells left empty for the engineer (rule R-038).
 
 ### 12. Assemble the data file
 
@@ -152,8 +157,9 @@ figures and the group verdicts; copy the waived violations to `<out>/violations.
 ```
 
 It checks the name, the eight sections, every finding's verdict and fix, the figures,
-the counts and the citations (rule R-032, rule R-033). Fix every `ERROR` and re-run to
-`PASS`. Then delete the work folder (rule R-034), confirm the hashes, and report the
+the counts, the citations and the findings register (rule R-032, rule R-033, rule R-038).
+Fix every `ERROR` and re-run to `PASS`. At sign-off, after the engineer has decided every
+row, run it again with `--require-confirmation`. Then delete the work folder (rule R-034), confirm the hashes, and report the
 inputs, the counts, the check result, the artefacts, the verdict distribution, what was
 not analysed and the open questions.
 
@@ -180,4 +186,6 @@ not analysed and the open questions.
 | `scripts/vlsit_cdc_group.py` | Step 8: groups by root cause and proposed verdicts |
 | `scripts/vlsit_cdc_mechanism.py` | Step 9: mechanism per crossing |
 | `scripts/vlsit_cdc_svg.py` | Step 10: one SVG per mechanism |
-| `scripts/vlsit_cdc_check.py` | Step 13: report name, sections, verdicts, counts, figures |
+| `scripts/vlsit_cdc_check.py` | Step 13: report name, sections, verdicts, counts, figures, findings register |
+
+`tests/vlsit_test_cdc_check.py` checks the findings register rules of `vlsit_cdc_check.py` on a minimal report; run it after changing that script.

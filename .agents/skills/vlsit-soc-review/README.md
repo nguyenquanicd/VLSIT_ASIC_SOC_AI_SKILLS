@@ -23,7 +23,7 @@
 
 - **Required / Bắt buộc:** HAS and RTL source directory. / HAS và thư mục RTL.
 - **Optional / Tùy chọn:** IP specifications, protocol standards, and waiver file. / Đặc tả IP, tiêu chuẩn protocol và file waiver.
-- **Output / Đầu ra:** dated bilingual `vlsit_soc_<date>.md` report with evidence and severity, verdict, and an RTL change with rationale for each fixable finding. / Báo cáo song ngữ theo ngày, có evidence, severity, verdict và thay đổi RTL kèm lý do.
+- **Output / Đầu ra:** dated bilingual `vlsit_soc_<date>.md` report with evidence and severity, verdict, and an RTL change with rationale for each fixable finding, plus a findings register where the engineer confirms each finding (`Engineer Confirmation`, `Engineer`, `Date`, `Resolution`; the AI writes `Pending`). / Báo cáo song ngữ theo ngày, có evidence, severity, verdict và thay đổi RTL kèm lý do, kèm bảng findings register để kỹ sư xác nhận từng finding (AI ghi `Pending`).
 
 ## Use / Cách gọi
 

@@ -31,7 +31,10 @@ depends on the prose.
       "locator": "SDC line 13-15, RTL m_vlsit_apbcdc_sync.sv:17",
       "title": "Crossing timed by datapath max_delay without a clock group",
       "detail": "The two domains are unrelated and the crossing paths use set_max_delay; every path between them must be covered by one of CDC-001..CDC-005.",
-      "action": "Verify the five crossing bundles cover every datapath and add a missing max_delay for any uncovered path."
+      "action": "Verify the five crossing bundles cover every datapath and add a missing max_delay for any uncovered path.",
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": ""
     }
   ]
 }
@@ -81,3 +84,6 @@ A `Blocker` always caps the verdict at `Conditional`, whatever the average.
 4. Every finding has `id`, `area`, `severity`, `label`, `locator` and `title`.
 5. `severity` is one of `Blocker`, `Major`, `Minor`, `Observation`.
 6. `label` is `FACT` or `INFERENCE`.
+7. `engineer_confirmation` is `Pending` (the default, written by the reviewer) or `Fix SDC`, `Fix RTL`, `Waive` or `Need more info`
+   (rule R-029); a decided finding has a non-empty `engineer` and a `date` as `YYYY-MM-DD`.
+8. With `--require-confirmation` (sign-off), no finding is still `Pending`.

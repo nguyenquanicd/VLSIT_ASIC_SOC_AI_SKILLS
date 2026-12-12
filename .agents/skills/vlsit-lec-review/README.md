@@ -21,6 +21,12 @@
 - **Optional / Tùy chọn:** SVF or guidance, library and black-box list, waiver, and specification. / SVF hoặc hướng dẫn, library và danh sách black box, waiver và specification.
 - **Output / Đầu ra:** dated bilingual `vlsit_lec_<date>.md` report with severity, verdict, configuration risks, log causes, and traced failing cones. / Báo cáo song ngữ theo ngày, có severity, verdict, rủi ro cấu hình, nguyên nhân log và cone được truy vết.
 
+## Engineer confirmation / Xác nhận của kỹ sư
+
+**EN** — Every report carries one findings register with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, one row per configuration risk, traced fail and other finding. The AI writes `Pending` and never fills the last three columns; the engineer decides each row with `Fix setup`, `Fix RTL`, `Waive` or `Need more info` and fills the name, the `YYYY-MM-DD` date and the resolution. The checkers fail a missing row and a decided row without a name or date, and with `--require-confirmation` at sign-off they fail every row still `Pending` (R-041).
+
+**VI** — Mỗi báo cáo có một bảng findings register với các cột `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` và `Resolution`, mỗi rủi ro cấu hình, điểm FAIL đã truy vết và phát hiện khác một dòng. AI ghi `Pending` và không bao giờ điền ba cột cuối; kỹ sư quyết định từng dòng bằng `Fix setup`, `Fix RTL`, `Waive` hoặc `Need more info` và điền tên, ngày `YYYY-MM-DD` và cách xử lý. Script kiểm tra báo lỗi khi thiếu dòng hoặc dòng đã quyết định mà thiếu tên hay ngày, và với `--require-confirmation` khi sign-off thì báo lỗi mọi dòng còn `Pending` (R-041).
+
 ## Use / Cách gọi
 
 Claude Code: `/vlsit-lec-review`; Codex: `$vlsit-lec-review`; or ask: *"Review this Formality/Conformal equivalence run."* / Claude Code: `/vlsit-lec-review`; Codex: `$vlsit-lec-review`; hoặc yêu cầu review một lần chạy Formality/Conformal.
