@@ -32,6 +32,8 @@ Tạo RTL SystemVerilog tổng hợp được từ specification theo mẫu ASIC
 
 **EN / VI:** ARI-05 forbids `%` and `%=` in synthesizable RTL. Choose the smallest equivalent combinational logic for the specified bounds. / Cấm `%` và `%=` trong RTL tổng hợp. Chọn mạch tổ hợp tương đương nhỏ nhất theo miền giá trị đã đặc tả.
 
+**EN / VI:** COM-13 (P37, skill rule R-107) forbids assigning one signal from several independent statements of a process, such as `if (a) x <= 0; if (b) x <= 1;`: all assignments of a signal sit in one `if` / `else if` chain or one `case` / `casez` with the priority written explicitly; `vlsit_rtl_check.py` reports it. / COM-13 (P37, rule R-107 của skill) cấm gán một tín hiệu trong nhiều phát biểu độc lập của một process, ví dụ `if (a) x <= 0; if (b) x <= 1;`: mọi phép gán của một tín hiệu nằm trong một chuỗi `if` / `else if` hoặc một `case` / `casez` với độ ưu tiên viết rõ; `vlsit_rtl_check.py` báo vi phạm này.
+
 ## Inputs and output / Đầu vào và đầu ra
 
 - Input: the specification file (template structure), an optional external rule file (the bundled VLSIT rule is the default), the output folder, the project name and the user name for the file headers; for a change request also the RTL folder. / Đầu vào: file specification (cấu trúc mẫu), file rule, thư mục output, tên project và tên người dùng cho header; với yêu cầu sửa còn cần thư mục RTL.

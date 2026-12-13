@@ -16,7 +16,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 |---|---|---:|
 | General | R-001 .. R-002 | 2 |
 | Inputs and questions | R-003 .. R-061 | 20 |
-| Writing and changing RTL | R-008 .. R-104 | 31 |
+| Writing and changing RTL | R-008 .. R-104 | 32 |
 | CSR block | R-039 .. R-087 | 21 |
 | Verification | R-012 .. R-089 | 8 |
 | Simulation testbench | R-022 .. R-106 | 20 |
@@ -248,6 +248,11 @@ MUST NOT write a `` `default_nettype `` directive, with any value (`none`, `wire
 MUST write a selection that has three or more conditional branches (an `if` followed by two or more `else if`) as a `case` or `casez` statement, never as an `if` / `else if` chain. Choose the statement with COM-03 and COM-04 of the rule file: a selection on the value of one signal is a plain `case`; a priority selection among independent conditions is a `casez` on the concatenated condition bits with `?` for the bits of lower priority, and its `default` assigns a defined value unless COM-04 allows `'x`. A chain with one or two conditions (with or without a final `else`), the reset test that opens a sequential process, and an elaboration-time `if` in a generate block are not counted.
 - Why: a `case` shows every alternative side by side and lets the synthesis frontend build one decoder, while a long `if` chain builds an unintended priority chain and hides a missing branch.
 - Check: `vlsit_rtl_check.py check` reports no R-019 finding; manual - the converted `case` keeps the priority of the original conditions and has the `default` that COM-03 requires.
+
+### R-107 One selection statement per assigned signal
+MUST assign each signal of an `always_ff` or `always_comb` inside a single selection statement (one `if` / `else if` / `else` chain or one `case` / `casez`, nesting inside its branches allowed), apart from the reset branch and the `always_comb` default at the top, never from two or more independent top-level statements of the same process (COM-13, P37 of the rule file). Write the priority explicitly, highest first, as a `casez` when there are three or more conditions (R-019), and compute a complex next value in an `always_comb` that the `always_ff` loads.
+- Why: with independent statements the priority is hidden in statement order (the last executed assignment wins), a reviewer must simulate every statement to know the next value, and a later edit that moves a statement changes the priority without anyone noticing.
+- Check: `vlsit_rtl_check.py check` reports no COM-13 finding; manual - the merged selection keeps the priority of the original statement order (the last statement first).
 
 ### R-100 Every register has a load path in every build
 MUST give every register that an `always_ff` resets an assignment outside the reset branch that exists in every parameter configuration. Concretely: (a) a register assigned only in the reset branch is not allowed; (b) a register whose every assignment outside reset sits under an elaboration-time condition (`if (PARA_X == 1 && ...)`, `if (LPARA_Y > 0)`) is not allowed, unless another assignment covers the complementary condition (`if (PARA_X != 1) reg <= '0;`); (c) a register that is only ever set to 1 outside reset (set-only) is a defect unless the specification clears it by reset alone: a pulse gets `reg <= 1'b0;` at the top of the active branch, a sticky flag gets its clear condition from the specification, and a flag that the specification clears only by reset (for example a lock bit) stays with that clause named in the report; (d) a register declared at module level and written only inside one branch of a generate `if` is also driven in the other branch (an `always_ff` that loads its reset value) or is declared inside the generate branch. The forbidden and the correct forms are in [reference/vlsit_latch_examples.md](reference/vlsit_latch_examples.md).

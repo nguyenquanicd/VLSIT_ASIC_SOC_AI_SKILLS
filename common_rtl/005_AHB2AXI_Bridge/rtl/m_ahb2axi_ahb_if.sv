@@ -114,25 +114,24 @@ module m_ahb2axi_ahb_if (
       reg_data_sent        <= 1'b0;
       reg_err_second       <= 1'b0;
     end else begin
-      if (o_data_valid & i_data_ready)
-        reg_data_sent <= 1'b1;
-
-      if (i_rsp_valid & i_rsp_err & reg_data_phase_valid & ~reg_err_second)
-        reg_err_second <= 1'b1;
-
-      if (o_rsp_ready) begin
-        reg_data_phase_valid <= 1'b0;
-        reg_data_phase_wr <= 1'b0;
-        reg_data_sent        <= 1'b0;
-        reg_err_second       <= 1'b0;
-      end
-
+      // A new accepted transfer has priority over the response that completes the old one.
       if (o_req_valid & i_req_ready) begin
         reg_data_phase_valid <= 1'b1;
-        reg_data_phase_wr <= i_ahb_hwrite;
-        reg_data_sent        <= 1'b0;
-        reg_err_second       <= 1'b0;
+        reg_data_phase_wr    <= i_ahb_hwrite;
+      end else if (o_rsp_ready) begin
+        reg_data_phase_valid <= 1'b0;
+        reg_data_phase_wr    <= 1'b0;
       end
+
+      if ((o_req_valid & i_req_ready) | o_rsp_ready)
+        reg_data_sent <= 1'b0;
+      else if (o_data_valid & i_data_ready)
+        reg_data_sent <= 1'b1;
+
+      if ((o_req_valid & i_req_ready) | o_rsp_ready)
+        reg_err_second <= 1'b0;
+      else if (i_rsp_valid & i_rsp_err & reg_data_phase_valid & ~reg_err_second)
+        reg_err_second <= 1'b1;
     end
   end
 

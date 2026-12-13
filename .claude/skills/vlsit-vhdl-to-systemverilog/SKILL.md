@@ -17,7 +17,7 @@ Precedence: `rule.md` overrides this file, and this file overrides the reference
 3. Consult the other `reference/` files as needed: they rank below `rule.md`.
 4. Prerequisite (V2S-096): locate Python first with `scripts/vlsit_find_python.ps1` on Windows or `scripts/vlsit_find_python.sh` on Linux and macOS. Use the printed executable path for subsequent script calls (examples that say `python` use it as shorthand). If no Python 3 is found, propose installing it (Windows: `winget install Python.Python.3.12`) and wait for approval.
 5. Run helpers from `scripts/` (index: [scripts/README.md](scripts/README.md)) instead of repeating manual steps.
-6. Excel or CSV input (V2S-097): analyze it with `scripts/vlsit_analyze_excel.py` (needs `openpyxl`); report any script problem and propose an update to the script.
+6. Excel or CSV input (V2S-097): analyze it with `scripts/vlsit_analyze_excel.py` (needs `openpyxl`, the approved optional package recorded in `scripts/vlsit_approved_packages.txt`); report any script problem and propose an update to the script.
 7. Apply the self-improvement rules V2S-090..096 at the end of every run.
 
 <!-- VLSIT_CHECKLIST_START -->

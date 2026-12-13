@@ -120,11 +120,11 @@ module m_ahb2axi_ctrl #(
   logic [5:0]  reg_cmd_prot;
   logic        reg_cmd_nonsec;
 
-  logic [31:0] reg_burst_addr [0:15];
-  logic [2:0]  reg_burst_size [0:15];
-  logic [2:0]  reg_burst_type [0:15];
-  logic [6:0]  reg_burst_prot [0:15];
-  logic        reg_burst_nonsec [0:15];
+  logic [31:0] reg_burst_addr [15:0];
+  logic [2:0]  reg_burst_size [15:0];
+  logic [2:0]  reg_burst_type [15:0];
+  logic [6:0]  reg_burst_prot [15:0];
+  logic        reg_burst_nonsec [15:0];
   logic [4:0]  reg_burst_count;
   logic [4:0]  reg_burst_expected;
   logic [4:0]  reg_burst_start;
@@ -676,42 +676,47 @@ module m_ahb2axi_ctrl #(
     w_axi_ar_cache = f_axi_cache(reg_cmd_prot[5:2], 1'b0);
     w_axi_ar_prot  = f_axi_prot(reg_cmd_prot[1:0], reg_cmd_nonsec);
 
-    if (reg_fsm_ctrl_current_state == ENUM_ST_RD_AR)
-      w_axi_ar_valid = 1'b1;
-
-    if ((reg_fsm_ctrl_current_state == ENUM_ST_WR_SINGLE) & ~w_wr_data_empty) begin
-      w_axi_aw_valid = ~reg_aw_done;
-      w_axi_w_valid  = reg_aw_done & ~reg_w_done;
-      w_axi_w_last   = 1'b1;
-      w_axi_aw_len   = 8'd0;
-      w_axi_aw_burst = 2'b01;
-      if (reg_burst_fallback) begin
-        w_axi_aw_addr  = reg_burst_addr[reg_burst_widx[3:0]];
-        w_axi_aw_size  = reg_burst_size[reg_burst_widx[3:0]];
-        w_axi_aw_cache = f_axi_cache(reg_burst_prot[reg_burst_widx[3:0]][5:2], 1'b1);
-        w_axi_aw_prot  = f_axi_prot(reg_burst_prot[reg_burst_widx[3:0]][1:0],
-                                    reg_burst_nonsec[reg_burst_widx[3:0]]);
-      end else begin
-        w_axi_aw_addr  = reg_cmd_addr;
-        w_axi_aw_size  = reg_cmd_size;
-        w_axi_aw_cache = f_axi_cache(reg_cmd_prot[5:2], 1'b1);
-        w_axi_aw_prot  = f_axi_prot(reg_cmd_prot[1:0], reg_cmd_nonsec);
+    // One selection per signal (COM-13): the state decides which request is driven.
+    case (reg_fsm_ctrl_current_state)
+      ENUM_ST_RD_AR: w_axi_ar_valid = 1'b1;
+      ENUM_ST_WR_SINGLE: begin
+        if (~w_wr_data_empty) begin
+          w_axi_aw_valid = ~reg_aw_done;
+          w_axi_w_valid  = reg_aw_done & ~reg_w_done;
+          w_axi_w_last   = 1'b1;
+          w_axi_aw_len   = 8'd0;
+          w_axi_aw_burst = 2'b01;
+          if (reg_burst_fallback) begin
+            w_axi_aw_addr  = reg_burst_addr[reg_burst_widx[3:0]];
+            w_axi_aw_size  = reg_burst_size[reg_burst_widx[3:0]];
+            w_axi_aw_cache = f_axi_cache(reg_burst_prot[reg_burst_widx[3:0]][5:2], 1'b1);
+            w_axi_aw_prot  = f_axi_prot(reg_burst_prot[reg_burst_widx[3:0]][1:0],
+                                        reg_burst_nonsec[reg_burst_widx[3:0]]);
+          end else begin
+            w_axi_aw_addr  = reg_cmd_addr;
+            w_axi_aw_size  = reg_cmd_size;
+            w_axi_aw_cache = f_axi_cache(reg_cmd_prot[5:2], 1'b1);
+            w_axi_aw_prot  = f_axi_prot(reg_cmd_prot[1:0], reg_cmd_nonsec);
+          end
+        end
       end
-    end
-
-    if ((reg_fsm_ctrl_current_state == ENUM_ST_WR_BURST) & ~w_wr_data_empty) begin
-      w_axi_aw_valid = ~reg_aw_done;
-      w_axi_w_valid  = reg_aw_done & ~reg_w_done;
-      w_axi_aw_addr  = reg_burst_addr[reg_burst_start[3:0]];
-      w_axi_aw_len   = $bits(w_axi_aw_len)'(w_burst_sub_len - 5'd1);
-      w_axi_aw_size  = reg_burst_size[reg_burst_start[3:0]];
-      w_axi_aw_burst = w_burst_axi_burst;
-      w_axi_aw_cache = f_axi_cache(reg_burst_prot[reg_burst_start[3:0]][5:2], 1'b1);
-      w_axi_aw_prot  = f_axi_prot(reg_burst_prot[reg_burst_start[3:0]][1:0],
-                                  reg_burst_nonsec[reg_burst_start[3:0]]);
-      w_axi_w_last   = (reg_burst_widx + 5'd1) ==
-                       (reg_burst_start + w_burst_sub_len);
-    end
+      ENUM_ST_WR_BURST: begin
+        if (~w_wr_data_empty) begin
+          w_axi_aw_valid = ~reg_aw_done;
+          w_axi_w_valid  = reg_aw_done & ~reg_w_done;
+          w_axi_aw_addr  = reg_burst_addr[reg_burst_start[3:0]];
+          w_axi_aw_len   = $bits(w_axi_aw_len)'(w_burst_sub_len - 5'd1);
+          w_axi_aw_size  = reg_burst_size[reg_burst_start[3:0]];
+          w_axi_aw_burst = w_burst_axi_burst;
+          w_axi_aw_cache = f_axi_cache(reg_burst_prot[reg_burst_start[3:0]][5:2], 1'b1);
+          w_axi_aw_prot  = f_axi_prot(reg_burst_prot[reg_burst_start[3:0]][1:0],
+                                      reg_burst_nonsec[reg_burst_start[3:0]]);
+          w_axi_w_last   = (reg_burst_widx + 5'd1) ==
+                           (reg_burst_start + w_burst_sub_len);
+        end
+      end
+      default: w_axi_ar_valid = 1'b0;
+    endcase
   end
 
   // AXI response capture uses the selected response FIFOs and accepts only matching IDs.
@@ -800,14 +805,12 @@ module m_ahb2axi_ctrl #(
         reg_data_early_ack  <= 1'b0;
       end
 
-      if (w_data_hs & reg_data_store) begin
-        if (w_early_ack_pending)
-          reg_early_rsp_valid <= 1'b1;
-      end
-      if (w_ahb_rsp_ready & reg_early_rsp_valid)
+      // A terminated burst or a consumed early response clears the flag;
+      // a new early write sets it.
+      if (w_burst_term | (w_ahb_rsp_ready & reg_early_rsp_valid))
         reg_early_rsp_valid <= 1'b0;
-      if (w_burst_term)
-        reg_early_rsp_valid <= 1'b0;
+      else if (w_data_hs & reg_data_store & w_early_ack_pending)
+        reg_early_rsp_valid <= 1'b1;
 
       case ({w_wr_data_wr_en, w_wr_data_rd_en})
         2'b10: reg_data_count <= reg_data_count + 5'd1;
@@ -815,136 +818,148 @@ module m_ahb2axi_ctrl #(
         default: reg_data_count <= reg_data_count;
       endcase
 
+      // Command fields of the address phase that starts the transfer.
       if (w_idle_cmd_start) begin
         reg_cmd_addr   <= w_idle_cmd_addr;
         reg_cmd_size   <= w_idle_cmd_size;
         reg_cmd_prot   <= w_idle_cmd_prot[5:0];
         reg_cmd_nonsec <= w_idle_cmd_nonsec;
-        reg_aw_done    <= 1'b0;
-        reg_w_done     <= 1'b0;
-        reg_burst_fallback <= 1'b0;
-        reg_burst_widx     <= '0;
-        if (w_idle_cmd_eligible & ~w_idle_cmd_err) begin
-          reg_burst_addr[0]    <= w_idle_cmd_addr;
-          reg_burst_size[0]    <= w_idle_cmd_size;
-          reg_burst_type[0]    <= w_idle_cmd_burst;
-          reg_burst_prot[0]    <= w_idle_cmd_prot;
-          reg_burst_nonsec[0]  <= w_idle_cmd_nonsec;
-          reg_burst_count      <= 5'd1;
-          reg_burst_expected   <= f_hburst_len(w_idle_cmd_burst);
-          reg_burst_start      <= '0;
-          reg_burst_widx       <= '0;
-          reg_burst_fallback   <= 1'b0;
-          reg_burst_term_seen  <= 1'b0;
-          reg_burst_err      <= 1'b0;
-        end
+        if (w_idle_cmd_eligible & ~w_idle_cmd_err)
+          reg_burst_expected <= f_hburst_len(w_idle_cmd_burst);
       end
 
+      // Burst slots: a captured beat fills the next slot, a new eligible command fills slot 0
+      // (capture and command start belong to different states).
       if (w_cap_pop) begin
         reg_burst_addr[reg_burst_count[3:0]]   <= w_cap_cmd_addr;
         reg_burst_size[reg_burst_count[3:0]]   <= w_cap_cmd_size;
         reg_burst_type[reg_burst_count[3:0]]   <= w_cap_cmd_burst;
         reg_burst_prot[reg_burst_count[3:0]]   <= w_cap_cmd_prot;
         reg_burst_nonsec[reg_burst_count[3:0]] <= w_cap_cmd_nonsec;
-        reg_burst_count <= reg_burst_count + 5'd1;
-        if ((w_cap_cmd_size != reg_burst_size[0]) |
-            (w_cap_cmd_burst != reg_burst_type[0]) |
-            (f_axi_prot(w_cap_cmd_prot[1:0], w_cap_cmd_nonsec) !=
-             f_axi_prot(reg_burst_prot[0][1:0], reg_burst_nonsec[0])) |
-            (f_axi_cache(w_cap_cmd_prot[5:2], 1'b1) !=
-             f_axi_cache(reg_burst_prot[0][5:2], 1'b1)))
-          reg_burst_fallback <= 1'b1;
+        reg_burst_count                        <= reg_burst_count + 5'd1;
+      end else if (w_idle_cmd_start & w_idle_cmd_eligible & ~w_idle_cmd_err) begin
+        reg_burst_addr[0]   <= w_idle_cmd_addr;
+        reg_burst_size[0]   <= w_idle_cmd_size;
+        reg_burst_type[0]   <= w_idle_cmd_burst;
+        reg_burst_prot[0]   <= w_idle_cmd_prot;
+        reg_burst_nonsec[0] <= w_idle_cmd_nonsec;
+        reg_burst_count     <= 5'd1;
       end
 
-      if (w_cap_stop) begin
-        reg_burst_term_seen <= 1'b1;
-        reg_burst_fallback  <= 1'b1;
-      end
-
-      if ((reg_fsm_ctrl_current_state == ENUM_ST_WR_CAPTURE) &
-          (w_fsm_ctrl_nxt_state == ENUM_ST_WR_BURST)) begin
-        reg_burst_start <= '0;
-        reg_burst_widx  <= '0;
-        reg_aw_done     <= 1'b0;
-        reg_w_done      <= 1'b0;
-      end
-      if ((reg_fsm_ctrl_current_state == ENUM_ST_WR_CAPTURE) &
-          (w_fsm_ctrl_nxt_state == ENUM_ST_WR_SINGLE)) begin
-        reg_burst_widx <= '0;
-        reg_aw_done    <= 1'b0;
-        reg_w_done     <= 1'b0;
+      // Fallback to single writes: set by a capture stop, a mismatching beat or a single-write
+      // decision; cleared by a new command.
+      if (((reg_fsm_ctrl_current_state == ENUM_ST_WR_CAPTURE) &
+           (w_fsm_ctrl_nxt_state == ENUM_ST_WR_SINGLE)) |
+          w_cap_stop | (w_cap_pop &
+              ((w_cap_cmd_size != reg_burst_size[0]) |
+               (w_cap_cmd_burst != reg_burst_type[0]) |
+               (f_axi_prot(w_cap_cmd_prot[1:0], w_cap_cmd_nonsec) !=
+                f_axi_prot(reg_burst_prot[0][1:0], reg_burst_nonsec[0])) |
+               (f_axi_cache(w_cap_cmd_prot[5:2], 1'b1) !=
+                f_axi_cache(reg_burst_prot[0][5:2], 1'b1)))))
         reg_burst_fallback <= 1'b1;
-      end
+      else if (w_idle_cmd_start)
+        reg_burst_fallback <= 1'b0;
 
-      if (reg_fsm_ctrl_current_state == ENUM_ST_WR_SINGLE) begin
-        if (w_axi_aw_hs)
-          reg_aw_done <= 1'b1;
-        if (w_axi_w_hs)
-          reg_w_done <= 1'b1;
-      end
-      if (reg_fsm_ctrl_current_state == ENUM_ST_WR_BURST) begin
-        if (w_axi_aw_hs)
-          reg_aw_done <= 1'b1;
-        if (w_axi_w_hs) begin
-          reg_burst_widx <= reg_burst_widx + 5'd1;
-          if (w_axi_w_last)
-            reg_w_done <= 1'b1;
-        end
-      end
+      if (w_cap_stop)
+        reg_burst_term_seen <= 1'b1;
+      else if (w_idle_cmd_start & w_idle_cmd_eligible & ~w_idle_cmd_err)
+        reg_burst_term_seen <= 1'b0;
 
+      // Start of the current 4 KiB segment.
+      if (w_wr_rsp_rd_en & ~(reg_fsm_ctrl_current_state == ENUM_ST_WR_B) & w_more_burst_segments)
+        reg_burst_start <= reg_burst_start + w_burst_sub_len;
+      else if (((reg_fsm_ctrl_current_state == ENUM_ST_WR_CAPTURE) &
+           (w_fsm_ctrl_nxt_state == ENUM_ST_WR_BURST)) |
+               (w_idle_cmd_start & w_idle_cmd_eligible & ~w_idle_cmd_err))
+        reg_burst_start <= '0;
+
+      // Write index, highest priority first: next segment, next beat, restart.
+      casez ({w_wr_rsp_rd_en & ~(reg_fsm_ctrl_current_state == ENUM_ST_WR_B) & w_more_burst_segments,
+              ((reg_fsm_ctrl_current_state == ENUM_ST_WR_BURST) & w_axi_w_hs) |
+              (w_wr_rsp_rd_en & (reg_fsm_ctrl_current_state == ENUM_ST_WR_B) & reg_burst_fallback & w_more_fallback_beats),
+              w_idle_cmd_start | ((reg_fsm_ctrl_current_state == ENUM_ST_WR_CAPTURE) &
+           (w_fsm_ctrl_nxt_state == ENUM_ST_WR_BURST)) |
+              ((reg_fsm_ctrl_current_state == ENUM_ST_WR_CAPTURE) &
+           (w_fsm_ctrl_nxt_state == ENUM_ST_WR_SINGLE))})
+        3'b1??:  reg_burst_widx <= reg_burst_start + w_burst_sub_len;
+        3'b01?:  reg_burst_widx <= reg_burst_widx + 5'd1;
+        3'b001:  reg_burst_widx <= '0;
+        default: reg_burst_widx <= reg_burst_widx;
+      endcase
+
+      // AW and W done flags: set by their handshake, cleared by the B response or a new transfer.
+      if (~w_wr_rsp_rd_en & w_axi_aw_hs &
+          ((reg_fsm_ctrl_current_state == ENUM_ST_WR_SINGLE) |
+           (reg_fsm_ctrl_current_state == ENUM_ST_WR_BURST)))
+        reg_aw_done <= 1'b1;
+      else if (w_wr_rsp_rd_en | w_idle_cmd_start | ((reg_fsm_ctrl_current_state == ENUM_ST_WR_CAPTURE) &
+           (w_fsm_ctrl_nxt_state == ENUM_ST_WR_BURST)) |
+               ((reg_fsm_ctrl_current_state == ENUM_ST_WR_CAPTURE) &
+           (w_fsm_ctrl_nxt_state == ENUM_ST_WR_SINGLE)))
+        reg_aw_done <= 1'b0;
+
+      if (~w_wr_rsp_rd_en & w_axi_w_hs &
+          ((reg_fsm_ctrl_current_state == ENUM_ST_WR_SINGLE) |
+           ((reg_fsm_ctrl_current_state == ENUM_ST_WR_BURST) & w_axi_w_last)))
+        reg_w_done <= 1'b1;
+      else if (w_wr_rsp_rd_en | w_idle_cmd_start | ((reg_fsm_ctrl_current_state == ENUM_ST_WR_CAPTURE) &
+           (w_fsm_ctrl_nxt_state == ENUM_ST_WR_BURST)) |
+               ((reg_fsm_ctrl_current_state == ENUM_ST_WR_CAPTURE) &
+           (w_fsm_ctrl_nxt_state == ENUM_ST_WR_SINGLE)))
+        reg_w_done <= 1'b0;
+
+      // Accumulated write error of an aggregated or fallback burst.
+      if (w_wr_rsp_rd_en & (~(reg_fsm_ctrl_current_state == ENUM_ST_WR_B) | reg_burst_fallback))
+        reg_burst_err <= reg_burst_err | w_rsp_err_now;
+      else if (w_idle_cmd_start & w_idle_cmd_eligible & ~w_idle_cmd_err)
+        reg_burst_err <= 1'b0;
+
+      // Response IDs advance with each response read from their FIFO.
       if (w_wr_rsp_rd_en) begin
         if (reg_wr_id == $bits(reg_wr_id)'(PARA_WR_ID_COUNT - 32'd1))
           reg_wr_id <= '0;
         else
           reg_wr_id <= $bits(reg_wr_id)'(reg_wr_id + 3'd1);
-        reg_aw_done <= 1'b0;
-        reg_w_done  <= 1'b0;
-        if (reg_fsm_ctrl_current_state == ENUM_ST_WR_B) begin
-          if (reg_burst_fallback) begin
-            reg_burst_err <= reg_burst_err | w_rsp_err_now;
-            if (w_more_fallback_beats)
-              reg_burst_widx <= reg_burst_widx + 5'd1;
-            else begin
-              reg_rsp_valid <= 1'b1;
-              reg_rsp_err <= reg_burst_err | w_rsp_err_now;
-              reg_rsp_data  <= '0;
-            end
-          end else begin
-            reg_rsp_valid <= 1'b1;
-            reg_rsp_err <= w_rsp_err_now;
-            reg_rsp_data  <= '0;
-          end
-        end else begin
-          reg_burst_err <= reg_burst_err | w_rsp_err_now;
-          if (w_more_burst_segments) begin
-            reg_burst_start <= reg_burst_start + w_burst_sub_len;
-            reg_burst_widx  <= reg_burst_start + w_burst_sub_len;
-          end else begin
-            reg_rsp_valid <= 1'b1;
-            reg_rsp_err <= reg_burst_err | w_rsp_err_now;
-            reg_rsp_data  <= '0;
-          end
-        end
       end
-
       if (w_rd_rsp_rd_en) begin
         if (reg_rd_id == $bits(reg_rd_id)'(PARA_RD_ID_COUNT - 32'd1))
           reg_rd_id <= '0;
         else
           reg_rd_id <= $bits(reg_rd_id)'(reg_rd_id + 3'd1);
-        reg_rsp_valid <= 1'b1;
-        reg_rsp_err <= (w_rd_rsp_rd_data[1:0] != 2'b00);
-        reg_rsp_data  <= w_rd_rsp_rd_data[33:2];
       end
 
-      if (reg_fsm_ctrl_current_state == ENUM_ST_LOCAL) begin
-        reg_rsp_valid <= 1'b1;
-        reg_rsp_err <= 1'b1;
-        reg_rsp_data  <= '0;
-      end
-
+      // AHB response, highest priority first: local error, read response, last write response.
       if (reg_rsp_valid & w_reg_rsp_ready)
         reg_rsp_valid <= 1'b0;
+      else if ((reg_fsm_ctrl_current_state == ENUM_ST_LOCAL) | w_rd_rsp_rd_en |
+               (w_wr_rsp_rd_en &
+                (((reg_fsm_ctrl_current_state == ENUM_ST_WR_B) & (~reg_burst_fallback | ~w_more_fallback_beats)) |
+                 (~(reg_fsm_ctrl_current_state == ENUM_ST_WR_B) & ~w_more_burst_segments))))
+        reg_rsp_valid <= 1'b1;
+
+      casez ({reg_fsm_ctrl_current_state == ENUM_ST_LOCAL, w_rd_rsp_rd_en,
+              (w_wr_rsp_rd_en &
+                (((reg_fsm_ctrl_current_state == ENUM_ST_WR_B) & (~reg_burst_fallback | ~w_more_fallback_beats)) |
+                 (~(reg_fsm_ctrl_current_state == ENUM_ST_WR_B) & ~w_more_burst_segments)))})
+        3'b1??: begin
+          reg_rsp_err  <= 1'b1;
+          reg_rsp_data <= '0;
+        end
+        3'b01?: begin
+          reg_rsp_err  <= (w_rd_rsp_rd_data[1:0] != 2'b00);
+          reg_rsp_data <= w_rd_rsp_rd_data[33:2];
+        end
+        3'b001: begin
+          reg_rsp_err  <= ((reg_fsm_ctrl_current_state == ENUM_ST_WR_B) & ~reg_burst_fallback) ? w_rsp_err_now :
+                          (reg_burst_err | w_rsp_err_now);
+          reg_rsp_data <= '0;
+        end
+        default: begin
+          reg_rsp_err  <= reg_rsp_err;
+          reg_rsp_data <= reg_rsp_data;
+        end
+      endcase
     end
   end
 

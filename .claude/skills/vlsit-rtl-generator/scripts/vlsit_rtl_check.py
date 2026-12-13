@@ -136,6 +136,7 @@ COVERAGE = OrderedDict([
     ("COM-09", ("script", "logical operators in value-producing expressions; reported under this canonical ID (P32)")),
     ("COM-10", ("script", "logical operators are restricted to conditions; covered by the COM-09 scan (P32)")),
     ("COM-11", ("script", "selection nesting depth is at most four in processes and functions (P33)")),
+    ("COM-13", ("script", "a signal of a process is assigned by one top-level selection statement only, not by several independent statements (P37, skill rule R-107)")),
 ])
 
 
@@ -852,6 +853,92 @@ def check_nesting(code, name, f):
                   "selection nesting depth %d: keep case / if nesting at four levels or less and restructure with a "
                   "case, a helper function or a submodule (COM-11, P33)" % found[0])
 
+SEL_LHS = re.compile(r"(?:^|[;)]|\bbegin\b|\belse\b|(?<![?:\]]):(?![:\d]))\s*([A-Za-z_]\w*)(?:\s*\[(?:[^\[\]]|\[[^\[\]]*\])*\])*\s*(?:<=|=)(?!=)")
+
+
+def lhs_names(code, start, end):
+    """Names assigned by the statements in code[start:end] (left-hand sides of = and <=)."""
+    return {m.group(1) for m in SEL_LHS.finditer(code, start, end)
+            if m.group(1) not in ("if", "else", "case", "casez", "casex", "begin", "end", "for", "default", "assign")}
+
+
+def top_statements(code, start, end):
+    """(start, end) of each top-level statement in code[start:end]."""
+    out, i = [], start
+    while i < end:
+        while i < end and code[i].isspace():
+            i += 1
+        if i >= end:
+            break
+        j = walk_statement(code, i, 0, [0, i])
+        if j <= i:
+            break
+        out.append((i, min(j, end)))
+        i = j
+    return out
+
+
+def process_statements(code, start, end):
+    """Top-level statements of a process body, with the reset branch that opens a sequential process left out."""
+    i = start
+    while i < end and code[i].isspace():
+        i += 1
+    s, e = i, end
+    if re.match(r"begin\b", code[i:]):
+        s, e, _ = begin_span(code, i)
+        m_label = re.match(r"\s*:\s*\w+", code[s:e])
+        if m_label:
+            s += m_label.end()
+    stmts = top_statements(code, s, e)
+    if stmts:
+        a, b = stmts[0]
+        m = IF_RE.match(code[a:])
+        p = code.find("(", a)
+        q = match_paren(code, p) if p >= 0 else -1
+        if m and q > 0 and RESET_COND.match(code[p + 1:q]):
+            body_end = walk_statement(code, q + 1, 0, [0, q])
+            m_else = re.match(r"\s*else\b", code[body_end:b])
+            rest = stmts[1:]
+            if m_else:
+                k = body_end + m_else.end()
+                while k < b and code[k].isspace():
+                    k += 1
+                if re.match(r"begin\b", code[k:]):
+                    s2, e2, _ = begin_span(code, k)
+                    rest = top_statements(code, s2, e2) + rest
+                else:
+                    rest = [(k, b)] + rest
+            stmts = rest
+    return stmts
+
+
+def check_single_selection(code, name, f):
+    """COM-13 (P37): in one process, each signal is assigned by one top-level selection statement only.
+    In an always_comb a plain top-level assignment is the default (COM-02) and is not counted."""
+    f.mark("COM-13", "P37")
+    for m in re.finditer(r"\b(always_comb|always_ff)\b", code):
+        kind, i = m.group(1), m.end()
+        if code[i:].lstrip().startswith("@"):
+            p = code.find("(", i)
+            q = match_paren(code, p) if p >= 0 else -1
+            i = q + 1 if q >= 0 else i
+        end = stmt_end(code, i)
+        seen = {}
+        for a, b in process_statements(code, i, end):
+            selection = bool(SELECT_RE.match(code[a:]) or IF_RE.match(code[a:]) or CASE_RE.match(code[a:]) or LOOP_RE.match(code[a:])
+                             or re.match(r"begin\b", code[a:]))
+            if kind == "always_comb" and not selection:
+                continue
+            for n in lhs_names(code, a, b):
+                if n in seen:
+                    f.add("ERROR", "COM-13", name, line_of(code, a),
+                          "`%s` is assigned by two independent statements of one %s (first at line %d): merge them into one "
+                          "if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)"
+                          % (n, kind, line_of(code, seen[n])))
+                    seen[n] = a
+                else:
+                    seen[n] = a
+
 # ------------------------------------------------------------------ one file
 
 SIM_MACRO = "VLSIT_SYNTHESIS"
@@ -1428,6 +1515,7 @@ def check_file(path, f):
     check_dimensions(code, name, f)
     check_logical_ops(code, name, f)
     check_nesting(code, name, f)
+    check_single_selection(code, name, f)
     f.mark("R-038", "P36")
     for m in re.finditer(r"`default_nettype\b", code):
         f.add("ERROR", "R-038", name, line_of(code, m.start()),

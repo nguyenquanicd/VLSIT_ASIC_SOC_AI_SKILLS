@@ -1,6 +1,6 @@
 # Scripts index
 
-Python 3, standard library only (exception: `vlsit_analyze_excel.py` needs `openpyxl`). Before running a helper, locate Python with `vlsit_find_python.ps1` (Windows) or `vlsit_find_python.sh` (Linux/macOS); use its printed path. If absent, ask before installation.
+Python 3, standard library only (exception: `vlsit_analyze_excel.py` needs `openpyxl`, an approved optional package listed in `vlsit_approved_packages.txt`). Before running a helper, locate Python with `vlsit_find_python.ps1` (Windows) or `vlsit_find_python.sh` (Linux/macOS); use its printed path. If absent, ask before installation.
 
 Register every script here (rule V2S-091). Scripts must obey `rule.md` (V2S-092).
 
