@@ -46,9 +46,9 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 3. Interview the user
 - [ ] 4. Offer design options
 - [ ] 5. Confirm the design
-- [ ] 6. Scaffold
+- [ ] 6. Scaffold (rules: R-021, R-023, R-040, R-045)
 - [ ] 7. Write the rules
-- [ ] 8. Write the workflow, reference files and scripts (rules: R-044)
+- [ ] 8. Write the workflow, reference files and scripts (rules: R-044, R-021)
 - [ ] 9. Validate
 - [ ] 10. Mirror and document
 - [ ] 11. Test, verify against the rules, report (rules: R-035 to R-039)
@@ -145,6 +145,8 @@ Run it from the repository root, or pass `--root <skills folder>`. It creates
 GitHub link; pass `--author` and `--github` to change the defaults. It refuses to touch a folder that already exists. Every blank to
 fill is marked with a placeholder, and `validate` fails until all of them are gone.
 
+Use `--with-launcher` for an operation with platform dispatch. It includes the Python starter and copies `scripts/vlsit_run.ps1` and `scripts/vlsit_run.sh`. Add a native backend when the operation needs one and document the equivalent interface and build (R-021, R-023, R-040 and R-045).
+
 ### 7. Write the rules
 
 Fill `rule.md` first, because the workflow is written to satisfy it. Turn each
@@ -163,10 +165,7 @@ Apply R-044: define domain abbreviations on first use and add a scoped English g
 - **reference/**: put background and templates here, one topic per file, and link
    each from SKILL.md with a "read it when" note. Platform-specific skill behavior
   formats are in [reference/vlsit_skill_format.md](reference/vlsit_skill_format.md).
-- **scripts/**: write every mechanical step as a Python script that uses only the
-  standard library. Name every script file with the prefix `vlsit_`, start it with
-  the header (`Function`, `Author`, `GitHub`), and give any non-Python script a twin
-  for the other operating system (`.ps1` with `.sh`). Read [reference/vlsit_writing_scripts.md](reference/vlsit_writing_scripts.md)
+- **scripts/**: choose the runtime per operation under R-021. Default to Python and standard libraries. Use matching PowerShell and POSIX shell files for platform dispatch. Use one source file or package for each portable backend. Apply the `vlsit_` prefix and `Function`, `Author`, `GitHub` header. Read [reference/vlsit_writing_scripts.md](reference/vlsit_writing_scripts.md)
   for the interface pattern, the Windows pitfalls and how to test a script.
 
 ### 9. Validate

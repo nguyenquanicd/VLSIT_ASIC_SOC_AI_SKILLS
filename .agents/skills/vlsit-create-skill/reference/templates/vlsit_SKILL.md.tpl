@@ -2,7 +2,7 @@
 name: {{NAME}}
 description: {{DESCRIPTION}}
 {{#SCRIPTS}}
-compatibility: Python 3.8 or later using the standard library only, on Windows or Linux. Windows PowerShell 5.1 (Windows) or POSIX sh (Linux, macOS) is used only to locate or install Python. TODO(fill) - add network access or other needs, or delete this sentence.
+compatibility: Windows PowerShell 5.1 or POSIX sh on Linux or macOS. Python 3.8 or later for Python steps. TODO(fill) - list native binary targets and network or installation needs.
 {{/SCRIPTS}}
 ---
 
@@ -23,7 +23,7 @@ Read [rule.md](rule.md) completely before doing anything else. Every rule in it 
 {{#SCRIPTS}}
 ### 2. Find Python
 
-Every script in `scripts/` is Python 3 and uses only the standard library. Locate a working Python before running any of them:
+Locate a working Python before running a Python-only step:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsit_find_python.ps1"
@@ -33,9 +33,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill folder>\scripts\vlsi
 sh "<skill folder>/scripts/vlsit_find_python.sh"
 ```
 
-The first line is for Windows, the second for Linux and macOS. The locator prints the full path of a working Python 3 (called `<python>` below) and exits 0, or prints `NOT FOUND` and exits 3. Do not continue without Python and do not guess a path. Tell the user that Python 3 is needed and let them choose: install it themselves (python.org, or `vlsit_find_python.sh --options` for the command of each Linux family), or let you install it with `vlsit_find_python.ps1 -Install` (uses winget) or `vlsit_find_python.sh --install` (uses the system package manager). Run the install only after they agree, then run the locator again.
+The first line is for Windows, the second for Linux and macOS. The locator prints the verified Python path or reports it missing. If a required Python-only step cannot run, identify the missing runtime. Run an installer only with approval.
 
 {{/SCRIPTS}}
+{{#LAUNCHER}}
+### 2. Run operations with multiple backends
+
+Call `scripts/vlsit_run.ps1` on Windows or `scripts/vlsit_run.sh` on Linux and macOS. Pass `--python {{SCRIPT}}`, add `--rust TOOL` only when an equivalent binary is supplied, and put arguments for the operation after `--`. Use `--backend python` or `--backend rust` to force a backend for verification. The launcher preserves the selected backend's exit status.
+
+{{/LAUNCHER}}
 ### 2. TODO(fill): first working step
 
 TODO(fill): what to do, in order. Ask the user for any required input that is missing instead of guessing it. Explain why a step matters when the reason is not obvious.
@@ -55,7 +61,7 @@ Read a file only when the step needs it.
 ## Scripts
 
 {{#SCRIPTS}}
-Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use `\` in the path on Windows). A Python script runs the same way on both systems; a script in any other language needs a twin for the other system.
+Run Python-only scripts as `<python> "<skill folder>/scripts/<script>.py" <action>`. Document matching launchers when an operation uses multiple backends.
 
 | Script | Run it when |
 |---|---|
@@ -63,7 +69,7 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 | `scripts/{{SCRIPT}}` | TODO(fill) |
 {{/SCRIPTS}}
 {{#NOSCRIPTS}}
-TODO(fill): list each script in `scripts/` and when to run it, or delete this section if the skill needs none. Write scripts in Python, and add the "Find Python" step from the house template when you add the first one.
+TODO(fill): list each script in `scripts/` and when to run it, or delete this section if the skill needs none. Add the runtime checks for the scripts you choose.
 {{/NOSCRIPTS}}
 
 ## Output

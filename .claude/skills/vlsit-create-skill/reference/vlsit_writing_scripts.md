@@ -43,7 +43,7 @@ what the result means) in SKILL.md.
 
 - **Name.** Every file in `scripts/` starts with `vlsit_`, for example
   `vlsit_check_spec.py`, then lowercase letters, digits and underscores (R-042).
-- **Header.** The first lines of every `.py`, `.ps1` and `.sh` script are comments with
+- **Header.** Start Python, PowerShell, shell, Rust and JavaScript-family sources with comments containing
   three fields, which `validate` looks for (R-043):
 
   ```
@@ -57,11 +57,7 @@ what the result means) in SKILL.md.
 
   `vlsit_skillkit.py new` fills Author and GitHub from the constants `AUTHOR` and
   `GITHUB_URL` at the top of `vlsit_skillkit.py`; change them there once.
-- **Windows and Linux (R-040, R-041).** A Python script runs unchanged on both. Any
-  script in another language ships twice, `vlsit_x.ps1` for Windows and `vlsit_x.sh`
-  for Linux and macOS, with the same options, output and exit codes. Write the `.sh`
-  in POSIX sh (`#!/bin/sh`, LF line endings, no `[[ ]]`, arrays or `source`) and test
-  it under dash, which is stricter than bash. `vlsit_find_python.sh` is the model.
+- **Windows, Linux and macOS (R-040, R-041).** Pair `vlsit_x.ps1` with `vlsit_x.sh` for platform-specific startup. Portable Python, Rust and Node.js operations each use one codebase. Write the `.sh` file in POSIX sh with LF endings. Test it with the host's `/bin/sh` and test `.ps1` with Windows PowerShell 5.1.
 
 ## Python on Windows
 
@@ -94,11 +90,9 @@ The `python` command on a Windows PATH is often the Microsoft Store shortcut, wh
 prints an error instead of running Python; and a python.org install is often not on
 PATH. `vlsit_find_python.ps1` therefore tries `py -3`, then `python` and `python3`, then the
 default install folders, and accepts a candidate only if it really runs and reports
-3.8 or later. It is the one non-Python script, because it must work before Python
-exists, and each skill with scripts carries its own copy so the skill folder stays
-self-contained. It is ASCII-only PowerShell 5.1.
+3.8 or later. Keep the locator pair with each skill that invokes Python. The PowerShell locator uses ASCII for Windows PowerShell 5.1.
 
-When it prints `NOT FOUND`:
+When it prints `NOT FOUND` and an operation requires Python:
 
 1. Tell the user in one or two sentences that Python 3 is needed and why.
 2. Offer the two ways: they install it (python.org downloads page, or the Microsoft
@@ -122,8 +116,10 @@ run.
 
 ## Another runtime
 
-Use PowerShell, Node.js or another runtime only if the user asks for it, or Python
-cannot do the task. Confirm that it is installed before writing code for it, state
-the requirement in `compatibility`, and keep the same interface pattern. PowerShell
-files must be ASCII-only (R-025): Windows PowerShell 5.1 reads a file without a
-byte-order mark in the local code page.
+Use Python for ordinary portable file and validation work, PowerShell and POSIX shell for platform startup, Rust for a standalone native binary where running without Python matters, and Node.js where the operation already relies on JavaScript tooling. Record the runtime and platform support in `compatibility`. Use ASCII-only PowerShell for Windows PowerShell 5.1 (R-025).
+
+Use `vlsit_skillkit.py new --with-launcher` to copy [the Windows launcher](../scripts/vlsit_run.ps1) and [the POSIX launcher](../scripts/vlsit_run.sh) with the starter Python script and Python locators. For example, call `vlsit_run.ps1` or `sh vlsit_run.sh` with `--python vlsit_task.py --rust vlsit_task -- <operation arguments>`. Use `--backend python` or `--backend rust` to force a selection. Declare the Rust backend only for operations it implements.
+
+The launcher looks for Python 3.8 or later, then an executable Rust binary for its operating system and architecture. It searches `scripts/bin/<os>-<arch>/` or the same platform subdirectory under `VLSIT_BIN_DIR`. Targets use `windows`, `linux` or `macos` and `x86_64` or `aarch64`. A Windows executable ends in `.exe`. The launcher uses the native PowerShell host on Windows and `uname` on POSIX systems, including Linux in WSL. It reports its choice on standard error, forwards arguments and returns the backend's exit code. An unavailable backend returns 3. Installation and compilation are separate operations.
+
+Keep binaries out of the mirrored source trees. Build with the native toolchain or an explicitly supported cross toolchain. Publish the executable as an archive or CI artifact with its target and SHA-256 checksum. Test both launchers, explicit and automatic selection, fallback when Python is unavailable, and equivalent output and failure behavior using the same fixtures before documenting a backend as supported (R-045).

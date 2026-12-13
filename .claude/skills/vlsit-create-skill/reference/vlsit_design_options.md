@@ -102,7 +102,7 @@ this skill, which is then done in rule.md as a separate, explicit edit.
 
 | Option | Advantages | Disadvantages | Choose it when |
 |---|---|---|---|
-| Scripts do the mechanical work, instructions do the judgment (usual) | repeatable; few tokens per run; testable | needs Python; effort to write the scripts; unusual input needs a script change | there is a mix of exact steps and judgment |
+| Scripts do the mechanical work, instructions do the judgment (usual) | repeatable, few tokens per run, testable | requires the runtime declared for each operation | there is a mix of exact steps and judgment |
 | Mostly scripts | the same result every time; cheapest to run | rigid; every new case needs a developer | the job is fully rule-based, such as converting or checking files |
 | Mostly instructions | fastest to build; flexible; no scripts to maintain | results vary run to run; costs more tokens; harder to verify | the job is mostly drafting or judgment (R-020 still moves any exact step into a script) |
 

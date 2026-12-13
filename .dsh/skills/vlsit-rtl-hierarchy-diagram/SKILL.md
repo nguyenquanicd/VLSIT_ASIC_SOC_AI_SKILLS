@@ -1,10 +1,10 @@
 ---
 name: vlsit-rtl-hierarchy-diagram
-description: Analyze existing Verilog or SystemVerilog RTL to trace module hierarchy, functional relationships, and protocol interfaces, then create a source-grounded two-tab draw.io file with a diagram-only tab and a block-information tab using only the bundled VLSIT symbol library. Use when asked to inspect or map a design from its top module to its submodules.
-compatibility: Python 3.8 or later; offline, using the standard library for RTL analysis and draw.io generation. openpyxl is optional for Excel or CSV input. No packages are installed without user approval.
+description: Analyze comment-free copies of existing Verilog or SystemVerilog RTL and document the design as implemented from top to submodules. Produce a two-tab draw.io hierarchy diagram, VLSIT block and FSM diagrams, WaveDrom waveforms, and a source-grounded Markdown IP specification. Use when asked to map, explain, or document an existing RTL design.
+compatibility: Windows PowerShell 5.1 or POSIX sh on Linux or macOS. RTL snapshot accepts Python 3.8+ or a platform Rust binary. Analysis and figures use Python 3.8+. Optional openpyxl for Excel or CSV input. Offline at runtime. Rust 1.70+ to build the native backend.
 ---
 
-# VLSIT RTL Hierarchy Analysis and draw.io Diagram
+# VLSIT RTL Hierarchy, Figures and IP Specification
 
 <!-- VLSIT_TERMINOLOGY_START -->
 Terminology: Register-Transfer Level (RTL); Finite-State Machine (FSM); Advanced Peripheral Bus (APB); Advanced eXtensible Interface (AXI). Read [reference/vlsit_glossary.md](reference/vlsit_glossary.md) before using this skill. Expand abbreviations on first use in generated prose; preserve code identifiers and resolve context-dependent meanings from the specification.
@@ -15,7 +15,7 @@ Terminology: Register-Transfer Level (RTL); Finite-State Machine (FSM); Advanced
 Precedence: `rule.md` overrides this file, and this file overrides the reference files. Reply to the user in the language they use.
 2. References ([reference/](reference/)) explain terms, templates, and examples. Follow them for detail, but when a reference differs from a rule, follow the rule and report the difference.
 3. Scripts ([scripts/README.md](scripts/README.md)) do the repeatable work so that tokens are spent on analysis, not on drawing or counting. Python 3 with the standard library only. Excel or CSV input (RHD-105): analyze it with `scripts/vlsit_analyze_excel.py` (needs `openpyxl`); report any script problem and propose an update to the script.
-4. Prerequisite (RHD-103): locate Python first with `scripts/vlsit_find_python.ps1` on Windows or `scripts/vlsit_find_python.sh` on Linux and macOS. Use the printed executable path for subsequent script calls (examples that say `python` use it as shorthand). If no Python 3 is found, propose installing it (Windows: `winget install Python.Python.3.12`) and wait for approval.
+4. Prerequisite (RHD-103): the snapshot launcher checks for Python or the native backend. Before a Python-only step, resolve Python with `scripts/vlsit_find_python.ps1` on Windows or `scripts/vlsit_find_python.sh` on Linux and macOS. Use that executable for the `python` examples. Report any Python-only step that is blocked. Start installation only with approval.
 5. At the end of every run apply the self-improvement rules RHD-090..096.
 
 <!-- VLSIT_CHECKLIST_START -->
@@ -23,36 +23,34 @@ Precedence: `rule.md` overrides this file, and this file overrides the reference
 
 Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
 
-- [ ] 1. Obtain the RTL directory and the diagram level N; ask for both... (rules: RHD-010..013)
-- [ ] 2. Hierarchy analysis down to level N: files, top, instances, parameters, generate scope (rules: RHD-030..033)
-- [ ] 3. Module functions; split modules with own logic into at most 10 functional... (rules: RHD-034)
-- [ ] 4. Signals and interfaces: meaning, direction, width, level or pulse, standard, handshake or... (rules: RHD-035)
-- [ ] 5. Group signals into interfaces, assign mnemonics, find the active side (rules: RHD-074)
-- [ ] 6. Write everything in one `vlsit_rtl_analysis.md` (rules: RHD-075..077)
-- [ ] 7. Build the spec and generate the diagram; optionally search layouts (rules: RHD-020..025)
-- [ ] 8. Validate and report: library validator, geometry check, preview when possible (rules: RHD-060..063)
-- [ ] 9. Improve: add scripts, refine reference files, log in `reference/vlsit_improvement_log.md`, ask the user... (rules: RHD-078)
-- [ ] 10. Rule audit: check the deliverables against every applicable RHD rule ID, record...
+- [ ] 1. Obtain the RTL directory and overview level N. Ask for missing values... (rules: RHD-010..013)
+- [ ] 2. Prepare a fresh comment-free scratch tree before reading RTL for analysis. Record... (rules: RHD-002)
+- [ ] 3. Trace the full in-scope hierarchy on the scratch tree, including parameters, defines... (rules: RHD-030..033)
+- [ ] 4. Analyze functions, state, datapath and timing top-down. Decompose own logic into at... (rules: RHD-034..035)
+- [ ] 5. Write `vlsit_rtl_analysis.md` and draft `<top>_ip_spec.md` from the evidence. Derive the waveform plan... (rules: RHD-075..078)
+- [ ] 6. Draw and validate the two-tab overview, IP and applicable module block views,... (rules: RHD-020..025)
+- [ ] 7. Complete the Markdown specification with validated figures and sources. Reconcile figure coverage,... (rules: RHD-060..063)
+- [ ] 8. Record improvements and audit every applicable rule with PASS, FAIL, NOT RUN,... (rules: RHD-078)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow (strictly in this order, RHD-070)
 
 | Step | Do | Rules | Tool or reference |
 |---|---|---|---|
-| 1 | Obtain the RTL directory and the diagram level N (1 = TOP frame with its children, 2 = one more level, ...; no separate TOP-only page); ask for both in one message if absent. | RHD-010..013 | |
-| 2 | Hierarchy analysis down to level N: files, top, instances, parameters, generate scope. | RHD-030..033, 036, 037 | `python scripts/vlsit_rtl_hier.py <RTL_DIR> --depth N`, `--ports MODULE` |
-| 3 | Module functions; split modules with own logic into at most 10 functional groups. | RHD-034, 071, 080..083 | |
-| 4 | Signals and interfaces: meaning, direction, width, level or pulse, standard, handshake or custom. | RHD-035, 072, 073 | `reference/vlsit_interface_groups.md` |
-| 5 | Group signals into interfaces (one per functionally related set, dedicated pad lines separate), assign mnemonics, find the active side. | RHD-074, 049, 059, 078, 100 | |
-| 6 | Write everything in one `vlsit_rtl_analysis.md`. | RHD-075..077 | `reference/vlsit_analysis_template.md` |
-| 7 | Build the spec and generate the diagram; optionally search layouts. | RHD-020..025, 040..059, 079, 084..089, 097..102 | `reference/vlsit_diagram_spec.md`, `scripts/vlsit_drawio_frame_diagram.py` (level 1) or `scripts/vlsit_drawio_nested_diagram.py` (level 2 and more, nested frames), `scripts/vlsit_layout_search.py`, `reference/vlsit_sizing_guide.md`, `reference/vlsit_library_usage.md` |
-| 8 | Validate and report: library validator, geometry check, preview when possible. | RHD-060..063 | `python scripts/vlsit_library_symbols.py validate --diagram FILE`, `python scripts/vlsit_drawio_geometry_check.py FILE --allow-shared-start` |
-| 9 | Improve: add scripts, refine reference files, log in `reference/vlsit_improvement_log.md`, ask the user about proposed interface groups and rule changes. | RHD-078, 090..096 | |
-| 10 | Rule audit: check the deliverables against every applicable RHD rule ID, record evidence and mark PASS, FAIL, NOT RUN, or NOT APPLICABLE. | All applicable RHD rules | |
+| 1 | Obtain the RTL directory and overview level N (1 = TOP and children, 2 = one more level, `all` = full depth). Ask for missing values together. | RHD-010..013 | |
+| 2 | Prepare a fresh comment-free scratch tree before reading RTL for analysis. Record original file hashes and the path mapping. | RHD-002, 030, 106, 112 | Run `scripts/vlsit_run.ps1` on Windows or `scripts/vlsit_run.sh` on Linux and macOS. Use the snapshot command in the [runtime guide](reference/vlsit_snapshot_runtime.md). |
+| 3 | Trace the full in-scope hierarchy on the scratch tree, including parameters, defines and generate branches. Inspect the cleaned code to confirm the heuristic inventory. | RHD-030..033, 036, 037, 107 | `python scripts/vlsit_rtl_hier.py <CLEAN_RTL_DIR> --top MODULE --md`; use `--ports MODULE` and use `--depth N` for the overview inventory. |
+| 4 | Analyze functions, state, datapath and timing top-down. Decompose own logic into at most 10 functional groups. Inventory FSMs, then trace every signal and group interfaces by function, direction and initiating side. | RHD-034..035, 071..074, 080..083, 109 | [Interface groups](reference/vlsit_interface_groups.md) |
+| 5 | Write `vlsit_rtl_analysis.md` and draft `<top>_ip_spec.md` from the evidence. Derive the waveform plan and obtain confirmation before drawing waveforms. | RHD-075..078, 107, 110 | [Analysis template](reference/vlsit_analysis_template.md), [IP specification and figure guide](reference/vlsit_ip_spec_guide.md) |
+| 6 | Draw and validate the two-tab overview, IP and applicable module block views, FSMs and confirmed waveforms. Continue block and FSM work while waveform confirmation is pending. | RHD-020..025, 040..063, 079, 084..089, 097..102, 108..110 | [Hierarchy diagram schema](reference/vlsit_diagram_spec.md), [Scripts](scripts/README.md), [IP specification and figure guide](reference/vlsit_ip_spec_guide.md) |
+| 7 | Complete the Markdown specification with validated figures and sources. Reconcile figure coverage, check original RTL hashes, remove the run-owned scratch tree, and report deliverables and unresolved checks. | RHD-060..063, 106..111 | [IP specification and figure guide](reference/vlsit_ip_spec_guide.md) |
+| 8 | Record improvements and audit every applicable rule with PASS, FAIL, NOT RUN, or NOT APPLICABLE and the evidence. | RHD-078, 090..096 and all applicable rules | [Improvement log](reference/vlsit_improvement_log.md) |
 
 ## Two-tab draw.io output
 
-The delivered file has exactly two tabs, ordered `BLOCK_DIAGRAM` then `BLOCK_INFORMATION`. Put the full selected block diagram in the first tab. Put the block-function table, interface table, and symbol/connector legend in the second tab. Keep descriptions and tables off the diagram tab. Use the information tab to explain the block and connector symbols, as in the bundled reference. Do not make a separate page per hierarchy depth.
+Each block diagram file has exactly two tabs, ordered `BLOCK_DIAGRAM` then `BLOCK_INFORMATION`. The overview puts the selected levels in one diagram tab. Each IP or module detail view has its own file. The information tab holds the block-function table, interface table and symbol/connector legend.
+
+Use the [library guide](reference/vlsit_library_usage.md) for symbol provenance and the [sizing guide](reference/vlsit_sizing_guide.md) for geometry. The [worked examples](reference/examples/README.md) include an [analysis report](reference/examples/vlsit_rtl_analysis.md).
 
 ## Folder map
 

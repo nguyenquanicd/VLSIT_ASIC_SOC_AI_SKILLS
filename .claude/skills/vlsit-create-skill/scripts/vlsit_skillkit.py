@@ -53,6 +53,8 @@ HEADER_LINES = 40
 FINDER = Path(__file__).resolve().parent / "vlsit_find_python.ps1"
 FINDER_SH = Path(__file__).resolve().parent / "vlsit_find_python.sh"
 FINDER_NAMES = ("vlsit_find_python.ps1", "vlsit_find_python.sh")
+LAUNCHER_NAMES = ("vlsit_run.ps1", "vlsit_run.sh")
+BACKEND_SOURCE_EXTENSIONS = {".py", ".ps1", ".sh", ".rs", ".js", ".mjs", ".ts"}
 # Script kinds that must exist for both operating systems (R-040): Windows PowerShell and POSIX sh.
 OS_PAIR = {".ps1": ".sh", ".sh": ".ps1"}
 
@@ -583,14 +585,12 @@ def run_validate(skill_path, prefix, allow):
             if item.name != "README.md":
                 if not re.match(SCRIPT_NAME_PATTERN, item.name):
                     report.add("ERROR", "R-042", "%s must be named with the prefix '%s' and lowercase letters, digits and underscores only" % (rel, SCRIPT_PREFIX))
-                if item.suffix in (".py", ".ps1", ".sh"):
+                if item.suffix in BACKEND_SOURCE_EXTENSIONS:
                     check_header(report, item, rel)
             if item.suffix == ".py":
                 check_python_file(report, item, rel, set(allow), local_modules)
-            elif item.suffix in SCRIPT_EXTENSIONS and item.suffix not in OS_PAIR:
-                report.add("WARN", "R-021", "%s is not Python; Python is the default runtime, so confirm the user asked for %s" % (rel, item.suffix))
-            elif item.suffix in OS_PAIR and item.name not in FINDER_NAMES:
-                report.add("WARN", "R-021", "%s is not Python; Python is the default runtime, so confirm the user asked for %s" % (rel, item.suffix))
+            elif item.suffix in SCRIPT_EXTENSIONS - BACKEND_SOURCE_EXTENSIONS:
+                report.add("WARN", "R-021", "%s uses another runtime; document why it is needed and how to invoke it" % rel)
             if item.suffix == ".ps1":
                 text = read_text(item)
                 bad = re.search(r"[^\x00-\x7f]", text)
@@ -610,7 +610,7 @@ def run_validate(skill_path, prefix, allow):
                 twin = item.with_suffix(OS_PAIR[item.suffix])
                 if not twin.is_file():
                     report.add("ERROR", "R-040", "%s has no %s twin for the other operating system (%s)" % (rel, OS_PAIR[item.suffix], twin.name))
-            if item.suffix in (".py", ".ps1", ".sh") and re.search(MARKER_PATTERN, read_text(item)):
+            if item.suffix in BACKEND_SOURCE_EXTENSIONS and re.search(MARKER_PATTERN, read_text(item)):
                 report.add("ERROR", "R-031", "%s still has unfilled placeholders (%s)" % (rel, MARKER_TEXT))
         if any(p.suffix == ".py" for p in script_files):
             for finder in FINDER_NAMES:
@@ -625,9 +625,9 @@ def run_validate(skill_path, prefix, allow):
 
 # ----------------------------------------------------------------------- new
 
-def render(template_name, values, with_script):
+def render(template_name, values, with_script, with_launcher=False):
     text = read_text(TEMPLATE_DIR / template_name)
-    flags = {"SCRIPTS": with_script, "NOSCRIPTS": not with_script}
+    flags = {"SCRIPTS": with_script, "NOSCRIPTS": not with_script, "LAUNCHER": with_launcher}
     for flag, keep in flags.items():
         pattern = r"(?s)\{\{#%s\}\}\n(.*?)\{\{/%s\}\}\n" % (flag, flag)
         text = re.sub(pattern, (lambda m: m.group(1)) if keep else "", text)
@@ -675,13 +675,14 @@ def run_new(args):
     made = []
     (target / "reference").mkdir(parents=True)
     (target / "scripts").mkdir(parents=True)
-    write_text(target / "SKILL.md", render("vlsit_SKILL.md.tpl", values, args.with_script))
+    with_script = args.with_script or args.with_launcher
+    write_text(target / "SKILL.md", render("vlsit_SKILL.md.tpl", values, with_script, args.with_launcher))
     made.append("SKILL.md")
-    write_text(target / "rule.md", render("vlsit_rule.md.tpl", values, args.with_script))
+    write_text(target / "rule.md", render("vlsit_rule.md.tpl", values, with_script))
     made.append("rule.md")
     write_text(target / "reference" / ".gitkeep", "")
     made.append("reference/.gitkeep")
-    if args.with_script:
+    if with_script:
         write_text(target / "scripts" / script_name, render("vlsit_script.py.tpl", values, True))
         made.append("scripts/" + script_name)
         shutil.copyfile(str(FINDER), str(target / "scripts" / "vlsit_find_python.ps1"))
@@ -689,6 +690,10 @@ def run_new(args):
         # copyfile keeps the LF endings and the executable bit is not needed: the script is run with "sh"
         shutil.copyfile(str(FINDER_SH), str(target / "scripts" / "vlsit_find_python.sh"))
         made.append("scripts/vlsit_find_python.sh")
+        if args.with_launcher:
+            for name in LAUNCHER_NAMES:
+                shutil.copyfile(str(FINDER.with_name(name)), str(target / "scripts" / name))
+                made.append("scripts/" + name)
     else:
         write_text(target / "scripts" / ".gitkeep", "")
         made.append("scripts/.gitkeep")
@@ -776,6 +781,7 @@ def main(argv=None):
     p_new.add_argument("--author", help="author written into the script headers (default: %s)" % AUTHOR)
     p_new.add_argument("--github", help="GitHub link written into the script headers (default: %s)" % GITHUB_URL)
     p_new.add_argument("--with-script", action="store_true", help="also create a starter Python script and the Python locators for Windows and Linux")
+    p_new.add_argument("--with-launcher", action="store_true", help="include a Python starter and the Windows and POSIX backend launchers")
 
     p_val = sub.add_parser("validate", help="check a skill folder against the rules")
     p_val.add_argument("path", help="the skill folder")

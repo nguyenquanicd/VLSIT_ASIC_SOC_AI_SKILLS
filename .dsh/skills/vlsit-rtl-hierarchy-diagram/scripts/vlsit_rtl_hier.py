@@ -8,9 +8,11 @@ Purpose : speeds up analysis stage 1 (RHD-030..033) and the port part of stage 3
           instantiations (instance, module, file:line, parameterized or not), hierarchy tree to a depth,
           and the declared ports of one module. The RTL is only read (RHD-002).
 Usage   : python vlsit_rtl_hier.py RTL_DIR [--top MODULE] [--depth N] [--ports MODULE] [--md]
+          python vlsit_rtl_hier.py RTL_DIR --prepare NEW_SCRATCH_DIR
 Input   : *.v, *.sv, *.vh, *.svh files below RTL_DIR.
-Output  : text, or Markdown tables with --md, on stdout.
-Exit    : 0 success, 2 usage error or module not found.
+Output  : text, or Markdown tables with --md, on stdout. With --prepare, writes
+          comment-free copies under a new directory outside RTL_DIR.
+Exit    : 0 success, 2 invalid input, preparation failure or module not found.
 Limits  : text-level parser. Compiler directives are not evaluated (inactive `ifdef branches are listed too)
           and generate blocks are not unrolled; confirm the result in the RTL.
 Only the Python standard library is used.
@@ -18,7 +20,9 @@ Only the Python standard library is used.
 import argparse
 import os
 import re
+import stat
 import sys
+from pathlib import Path
 
 KEYWORDS = set("""module endmodule input output inout wire reg logic integer parameter localparam assign always
 always_ff always_comb always_latch initial begin end if else case endcase for generate endgenerate function
@@ -28,23 +32,83 @@ PARAM = r"(#\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*)"
 INSTANCE = re.compile(r"(?:^|[;\n\)])\s*(\w+)(?:\s+|\s*" + PARAM + r")(\w+)\s*(?:\[[^\]]*\]\s*)?\(")
 
 
-def strip_comments(text):
-    text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
-    text = re.sub(r"//[^\n]*", "", text)
-    text = re.sub(r"^[ \t]*`(?:include|timescale|define|undef|ifdef|ifndef|else|elsif|endif)[^\n]*$", "", text, flags=re.M)
-    return text
+RTL_SUFFIXES = {".v", ".sv", ".vh", ".svh"}
+# Match literals and escaped identifiers before looking for comment delimiters.
+TOKEN_PATTERN = r'"(?:\\[\s\S]|[^"\\])*"|\\\S+|//[^\r\n]*|/\*[\s\S]*?(?:\*/|\Z)'
+LEXICAL_TOKENS = re.compile(TOKEN_PATTERN, re.ASCII)
+SOURCE_TOKENS = re.compile(TOKEN_PATTERN.encode("ascii"))
+DIRECTIVE = re.compile(
+    r"^[ \t]*`(?:include|timescale|define|undef|ifdef|ifndef|else|elsif|endif)\b[^\n]*$",
+    re.M,
+)
+
+
+def blank_token(token):
+    return re.sub(r"[^\r\n]", " ", token)
+
+
+def strip_comments(source):
+    """Mask comment bytes, keeping all other bytes and both line break characters."""
+    def replace(match):
+        token = match.group()
+        if token.startswith(b"/*") and (len(token) < 4 or not token.endswith(b"*/")):
+            raise ValueError(f"unterminated block comment at offset {match.start()}")
+        return re.sub(rb"[^\r\n]", b" ", token) if token.startswith(b"/") else token
+
+    return SOURCE_TOKENS.sub(replace, source)
+
+
+def prepare_sources(root, destination):
+    root, destination = root.resolve(), destination.resolve()
+    if destination == root or root in destination.parents:
+        raise ValueError("the scratch directory must be outside RTL_DIR")
+    files = []
+    pending = [root]
+    while pending:
+        folder = pending.pop()
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                path = Path(entry.path)
+                if entry.is_dir(follow_symlinks=False):
+                    if os.name == "nt" and (entry.stat(follow_symlinks=False).st_file_attributes
+                                            & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                        continue
+                    pending.append(path)
+                elif path.suffix.lower() in RTL_SUFFIXES and entry.is_file():
+                    files.append(path)
+    if not files:
+        raise ValueError(f"no Verilog/SystemVerilog files under {root}")
+    destination.mkdir()  # A fresh directory prevents overwrites and mixed snapshots.
+    for path in sorted(files):
+        relative = path.relative_to(root)
+        try:
+            cleaned = strip_comments(path.read_bytes())
+            target = destination / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as handle:
+                handle.write(cleaned)
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"{relative}: {exc}") from exc
+    print(f"RESULT: PASS ({len(files)} comment-free RTL files in {destination})")
+
+
+def read_analysis_text(path):
+    text = strip_comments(Path(path).read_bytes()).decode("utf-8", errors="surrogateescape")
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = DIRECTIVE.sub("", text)
+    # Strings and escaped identifiers may contain keywords or punctuation.
+    return LEXICAL_TOKENS.sub(lambda match: blank_token(match.group()), text)
 
 
 def scan(root):
     modules, instances, order = {}, {}, []
     for folder, _, names in os.walk(root):
         for name in sorted(names):
-            if not name.lower().endswith((".v", ".sv", ".vh", ".svh")):
+            if Path(name).suffix.lower() not in RTL_SUFFIXES:
                 continue
             path = os.path.join(folder, name)
             rel = os.path.relpath(path, root).replace("\\", "/")
-            with open(path, encoding="utf-8", errors="replace") as handle:
-                text = strip_comments(handle.read())
+            text = read_analysis_text(path)
             starts = [(m.group(1), m.start()) for m in re.finditer(r"\bmodule\s+(\w+)", text)]
             ends = [m.end() for m in re.finditer(r"\bendmodule\b", text)]
             for index, (mod, start) in enumerate(starts):
@@ -70,8 +134,7 @@ def ports_of(modules, name):
     info = modules.get(name)
     if not info:
         return None
-    with open(info["path"], encoding="utf-8", errors="replace") as handle:
-        text = re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", handle.read(), flags=re.S))
+    text = read_analysis_text(info["path"])
     m = re.search(r"\bmodule\s+" + re.escape(name) + r"\b(.*?)\bendmodule\b", text, flags=re.S)
     if not m:
         return None
@@ -93,11 +156,21 @@ def main():
     parser.add_argument("--depth", type=int)
     parser.add_argument("--ports")
     parser.add_argument("--md", action="store_true")
+    parser.add_argument("--prepare", type=Path, metavar="NEW_SCRATCH_DIR")
     args = parser.parse_args()
     if not os.path.isdir(args.rtl_dir):
         print("error: RTL_DIR is not a directory", file=sys.stderr)
         return 2
-    modules, instances, order = scan(args.rtl_dir)
+    try:
+        if args.prepare is not None:
+            if args.top is not None or args.depth is not None or args.ports is not None or args.md:
+                parser.error("--prepare cannot be combined with analysis options")
+            prepare_sources(Path(args.rtl_dir), args.prepare)
+            return 0
+        modules, instances, order = scan(args.rtl_dir)
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     if args.ports:
         found = ports_of(modules, args.ports)
         if not found:

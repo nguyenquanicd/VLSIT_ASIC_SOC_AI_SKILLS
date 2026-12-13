@@ -17,7 +17,7 @@ Each rule has a permanent ID that is never reused or renumbered. New house-forma
 | Language | R-008 .. R-009 | 2 |
 | Rules file | R-010 .. R-013 | 4 |
 | SKILL.md and reference | R-014 .. R-019 | 6 |
-| Scripts | R-020 .. R-028 | 13 |
+| Scripts | R-020 .. R-045 | 14 |
 | Interview and design | R-035 .. R-039 | 5 |
 | Process | R-029 .. R-044 | 7 |
 <!-- VLSIT_RULE_MAP_END -->
@@ -134,29 +134,29 @@ MUST implement each deterministic step, such as scaffolding, parsing, validating
 - Why: a script gives the same result every time and costs a few output lines instead of many tokens of reasoning.
 - Check: manual - no step in SKILL.md asks the assistant to do by hand what a script could do.
 
-### R-021 Python first
-MUST write scripts in Python 3, and use another runtime only when the user asks for it or when Python cannot do the task.
-- Why: Python is readable, runs on every platform, and its standard library covers files, text, JSON, hashing, archives and HTTP, so scripts stay short.
-- Check: validate warns about script files that are not Python; manual - the reason is recorded when another runtime is used.
+### R-021 Choose a runtime per operation
+MUST default to Python 3 for portable scripting. Use PowerShell and POSIX shell for platform startup and discovery, Rust for a standalone backend when an operation needs to run without Python, and Node.js when the operation already depends on JavaScript tooling. State the reason, supported platforms and executable requirements for each backend.
+- Why: the skill can use an available tool while the operation retains one documented interface.
+- Check: manual - the runtime requirements and routing for each operation are documented in SKILL.md.
 
 ### R-022 Standard library only
 MUST NOT import a third-party package in a script unless the standard library cannot do the job and the user has approved that package.
 - Why: every package is something the user must install and keep working, while the standard library comes with Python itself.
 - Check: validate lists every import that is not in the standard library.
 
-### R-023 Python must exist first
-MUST find a working Python 3 before running any script, with `vlsit_find_python.ps1` on Windows or `vlsit_find_python.sh` on Linux and macOS, and, when there is none, ask the user to install it or to approve an installation by the assistant instead of continuing without it.
-- Why: the user may not know that Python is missing, and on Windows the python command on PATH is often only a Microsoft Store shortcut, so a plain version check is not reliable.
-- Check: validate checks that both locators ship with the skill and that SKILL.md runs them; manual - nothing was installed before the user agreed.
+### R-023 Check the selected runtime
+MUST locate a working Python 3 with `vlsit_find_python.ps1` or `vlsit_find_python.sh` before any Python-only operation. For an operation with multiple backends, use the launcher pair to select an available implementation. Report an unmet prerequisite when no declared backend can run. Install a runtime or native tool only with user approval.
+- Why: the Python command on Windows can be a Microsoft Store shortcut, and a native backend can be used independently of Python.
+- Check: validate checks that skills with Python scripts have both locators and that SKILL.md mentions them. Exercise missing-runtime behavior with each launcher.
 
 ### R-024 UTF-8 text files
 MUST open every text file in a script with an explicit UTF-8 encoding.
 - Why: Python on Windows defaults to the local code page, which corrupts Vietnamese text without any error.
 - Check: validate.
 
-### R-040 One script, both operating systems
-MUST ship every non-Python script for both operating systems, a `.ps1` file for Windows and a `.sh` file for Linux and macOS with the same name, options, output and exit codes, showing in SKILL.md how to run each.
-- Why: a skill is used on Windows workstations and on Linux servers alike, and a script that exists for one system only makes the skill fail on the other.
+### R-040 Paired platform launchers
+MUST ship matching `.ps1` and `.sh` launchers for a platform-specific command, with the same options and exit codes. Write a single implementation per portable language and describe how to run it on Windows, Linux and macOS. When distributing a native binary, publish it with its platform, architecture and checksum.
+- Why: users get a consistent command while each platform loads the appropriate executable.
 - Check: validate reports every `.ps1` without a `.sh` twin, and every `.sh` without a `.ps1` twin; manual - run both twins on a sample and compare the output.
 
 ### R-041 Portable shell scripts
@@ -170,7 +170,7 @@ MUST name every file of the skill with the prefix `vlsit_`, for example `vlsit_f
 - Check: validate.
 
 ### R-043 Script header
-MUST begin every `.py`, `.ps1` and `.sh` script with a header of comment lines that states what the script does (`Function:`), its author (`Author:`) and its GitHub link (`GitHub: https://github.com/...`).
+MUST begin each `.py`, `.ps1`, `.sh`, `.rs`, `.js`, `.mjs` and `.ts` source file in `scripts/` with a header of comment lines that states its function (`Function:`), author (`Author:`) and repository (`GitHub: https://github.com/...`).
 - Why: a script is often read or reused without its skill folder, and the header tells the reader its purpose and where to report or find updates.
 - Check: validate looks for the three fields in the first lines of each script; manual - the Function line describes what the script really does.
 
@@ -193,6 +193,11 @@ MUST NOT let a script overwrite or delete an existing file unless the caller pas
 MUST state in SKILL.md, or in its compatibility field, the runtime, network access and installation that each script needs.
 - Why: the user can then see before the first run what the skill will use and whether it fits the machine.
 - Check: validate warns when scripts exist and compatibility is missing.
+
+### R-045 Equivalent backend behavior
+MUST define the same options, outputs, write boundaries and exit status for every backend of an operation. Test each supported backend against the same success and failure cases. In automatic mode select Python first and then a present platform binary before starting work. Preserve the selected backend's exit code without retrying the operation in another backend.
+- Why: dispatch can change the implementation without changing the output or repeating a partially completed operation.
+- Check: compare outputs and input hashes on shared fixtures, force each backend, and simulate a missing backend and a backend failure.
 
 ## Interview and design
 

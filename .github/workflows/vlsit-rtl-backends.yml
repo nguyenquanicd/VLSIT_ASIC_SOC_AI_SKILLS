@@ -1,0 +1,38 @@
+name: RTL snapshot backends
+
+on:
+  pull_request:
+    paths:
+      - '.claude/skills/vlsit-create-skill/scripts/vlsit_run.*'
+      - '.claude/skills/vlsit-rtl-hierarchy-diagram/scripts/**'
+      - '.github/workflows/vlsit-rtl-backends.yml'
+  push:
+    paths:
+      - '.claude/skills/vlsit-create-skill/scripts/vlsit_run.*'
+      - '.claude/skills/vlsit-rtl-hierarchy-diagram/scripts/**'
+      - '.github/workflows/vlsit-rtl-backends.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and compare Python and Rust backends
+        run: python .claude/skills/vlsit-rtl-hierarchy-diagram/scripts/vlsit_test_rtl_backends.py --artifact-dir rtl-backends
+      - name: Upload the verified binary and SHA-256 checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: vlsit-rtl-prepare-${{ runner.os }}-${{ runner.arch }}
+          path: rtl-backends/
+          if-no-files-found: error

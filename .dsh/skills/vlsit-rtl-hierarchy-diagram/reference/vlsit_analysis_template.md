@@ -6,7 +6,7 @@ Reference only. `rule.md` (RHD-070..077) takes precedence. A complete worked exa
 # <Design> RTL Analysis
 
 ## 1. Scope and evidence
-RTL root, selected diagram level N (and effective level if clamped), files inspected, selected top and why, configuration assumptions (defines, parameters), evidence level (static analysis only unless stated).
+Original RTL root, revision or original file hashes, cleaned snapshot path mapping and unchanged-source check. Selected overview level N (and effective level if clamped), specification scope, files inspected, selected top and why, configuration assumptions (defines, parameters), and evidence level (static analysis unless stated). Link the companion IP specification.
 
 ## 2. Hierarchy
 Tree (depth, instance, module, file:line, parent, parameters, generate scope).
