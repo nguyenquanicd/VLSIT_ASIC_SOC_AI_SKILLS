@@ -72,4 +72,4 @@ The rule of a component is `slice` when its window is NAPOT in the input space o
 
 ## Example
 
-[vlsit_example_demo_spec.json](vlsit_example_demo_spec.json) is a complete spec: two system BUSes (`BUSNSBUS`, `BUSSSBUS`) joined by links, 23 local BUSes, a secure block root with a default rule, two DRAM channels with two ports each, 127 slaves and 12 master views.
+[vlsit_example_demo_spec.json](vlsit_example_demo_spec.json) is a complete, fully synthetic spec (DEMO1, no real chip): two system BUSes (`BUSNSBUS`, `BUSSSBUS`) joined by links, 8 local BUSes with `slice`, `sub` and `keep` cuts, a secure block root with a default rule, a non-NAPOT SYSRAM window, a DDR window with one port on each system BUS, 33 slaves and 5 master views.

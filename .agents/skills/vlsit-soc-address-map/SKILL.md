@@ -115,7 +115,7 @@ Read a file only when the step needs it.
 | File | Read it when |
 |---|---|
 | [reference/vlsit_spec_format.md](reference/vlsit_spec_format.md) | Step 5: keys of the spec, number formats, how a slave finds its BUS |
-| [reference/vlsit_example_demo_spec.json](reference/vlsit_example_demo_spec.json) | Step 5: a complete spec (DEMO1, 25 BUSes, 127 slaves, 12 master views) to copy from |
+| [reference/vlsit_example_demo_spec.json](reference/vlsit_example_demo_spec.json) | Step 5: a complete synthetic spec (DEMO1: 10 BUSes, 33 slaves, 5 master views) to copy from |
 | [reference/vlsit_pulp_axi_notes.md](reference/vlsit_pulp_axi_notes.md) | Steps 5 and 6: what pulp-platform/axi can and cannot do with addresses, and when to keep the full address |
 | [reference/vlsit_designer_questions.md](reference/vlsit_designer_questions.md) | Step 4: the usual gaps and how to ask about them |
 | [reference/vlsit_glossary.md](reference/vlsit_glossary.md) | An abbreviation is unclear |

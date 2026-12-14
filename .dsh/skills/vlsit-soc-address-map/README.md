@@ -63,10 +63,10 @@ trả lời của bạn cho các câu hỏi trợ lý đặt ra.
 
 **EN** — Ask in plain words, for example "build the address map of DEMO1 from DEMO1_Diagram.drawio"
 or "add BUS decode sheets to the address map"; the assistant picks the skill from its description.
-You can also invoke it by name with your tool's skill command. The worked example is
+You can also invoke it by name with your tool's skill command. The worked example, fully synthetic, is
 [reference/vlsit_example_demo_spec.json](reference/vlsit_example_demo_spec.json).
 
 **VI** — Yêu cầu bằng lời thường, ví dụ "làm address map cho DEMO1 từ DEMO1_Diagram.drawio" hoặc
 "thêm sheet giải mã BUS vào address map"; trợ lý tự chọn skill theo mô tả. Cũng có thể gọi theo
-tên bằng lệnh skill của công cụ. Ví dụ đầy đủ ở
+tên bằng lệnh skill của công cụ. Ví dụ đầy đủ, hoàn toàn giả lập, ở
 [reference/vlsit_example_demo_spec.json](reference/vlsit_example_demo_spec.json).
