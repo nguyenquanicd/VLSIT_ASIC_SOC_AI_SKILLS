@@ -19,9 +19,9 @@ Standard library only. Text files are always read and written as UTF-8.
 
 Examples:
   vlsit_physical_block_diagram.py generate spec.json --new-file out.drawio
-  vlsit_physical_block_diagram.py generate spec.json --into FX1.drawio
-  vlsit_physical_block_diagram.py check FX1.drawio --page "Secure Block" --spec spec.json
-  vlsit_physical_block_diagram.py render FX1.drawio --page "Secure Block" --out page.png
+  vlsit_physical_block_diagram.py generate spec.json --into DEMO1.drawio
+  vlsit_physical_block_diagram.py check DEMO1.drawio --page "Secure Block" --spec spec.json
+  vlsit_physical_block_diagram.py render DEMO1.drawio --page "Secure Block" --out page.png
 """
 import argparse
 import datetime

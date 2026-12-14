@@ -101,7 +101,7 @@ Read a file only when the step needs it.
 |---|---|
 | [reference/vlsit_block_structure.md](reference/vlsit_block_structure.md) | Step 3 and 4: the architecture philosophy, the page layout, spacing that passes the check and the arrow direction table |
 | [reference/vlsit_spec_format.md](reference/vlsit_spec_format.md) | Step 4: the keys of the spec JSON |
-| [reference/vlsit_example_secure_block.json](reference/vlsit_example_secure_block.json) | Step 4: a complete spec (FX1 Secure Block) to copy from |
+| [reference/vlsit_example_secure_block.json](reference/vlsit_example_secure_block.json) | Step 4: a complete spec (DEMO1 Secure Block) to copy from |
 | [reference/vlsit_glossary.md](reference/vlsit_glossary.md) | An abbreviation is unclear |
 
 ## Scripts

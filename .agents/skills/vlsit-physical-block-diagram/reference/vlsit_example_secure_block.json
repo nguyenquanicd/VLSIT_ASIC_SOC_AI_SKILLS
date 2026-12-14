@@ -1,9 +1,9 @@
 {
   "page": "Secure Block",
   "block": {"name": "SEC", "frame": "blksec"},
-  "source": "FX1_Diagram_v2.0.drawio, page Overview (SECURE BLOCK, CPU WRAPPER 0, CPU WRAPPER 1) and page Block Structure",
+  "source": "DEMO1_Diagram.drawio, page Overview (SECURE BLOCK, CPU WRAPPER 0, CPU WRAPPER 1) and page Block Structure",
   "nodes": [
-    {"id": "title", "kind": "text", "label": "FX1 SECURE BLOCK (BLKSEC) - Block Diagram (generic physical block structure)", "x": 0, "y": -10, "w": 1400, "h": 40, "align": "left"},
+    {"id": "title", "kind": "text", "label": "DEMO1 SECURE BLOCK (BLKSEC) - Block Diagram (generic physical block structure)", "x": 0, "y": -10, "w": 1400, "h": 40, "align": "left"},
     {"id": "blkbus", "label": "BLKBUS (system BUS block - BUS clock)", "x": 0, "y": 100, "w": 480, "h": 1000, "physical": true, "verticalAlign": "bottom"},
     {"id": "bus", "label": "BUS", "x": 20, "y": 200, "w": 90, "h": 650, "align": "left"},
     {"id": "t_axi4", "kind": "text", "label": "AXI4", "x": 120, "y": 322, "w": 90, "h": 30},

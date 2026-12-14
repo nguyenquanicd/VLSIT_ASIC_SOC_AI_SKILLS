@@ -1,0 +1,1156 @@
+{
+ "soc": "Example SoC (DEMO1)",
+ "author": "Nguyen Quan",
+ "date": "2026-12-13",
+ "status": "Example for the skill - not a project deliverable",
+ "readme": [
+  "Purpose: list every clock and reset that each <block>CRM must generate, with Fmax and the reason for it.",
+  "This example keeps four blocks of a real draft; the PLL plan was rewritten so that every clock links to a legal PLL output."
+ ],
+ "glossary": [
+  [
+   "CRM",
+   "Clock and Reset Manager",
+   "Per-block unit that generates, gates and divides clocks and sequences resets"
+  ],
+  [
+   "PLL",
+   "Phase-Locked Loop",
+   "Integer-N synthesizer; VCO range and output divider ODIV from the datasheet"
+  ],
+  [
+   "CDC",
+   "Clock Domain Crossing",
+   "Signal path between asynchronous clocks"
+  ],
+  [
+   "DFS",
+   "Dynamic Frequency Scaling",
+   "Run-time change of a clock frequency"
+  ],
+  [
+   "ICG",
+   "Integrated Clock Gating cell",
+   "Glitch-free clock gate"
+  ]
+ ],
+ "pll_intro": [
+  "All PLLs take the 24 MHz oscillator divided by 3 (PFD 8 MHz). Non-PLL CRMs divide root_clk 400 MHz by 2, 4 or 5."
+ ],
+ "plls": [
+  {
+   "name": "PLL_ROOT",
+   "block": "BLKSEC / SECCRM",
+   "ref_div": 3,
+   "vco_mhz": 800,
+   "outputs": [
+    {
+     "name": "root_clk",
+     "odiv": 2,
+     "mhz": 400
+    }
+   ],
+   "purpose": "root_clk 400 MHz to every non-PLL CRM; SECCRM divides it for the SEC domain",
+   "reason": "Example PLL: integer-N, PFD 8 MHz, VCO 700-1000 MHz, ODIV 1/2/4/8. VCO 800 keeps 20 % margin to the top.",
+   "status": "Decision",
+   "ref_mhz": 24,
+   "vco_range": [
+    700,
+    1000
+   ],
+   "odiv_allowed": [
+    1,
+    2,
+    4,
+    8
+   ],
+   "integer_n": true
+  },
+  {
+   "name": "PLL_CPU0",
+   "block": "BLKCPU0 / CPU0CRM",
+   "ref_div": 3,
+   "vco_mhz": 800,
+   "outputs": [
+    {
+     "name": "core",
+     "odiv": 1,
+     "mhz": 800
+    }
+   ],
+   "purpose": "CPU cluster at 800 MHz, DFS independent of the root",
+   "reason": "800 MHz cannot be divided from a 400 MHz root",
+   "status": "Decision",
+   "ref_mhz": 24,
+   "vco_range": [
+    700,
+    1000
+   ],
+   "odiv_allowed": [
+    1,
+    2,
+    4,
+    8
+   ],
+   "integer_n": true
+  },
+  {
+   "name": "PLL_DRAM",
+   "block": "BLKDRAM / DRAMCRM",
+   "ref_div": 3,
+   "vco_mhz": 800,
+   "outputs": [
+    {
+     "name": "ctl",
+     "odiv": 2,
+     "mhz": 400
+    }
+   ],
+   "purpose": "DDR controller and DFI 400 MHz, PHY PLL reference",
+   "reason": "DDR CK is made by the PLL/DLL inside the PHY; the SoC PLL jitter and duty fail the JEDEC CK limits",
+   "status": "Decision",
+   "ref_mhz": 24,
+   "vco_range": [
+    700,
+    1000
+   ],
+   "odiv_allowed": [
+    1,
+    2,
+    4,
+    8
+   ],
+   "integer_n": true
+  }
+ ],
+ "blocks": [
+  {
+   "sheet": "SEC",
+   "name": "BLKSEC (Secure Block)",
+   "crm": "SECCRM (root CRM, PLL_ROOT; control registers of every block; parent of BUSNCRM)",
+   "intro": [
+    "Root of the clock and reset tree. After POR the SECCRM hardware FSM gives the OSC clock and releases reset to the SEC domain only; Ibex ROM then starts PLL_ROOT and releases the other blocks through the CRM chain (BOOT steps 0-2).",
+    "SECCRM itself runs on OSC (never on the PLL it controls), like the reference CRM (L298). SECPBUS uses AXI2APB (007, PCLK = ACLK), so APB IPs share sec_core_clk.",
+    "Status colours: Spec / RTL = stated by an IP document or RTL; Decision = architecture decision already taken; Proposal = this file's recommendation; TBD = no source and no proposal yet."
+   ],
+   "high_perf": false,
+   "clocks": [
+    {
+     "name": "sec_osc_clk",
+     "consumers": "SECCRM FSM, POR filter, PLL_ROOT ref; WDT : i_wdt_clk (wdogclk); eFuse ctrl timing counters",
+     "type": "Root / AON",
+     "source": "XTAL pad (OSC_IN) via TOP",
+     "fmax": 24,
+     "gating": "Never gated",
+     "desc": "Always-on reference. Runs SECCRM before the PLL locks, and the SEC watchdog so that a dead PLL is still detected. 24 MHz (changed from the HASv2 20 MHz, PreAnalysis 15.1): exact VCO 800/960/1000 MHz, sensor MCLK and ULPI reference straight from OSC; a fixed crystal, so Fmin = Fmax.",
+     "evidence": "PRE 15.1 (decision); HASv2 L115-116 'OSC 20 MHz' superseded; WDT 6.1",
+     "status": "Decision",
+     "group": "OSC"
+    },
+    {
+     "name": "sec_core_clk",
+     "consumers": "Ibex : clk_i (main + lockstep shadow); SECSBUS, SEC ROM/RAM, PLIC_S; AXI2APB + SECPBUS; AES : i_clk_bus, i_clk_core; SHA : i_clk_core, i_clk_apb; ChaCha : i_clk_apb/axi/core; DSIG : i_clk_core, i_clk_apb; RNG : i_rng_apb_clk; WDT : i_wdt_pclk; Mailbox SEC side : pclk0; eFuse ctrl; SECCSR; bridge halves (AXI4 M, AXI4-Lite); P stages",
+     "type": "Functional",
+     "source": "root_clk /2",
+     "fmax": 200.0,
+     "gating": "Per-IP ICG (crypto, eFuse); CPU always on",
+     "desc": "Ibex is a 2-stage core without I-cache: 200 MHz is comfortable at 40 nm and is the HASv2 value. Fmin 100 MHz keeps secure boot inside budget: DSIG verify P-256 = 271,725 cycles (2.7 ms at 100 MHz), Ed25519 = 173,650; SHA-256 at 34 cycles/64 B gives 376 MB/s at 200 MHz for the 1.3 MB SBF. Crypto IPs are put on the same clock (AES/ChaCha/SHA allow PARA_SYNC) to remove internal CDCs; AES-GCM at 200 MHz = 3.2 GB/s, far above need. Before PLL lock the ROM runs on OSC 24 MHz (glitch-free mux).",
+     "evidence": "HASv2 L58 '200 MHz SEC CPU'; DSIG 7.1 (100 nominal, 200 target), PERF.md; AES 7.1 (bus 10-200, core 50-400); SHA REQ-CLK-001",
+     "status": "Spec",
+     "group": "ROOT",
+     "pll_output": "PLL_ROOT/root_clk",
+     "div": 2
+    },
+    {
+     "name": "sec_trng_clk",
+     "consumers": "RNG : i_rng_clk",
+     "type": "Functional",
+     "source": "root_clk /4",
+     "fmax": 100.0,
+     "gating": "ICG (RNG_CTRL.en)",
+     "desc": "Samples the ring oscillator; 1 bit per clock after D+33 cycles warm-up. Must be well below and unrelated to the RO frequency; a fixed 100 MHz lets entropy be characterised at one point.",
+     "evidence": "RNG Table 6-1 (frequency not stated); 6.3 ring oscillator",
+     "status": "Proposal",
+     "group": "ROOT",
+     "pll_output": "PLL_ROOT/root_clk",
+     "div": 4
+    },
+    {
+     "name": "sec_dbg_clk (alias of sec_core_clk)",
+     "consumers": "SYSDBG (DBG_AUTH gate, SBA manager) ",
+     "type": "Functional",
+     "source": "root_clk /2",
+     "fmax": 200.0,
+     "gating": "Never gated while debug enabled",
+     "desc": "Debug auth and SBA path. Must be >= 6 x TCK (20 MHz TCK -> >= 120 MHz) to sample DMI handshakes. DM itself is in BLKBUSN.",
+     "evidence": "DBG R01 'TCK slower than system clock', TCK <= clk/6",
+     "status": "Proposal",
+     "group": "ROOT",
+     "alias": "sec_core_clk",
+     "pll_output": "PLL_ROOT/root_clk",
+     "div": 2
+    },
+    {
+     "name": "root_clk (export)",
+     "consumers": "CRM network (PreAnalysis 15.3): SECCRM -> BUSNCRM (north hub) -> MM, HSI, CPU1, CPU0, NPU, VPU, DRAM_0, DRAM_1 CRMs; BUSNCRM -> BUSSCRM (south hub) -> MEM, PERI CRMs. Source for non-PLL CRMs, bypass clock for PLL CRMs",
+     "type": "Root distribution",
+     "source": "root_clk /1",
+     "fmax": 400.0,
+     "gating": "Per-downstream enable in SECCRM",
+     "desc": "One 400 MHz root clock for every non-PLL CRM; they divide it (/1 400, /2 200, /4 100, /5 80). 400 MHz is the BUS clock (PRE 8.1) and the CPU1 clock (BASE), the highest clock that the non-PLL blocks need.",
+     "evidence": "PRE L261 (BUS 400 MHz); BLKJSON 'Downstream BLKCRMs (topology TBD)'",
+     "status": "Proposal",
+     "group": "ROOT",
+     "pll_output": "PLL_ROOT/root_clk",
+     "div": 1
+    },
+    {
+     "name": "osc_clk (export)",
+     "consumers": "All block CRMs: PLL reference, AON clocks (CLINT mtime, GPIO filter, DRAM pclk_ao, ADC/TEMP)",
+     "type": "Root distribution",
+     "source": "OSC buffer",
+     "fmax": 24,
+     "gating": "Never gated",
+     "desc": "Reference for local PLLs and always-on logic; independent of any PLL so timers and wake logic survive PLL changes.",
+     "evidence": "PRE 15.1 OSC 24 MHz; CLINT 'i_clk_mtime always on'",
+     "status": "Proposal",
+     "group": "OSC",
+     "alias": "sec_osc_clk"
+    }
+   ],
+   "resets": [
+    {
+     "name": "por_rst_n (internal)",
+     "consumers": "SECCRM FSM, POR filter, reset-reason register",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "sec_osc_clk",
+     "sources": "POR_N pad, BOD",
+     "order": 0,
+     "desc": "Cold reset of the root CRM. POR filter >= 100 ns, POR pulse >= 8 OSC cycles, power-ready qualified 255 OSC cycles (values from a reference design, to confirm).",
+     "evidence": "reference CRM L2466-2477, L2597",
+     "status": "Spec"
+    },
+    {
+     "name": "sec_aon_rst_n",
+     "consumers": "WDT : i_wdt_rst_n; eFuse sense FSM; lifecycle decode",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "sec_osc_clk",
+     "sources": "POR_N / BOD (cold)",
+     "order": 1,
+     "desc": "Watchdog counter and OTP sense are reset only by cold reset, so a WDT-caused reset does not clear the reset reason or the WDT itself.",
+     "evidence": "WDT i_wdt_rst_n 'must be asserted by the system'",
+     "status": "Proposal"
+    },
+    {
+     "name": "sec_core_rst_n",
+     "consumers": "Ibex : rst_ni; SECSBUS, ROM/RAM ctrl, PLIC_S, crypto (AES i_rst_n_bus/core, SHA, ChaCha, DSIG, RNG i_rng_apb_rst_n/i_rng_rst_n), WDT : i_wdt_preset_n, Mailbox SEC side, SECCSR, bridge halves",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "sec_core_clk",
+     "sources": "POR_N / BOD (cold); SECCSR system SW reset; SEC WDT expiry; debug ndmreset",
+     "order": 2,
+     "desc": "Released first of all functional resets by the SECCRM FSM (after OTP sense) - SEC is the only domain running at boot. Ibex fetch is additionally held by fetch_enable_i until the FSM finishes. Ibex has no internal reset synchronizer: CRM provides the synchronised release.",
+     "evidence": "IBEX rst_ni async low, sync release external; BOOT step 0b",
+     "status": "Spec"
+    },
+    {
+     "name": "sec_crypto_rst_n[n] (per IP)",
+     "consumers": "AES, SHA, ChaCha, DSIG, RNG",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "sec_core_clk",
+     "sources": "sec_core_rst_n; SECCSR per-IP SW reset",
+     "order": 3,
+     "desc": "Per-IP soft reset to recover a crypto engine (clears keys) without rebooting Ibex. RNG_CTRL.RST and DSIG abort are internal extras.",
+     "evidence": "reference CRM per-IP SW reset; DSIG i_rst_n_core 'clears secret state'",
+     "status": "Proposal"
+    },
+    {
+     "name": "sys_rst_req (input)",
+     "consumers": "SECCRM reset controller",
+     "polarity": "High",
+     "kind": "Pulse, captured in OSC domain",
+     "sync_clock": "sec_osc_clk",
+     "sources": "WDT o_wdt_rst (pulse 1-256 cycles), SECCSR SW system reset, ndmreset from DM, temp_crit / BOD",
+     "order": "-",
+     "desc": "Reset requests are captured (sticky W1C, OSC domain) and turned into a sequenced system reset; the reason is recorded. CPU0/CPU1 can only request through a mailbox (SEC owns resets).",
+     "evidence": "reference CRM L373-398; WDT pulse output",
+     "status": "Proposal"
+    }
+   ],
+   "relations": [
+    {
+     "a": "sec_osc_clk",
+     "b": "sec_core_clk",
+     "relation": "ASYNC",
+     "mechanism": "CRM CSR access through an async APB bridge (reference design pattern); WDT pclk/wdogclk CDC is inside the WDT."
+    },
+    {
+     "a": "sec_core_clk",
+     "b": "sec_trng_clk",
+     "relation": "SYNC 2:1",
+     "mechanism": "RNG treats APB and core clocks as async (internal CDC) - correct also for a related clock."
+    },
+    {
+     "a": "sec_core_clk",
+     "b": "BUSN clock",
+     "relation": "ASYNC",
+     "mechanism": "AXI4 M and AXI4-Lite bridge halves (axi_cdc_src/dst, LogDepth 3 / 1)."
+    },
+    {
+     "a": "TCK (TOP)",
+     "b": "sec_core_clk",
+     "relation": "ASYNC",
+     "mechanism": "DMI CDC in the DTM; TCK <= sec_core_clk/6."
+    }
+   ],
+   "interfaces": [],
+   "notes": [
+    "N1. The WDT specification runs wdogclk at 200 MHz from the same PLL branch. For a security watchdog the clock should be independent of the PLL it supervises: proposal = OSC 24 MHz (counter width must give the needed timeout).",
+    "N2. eFuse/OTP controller has no source (BOOT gap G1); program pulse (us range) and read strobe are timed by counters on sec_core_clk or sec_osc_clk.",
+    "N3. Bridge halves: the block-side half of every async bridge is reset together with its BUS-side half (AsyncAXI4/APB bridge rule: both resets asserted together), or the BUS side isolates the port first with axi_isolate (PreAnalysis P-9) before a single-block reset."
+   ]
+  },
+  {
+   "sheet": "CPU0",
+   "name": "BLKCPU0 (CPU Wrapper 0, dual CVA6 Linux cluster)",
+   "crm": "CPU0CRM (with PLL_CPU0; parent BUSNCRM)",
+   "intro": [
+    "High-performance block. CVA6 has one clk_i for pipeline, caches and its AXI port (no clock-ratio port), so the core clock and the cluster bus clock are split by a synchronous 2:1 AXI clock converter (new item, not yet in the gate size list).",
+    "CVA6 rst_ni is async low without internal synchroniser; irq_i/ipi_i/time_irq_i/debug_req_i are documented as async inputs (CVA6 manual)."
+   ],
+   "high_perf": true,
+   "clocks": [
+    {
+     "name": "cpu0_core_clk",
+     "consumers": "CVA6 hart 0 : clk_i; CVA6 hart 1 : clk_i; L1 I$/D$ (HPDcache) SRAMs; core side of the 2:1 AXI converter",
+     "type": "Functional",
+     "source": "PLL_CPU0 out core /1",
+     "fmax": 800.0,
+     "gating": "Per-hart ICG (WFI), DFS by PLL OD / divider",
+     "desc": "Linux application cores. 800 MHz is the user requirement (BASE 2026-12-05, CDCP); HASv2 still says 600 MHz. CVA6 reaches > 900 MHz only in 28FDSOI fast-Vt (CVA6 manual PPA), so 800 MHz at 40 nm with FPU + HPDcache is aggressive: sign-off target 800, fallback 600. Fmin 200 MHz = lowest DFS step that still runs Linux housekeeping; below that use WFI + clock gate.",
+     "evidence": "BASE L27, L42; CDCP L74; HASv2 L68 (600 MHz); CVA6 manual 'clk_i single clock'",
+     "status": "Spec",
+     "group": "PLL_CPU0",
+     "pll_output": "PLL_CPU0/core",
+     "div": 1
+    },
+    {
+     "name": "cpu0_bus_clk",
+     "consumers": "2:1 AXI converter (bus side); CPU0SBUS (AXI4); DSRAM_0 2 MB; AXI2APB; MAILBOXSC_0 / MAILBOXCP data side; CPU0CSR; async bridge halves AXI4 M, AXI4 S, AXI4-Lite",
+     "type": "Functional",
+     "source": "PLL_CPU0 out core /2",
+     "fmax": 400.0,
+     "gating": "ICG on DSRAM banks; bus never gated while a hart runs",
+     "desc": "Cluster fabric. 400 MHz = BUSS clock, so the 64-bit bridge to BUSS gives 3.2 GB/s per direction vs ~0.7-1.0 GB/s CPU0 traffic (PRE 8.1). 1 MB-class SRAM banks at 40 nm close at ~400-500 MHz, not 800 MHz: this is why the bus is half the core clock. Kept synchronous 2:1 to cpu0_core_clk (same PLL) so the converter has no async FIFO.",
+     "evidence": "PRE 4.1, 8.1; CPU_Wrapper_0_spec (bridges)",
+     "status": "Proposal",
+     "group": "PLL_CPU0",
+     "pll_output": "PLL_CPU0/core",
+     "div": 2
+    },
+    {
+     "name": "cpu0_pclk",
+     "consumers": "CPU0PBUS (APB) : PLIC_0 : i_plic_pclk; CLINT_0 : i_clk_bus; Mailbox CPU side : pclk1; TS_CPU0 / FDD_CPU0 APB",
+     "type": "Functional",
+     "source": "PLL_CPU0 out core /8",
+     "fmax": 100.0,
+     "gating": "ICG",
+     "desc": "Control registers only. PLIC edge sources need pulses >= 2 pclk; 100 MHz keeps interrupt latency < 50 ns. AXI2APB (007) needs PCLK = ACLK, so an async/ratio APB bridge (005) is needed between cpu0_bus_clk and cpu0_pclk, or run CPU0PBUS at 400 MHz.",
+     "evidence": "PLIC 'single clock i_plic_pclk', pulse >= 2 pclk; BRIDGE 007 REQ-CLK-001",
+     "status": "Proposal",
+     "group": "PLL_CPU0",
+     "pll_output": "PLL_CPU0/core",
+     "div": 8
+    },
+    {
+     "name": "cpu0_rtc_clk",
+     "consumers": "CLINT_0 : i_clk_mtime (MTIMER, MSWI)",
+     "type": "AON",
+     "source": "osc_clk (no gate)",
+     "fmax": 24,
+     "gating": "Never gated",
+     "desc": "RISC-V mtime must not stop or change rate with DFS. 24 MHz OSC with PARA_MTIME_TICK_DIV = 24 gives a 1 MHz mtime tick for Linux.",
+     "evidence": "CLINT 'i_clk_mtime always on, must not be gated'",
+     "status": "Spec",
+     "group": "OSC"
+    },
+    {
+     "name": "cpu0_crm_clk",
+     "consumers": "CPU0CRM control, PLL lock counter, throttle logic (TS_CPU0 temp_hot / FDD_CPU0 droop)",
+     "type": "AON",
+     "source": "osc_clk",
+     "fmax": 24,
+     "gating": "Never gated",
+     "desc": "CRM must run while PLL_CPU0 is off or relocking.",
+     "evidence": "reference CRM 'CRM runs from OSC'",
+     "status": "Proposal",
+     "group": "OSC"
+    }
+   ],
+   "resets": [
+    {
+     "name": "cpu0_crm_rst_n",
+     "consumers": "CPU0CRM, CSR bridge half (AXI4-Lite)",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "cpu0_crm_clk",
+     "sources": "POR_N / BOD (cold); upstream CRM",
+     "order": 1,
+     "desc": "Released by the CRM chain when the fabric starts (BOOT step 2), before PLL_CPU0 is programmed.",
+     "evidence": "BOOT step 2",
+     "status": "Proposal"
+    },
+    {
+     "name": "cpu0_bus_rst_n",
+     "consumers": "CPU0SBUS, DSRAM_0 ctrl, AXI converter, AXI2APB, CPU0CSR, mailboxes, bridge halves",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "cpu0_bus_clk",
+     "sources": "POR_N / BOD (cold); SECCSR system SW reset; SEC WDT expiry; debug ndmreset; SECCSR per-block SW reset (via CRM chain)",
+     "order": 2,
+     "desc": "Released by SBF after PLL_CPU0 lock, before the harts, so SBF can load images into DSRAM_0 through the S bridge.",
+     "evidence": "BOOT Step 4 (R2: CPU0 after CPU1)",
+     "status": "Proposal"
+    },
+    {
+     "name": "cpu0_p_rst_n",
+     "consumers": "PLIC_0 : i_plic_pclk_rst_n; CLINT_0 : i_rst_n_bus; mailbox APB; TS/FDD",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "cpu0_pclk",
+     "sources": "POR_N / BOD (cold); SECCSR system SW reset; SEC WDT expiry; debug ndmreset; SECCSR per-block SW reset (via CRM chain)",
+     "order": 2,
+     "desc": "PLIC needs a synchronised release from outside (no internal sync).",
+     "evidence": "PLIC Table 7-1",
+     "status": "Proposal"
+    },
+    {
+     "name": "cpu0_rtc_rst_n",
+     "consumers": "CLINT_0 : i_rst_n_timer",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "cpu0_rtc_clk",
+     "sources": "POR_N / BOD (cold); SECCSR SW system reset",
+     "order": 2,
+     "desc": "mtime is not reset by a hart reset or ndmreset, so time keeps running across a CPU0 restart.",
+     "evidence": "CLINT i_rst_n_timer",
+     "status": "Proposal"
+    },
+    {
+     "name": "cpu0_hart_rst_n[1:0]",
+     "consumers": "CVA6 hart 0 / hart 1 : rst_ni",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "cpu0_core_clk",
+     "sources": "POR_N / BOD (cold); SECCSR system SW reset; SEC WDT expiry; debug ndmreset; SECCSR per-block SW reset (via CRM chain); CPU0CSR per-hart reset (SEC controlled)",
+     "order": 3,
+     "desc": "Released last, after boot_addr is locked (BOOT R2 Step 4). Separate per hart so SMP bring-up and recovery of one hart are possible.",
+     "evidence": "CVA6 rst_ni async low, external synchroniser; BOOT",
+     "status": "Proposal"
+    }
+   ],
+   "relations": [
+    {
+     "a": "cpu0_core_clk",
+     "b": "cpu0_bus_clk",
+     "relation": "SYNC 2:1",
+     "mechanism": "Synchronous 2:1 AXI clock converter (no async FIFO); CTS balances both from PLL_CPU0. Multicycle constraints from the fast side."
+    },
+    {
+     "a": "cpu0_bus_clk",
+     "b": "cpu0_pclk",
+     "relation": "SYNC 4:1",
+     "mechanism": "APB bridge with ratio support (005 handles any ratio) because AXI2APB 007 needs PCLK = ACLK."
+    },
+    {
+     "a": "cpu0_rtc_clk",
+     "b": "cpu0_pclk",
+     "relation": "ASYNC",
+     "mechanism": "CDC inside CLINT (request/response handshake)."
+    },
+    {
+     "a": "cpu0_core_clk",
+     "b": "PLIC/CLINT irq",
+     "relation": "ASYNC-safe",
+     "mechanism": "irq_i, ipi_i, time_irq_i are async inputs of CVA6 (manual) - still 2-flop synchronised in the wrapper."
+    },
+    {
+     "a": "cpu0_bus_clk",
+     "b": "BUSS clock",
+     "relation": "ASYNC",
+     "mechanism": "AXI4 M / S bridges (LogDepth 3) and AXI4-Lite CSR bridge to BUSN (LogDepth 1)."
+    }
+   ],
+   "interfaces": [
+    {
+     "name": "CVA6 hart x -> cluster",
+     "peer": "CPU0SBUS via 2:1 converter",
+     "protocol": "AXI4 64-bit",
+     "clk_this": "cpu0_core_clk 800",
+     "clk_peer": "cpu0_bus_clk 400",
+     "crossing": "SYNC 2:1",
+     "required": "~0.5 GB/s per hart (L1 miss)",
+     "available": "6.4 GB/s core side / 3.2 GB/s bus side",
+     "margin": "> 3x",
+     "desc": "Refill traffic of L1 misses. 64-bit at 400 MHz on the bus side still gives 3.2 GB/s per hart; L1 hit rate keeps the real need far lower. Converter must support outstanding transactions >= 4 per hart.",
+     "evidence": "CVA6 AXI 64-bit (CVA6 interface configuration)"
+    },
+    {
+     "name": "CPU0 M bridge",
+     "peer": "BLKBUSS -> DRAM_0/1 port B, SYSRAM",
+     "protocol": "AXI4 64-bit (dw 64->128 in BUSS)",
+     "clk_this": "cpu0_bus_clk 400",
+     "clk_peer": "buss_clk 400",
+     "crossing": "ASYNC",
+     "required": "~0.7-1.0 GB/s",
+     "available": "3.2 GB/s",
+     "margin": "3x",
+     "desc": "Linux memory traffic (PRE 8.1 'CPU0, CPU1, DMA, ETH ~1 GB/s'). Latency matters more than bandwidth: 2 CDC hops + xbar ~ 60 cycles at 400 MHz; >= 8 outstanding reads per hart.",
+     "evidence": "PRE 8.1"
+    },
+    {
+     "name": "CPU0 S bridge",
+     "peer": "BLKBUSS (SBF image load, DMA to DSRAM_0)",
+     "protocol": "AXI4 64-bit",
+     "clk_this": "cpu0_bus_clk 400",
+     "clk_peer": "buss_clk 400",
+     "crossing": "ASYNC",
+     "required": "< 0.2 GB/s",
+     "available": "3.2 GB/s",
+     "margin": "> 10x",
+     "desc": "Boot image load by SEC and peripheral DMA into DSRAM_0.",
+     "evidence": "PRE 4.1"
+    },
+    {
+     "name": "CPU0 CSR",
+     "peer": "BLKBUSN CSR root",
+     "protocol": "AXI4-Lite 32-bit",
+     "clk_this": "cpu0_bus_clk 400",
+     "clk_peer": "busn_clk 400",
+     "crossing": "ASYNC",
+     "required": "low",
+     "available": "-",
+     "margin": "-",
+     "desc": "CPU0CSR, CPU0CRM programming (by SEC).",
+     "evidence": "PRE 4.1"
+    }
+   ],
+   "notes": [
+    "N1. CPU frequency conflict: BASE/CDCP 800 MHz vs HASv2 600 MHz - this sheet follows the user baseline 2026-12-05.",
+    "N2. Thermal/droop: TS_CPU0 temp_hot and FDD_CPU0 droop act directly on CPU0CRM (clock /2 or pulse skip), temp_crit goes to SECCRM (PRE 10).",
+    "N3. Bridge halves: the block-side half of every async bridge is reset together with its BUS-side half (AsyncAXI4/APB bridge rule: both resets asserted together), or the BUS side isolates the port first with axi_isolate (PreAnalysis P-9) before a single-block reset."
+   ]
+  },
+  {
+   "sheet": "DRAM",
+   "name": "BLKDRAM_0 / BLKDRAM_1 (DDR3 or LPDDR4, selected by software; one row set per instance, 2 instances)",
+   "crm": "DRAMCRM (with PLL_DRAM; DDR CK is made by the PLL/DLL inside each PHY)",
+   "intro": [
+    "High-performance block. One DDR controller that supports DDR3 and LPDDR4 (DRAMCSR.DRAM_TYPE, written by CPU1 while the controller is in reset) and one DDR3/LPDDR4 combo PHY x32 with shared IO (decision B3, 2026-12-12): DDR3 at DFI 4.0 1:2, LPDDR4 (2 x16) at DFI 4.0 1:4; DRAM_TYPE sets the mode of the controller and the PHY, no DFI mux (PreAnalysis 15.4). The controller supports LPDDR4 (decision B2); its specification will be updated.",
+    "Controller clocks clk, aclk_s[p], csr_aclk and pclk_ao may be asynchronous (MAS Table 4-3). The PHY specifications are not available: PHY pins are proposals."
+   ],
+   "high_perf": true,
+   "clocks": [
+    {
+     "name": "dram_ctl_clk",
+     "consumers": "DDR controller : clk (frontend core side, backend, DFI); DDR controller : aclk_s[0], aclk_s[1]; DRAMSBUS; bridge halves AXI4 S port A, port B",
+     "type": "Functional",
+     "source": "PLL_DRAM out ctl /1",
+     "fmax": 400.0,
+     "gating": "No gate while DRAM in use (P-channel for low power)",
+     "desc": "DDR3-1600 at DFI 1:2 and LPDDR4-3200 at DFI 1:4 both give clk = 400 MHz. 128 bit per clk = 6.4 GB/s per AXI port; two ports = 12.8 GB/s = LPDDR4-3200 x32 peak. aclk_s period must be <= 2 x clk period (>= 200 MHz): aclk_s tied to clk. Lower bins: 266.7 (/3), 200 (/4).",
+     "evidence": "DDR MAS s4.3 'clk 400 MHz for DDR3-1600 at 1:2'; PRE 15.4 (LPDDR4 1:4)",
+     "status": "Decision",
+     "group": "PLL_DRAM",
+     "pll_output": "PLL_DRAM/ctl",
+     "div": 1
+    },
+    {
+     "name": "dram_phy_ref_clk",
+     "consumers": "Combo PHY : PLL/DLL reference",
+     "type": "Functional (PHY ref)",
+     "source": "PLL_DRAM out ctl /1",
+     "fmax": 400.0,
+     "gating": "Never gated after init",
+     "desc": "The PHY multiplies the reference to CK: DDR3 800 MHz (x2), LPDDR4 1600 MHz (x4). Sharing the controller clock keeps DFI phase-related. The UPPLLCG001GCA cannot make CK itself (jitter, duty).",
+     "evidence": "PRE 14.2, 15.4; PHY spec missing (A1)",
+     "status": "Proposal",
+     "group": "PLL_DRAM",
+     "pll_output": "PLL_DRAM/ctl",
+     "div": 1
+    },
+    {
+     "name": "dram_cfg_clk",
+     "consumers": "DDR controller : csr_aclk; DRAMCFGBUS; DRAMCSR (incl. DRAM_TYPE, IRQ combiner); combo PHY config port; ZQ calibration clock; AXI4-Lite bridge half",
+     "type": "Functional",
+     "source": "PLL_DRAM out ctl /2",
+     "fmax": 200.0,
+     "gating": "ICG after init",
+     "desc": "Register and training-control traffic. 200 MHz shortens training sequences; vendor PHYs take compensation clocks of ~200 MHz.",
+     "evidence": "DDR MAS Table 4-3 (csr_aclk async)",
+     "status": "Proposal",
+     "group": "PLL_DRAM",
+     "pll_output": "PLL_DRAM/ctl",
+     "div": 2
+    },
+    {
+     "name": "dram_aon_clk",
+     "consumers": "DDR controller : pclk_ao (P-channel adapter); DRAMCRM control",
+     "type": "AON",
+     "source": "osc_clk",
+     "fmax": 24,
+     "gating": "Never gated",
+     "desc": "P-channel must answer power requests while clk is stopped (MAS 'pclk_ao is always on').",
+     "evidence": "DDR MAS L1483",
+     "status": "Spec",
+     "group": "OSC"
+    }
+   ],
+   "resets": [
+    {
+     "name": "dram_aon_rst_n",
+     "consumers": "DDR controller : preset_n; DRAMCRM",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "dram_aon_clk",
+     "sources": "POR_N / BOD (cold)",
+     "order": 1,
+     "desc": "Released first; P-channel ready before PLL start.",
+     "evidence": "DDR MAS (u_pch_rst_sync)",
+     "status": "Spec"
+    },
+    {
+     "name": "dram_cdc_por_n",
+     "consumers": "DDR controller : cdc_por_n",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "dram_ctl_clk",
+     "sources": "POR_N / BOD (cold)",
+     "order": 2,
+     "desc": "Cold reset of the crossing partition; only on power-up.",
+     "evidence": "DDR MAS",
+     "status": "Spec"
+    },
+    {
+     "name": "dram_cfg_rst_n",
+     "consumers": "DDR controller : csr_aresetn; DRAMCFGBUS, DRAMCSR, CSR bridge half",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "dram_cfg_clk",
+     "sources": "POR_N / BOD (cold); SECCSR system SW reset; SEC WDT expiry; debug ndmreset; SECCSR per-block SW reset (via CRM chain)",
+     "order": 3,
+     "desc": "DRAM_TYPE is written after this release and before dram_ctl_rst_n.",
+     "evidence": "DDR MAS 'csr_aresetn released by the SYSTEM'",
+     "status": "Spec"
+    },
+    {
+     "name": "dram_phy_rst_n",
+     "consumers": "DDR3/LPDDR4 combo PHY reset",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "dram_ctl_clk",
+     "sources": "POR_N / BOD (cold); SECCSR system SW reset; SEC WDT expiry; debug ndmreset; SECCSR per-block SW reset (via CRM chain); PLL_DRAM lock",
+     "order": 4,
+     "desc": "Released after PLL lock and after DRAM_TYPE is written; the DRAM reset then follows dfi_reset_n (DDR3: RESET# 200 us low, 500 us to CKE; LPDDR4: RESET_n 200 us, tINIT3 2 ms).",
+     "evidence": "DDR MAS dfi init sequence; PRE 15.4; PHY spec missing",
+     "status": "Proposal"
+    },
+    {
+     "name": "dram_ctl_rst_n",
+     "consumers": "DDR controller : rst_n; DDR controller : aresetn_s[0], aresetn_s[1]; DRAMSBUS; data bridge halves",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "dram_ctl_clk",
+     "sources": "POR_N / BOD (cold); SECCSR system SW reset; SEC WDT expiry; debug ndmreset; SECCSR per-block SW reset (via CRM chain)",
+     "order": 5,
+     "desc": "rst_n must be asserted only together with all aresetn_s, or after o_core_reset_safe (MAS). Traffic only after dfi_init_complete. Port A/B bridge halves reset with BUSN/BUSS halves.",
+     "evidence": "DDR MAS reset rules",
+     "status": "Spec"
+    }
+   ],
+   "relations": [
+    {
+     "a": "PHY CK (inside PHY)",
+     "b": "dram_ctl_clk",
+     "relation": "SYNC (PHY PLL)",
+     "mechanism": "DDR3 CK 800 = 2 x clk (DFI 1:2); LPDDR4 CK 1600 = 4 x clk (DFI 1:4). The PHY PLL locks to dram_phy_ref_clk."
+    },
+    {
+     "a": "dram_ctl_clk",
+     "b": "aclk_s[p]",
+     "relation": "SAME",
+     "mechanism": "aclk_s tied to clk: the controller per-port cdc_shell still works (it is async-safe), latency could be reduced by a sync bypass if the MAS allows it."
+    },
+    {
+     "a": "dram_ctl_clk",
+     "b": "dram_cfg_clk",
+     "relation": "SYNC 2:1",
+     "mechanism": "Controller treats csr_aclk as async (internal CDC) - fine with a related clock."
+    },
+    {
+     "a": "dram_aon_clk",
+     "b": "dram_ctl_clk",
+     "relation": "ASYNC",
+     "mechanism": "P-channel: 2-flop + 4-phase request/ack."
+    },
+    {
+     "a": "dram_ctl_clk",
+     "b": "BUSN / BUSS clocks",
+     "relation": "ASYNC",
+     "mechanism": "Port A from BUSN, port B from BUSS, two-half AXI4 bridges LogDepth 3."
+    }
+   ],
+   "interfaces": [
+    {
+     "name": "Combo PHY <-> DRAM (DDR3)",
+     "peer": "External DDR3 x32",
+     "protocol": "DDR3 x32 1600 MT/s",
+     "clk_this": "PHY CK 800",
+     "clk_peer": "-",
+     "crossing": "-",
+     "required": "~3-4 GB/s per channel",
+     "available": "6.4 GB/s peak",
+     "margin": "~1.6-2x peak",
+     "desc": "Total SoC need 6-8 GB/s (PRE 8.1) over 2 channels; DDR3 efficiency ~60-75 %, so the margin is small.",
+     "evidence": "PRE 8.1"
+    },
+    {
+     "name": "Combo PHY <-> DRAM (LPDDR4)",
+     "peer": "External LPDDR4 x32 (2 x16)",
+     "protocol": "LPDDR4 x32 3200 MT/s",
+     "clk_this": "PHY CK 1600",
+     "clk_peer": "-",
+     "crossing": "-",
+     "required": "~3-4 GB/s per channel",
+     "available": "12.8 GB/s peak",
+     "margin": "~3x peak",
+     "desc": "LPDDR4 doubles the channel peak; the two AXI ports (2 x 6.4 GB/s) then become the limit.",
+     "evidence": "PRE 15.4"
+    },
+    {
+     "name": "DFI (DDR3)",
+     "peer": "Combo PHY",
+     "protocol": "DFI 4.0 1:2, 2 x 64-bit",
+     "clk_this": "dram_ctl_clk 400",
+     "clk_peer": "PHY CK 800",
+     "crossing": "SYNC 1:2",
+     "required": "= channel",
+     "available": "6.4 GB/s",
+     "margin": "1x (matched)",
+     "desc": "",
+     "evidence": "DDR MAS"
+    },
+    {
+     "name": "DFI (LPDDR4)",
+     "peer": "Combo PHY",
+     "protocol": "DFI 4.0 1:4, 4 x 64-bit",
+     "clk_this": "dram_ctl_clk 400",
+     "clk_peer": "PHY CK 1600",
+     "crossing": "SYNC 1:4",
+     "required": "= channel",
+     "available": "12.8 GB/s",
+     "margin": "1x (matched)",
+     "desc": "Controller datapath must be 256 bit wide in LPDDR4 mode (B2: supported, controller spec to be updated).",
+     "evidence": "PRE 15.4"
+    },
+    {
+     "name": "Port A (aclk_s[0])",
+     "peer": "BLKBUSN: MM (ISP, CSI), HSI, CPU1, SEC",
+     "protocol": "AXI4 128-bit",
+     "clk_this": "dram_ctl_clk 400",
+     "clk_peer": "busn_clk 400",
+     "crossing": "ASYNC",
+     "required": "~2-2.5 GB/s (real-time)",
+     "available": "6.4 GB/s",
+     "margin": "2.5x",
+     "desc": "Real-time port.",
+     "evidence": "PRE 4.3"
+    },
+    {
+     "name": "Port B (aclk_s[1])",
+     "peer": "BLKBUSS: CPU0, NPU, VPU, PERI DMA",
+     "protocol": "AXI4 128-bit",
+     "clk_this": "dram_ctl_clk 400",
+     "clk_peer": "buss_clk 400",
+     "crossing": "ASYNC",
+     "required": "~2-3 GB/s per channel",
+     "available": "6.4 GB/s",
+     "margin": "2x",
+     "desc": "Bulk port.",
+     "evidence": "PRE 4.3, P-3"
+    },
+    {
+     "name": "CSR",
+     "peer": "BLKBUSN CSR root",
+     "protocol": "AXI4-Lite 32-bit",
+     "clk_this": "dram_cfg_clk 200",
+     "clk_peer": "busn_clk 400",
+     "crossing": "ASYNC",
+     "required": "low",
+     "available": "-",
+     "margin": "-",
+     "desc": "",
+     "evidence": "DDR MAS"
+    }
+   ],
+   "notes": [
+    "N1. DDR requirement doc says 2 x16 channels (32-bit total) while BASE/MAS/BLKDRAM say 2 independent x32: this sheet uses 2 x32.",
+    "N2. Combo PHY decided (B3): one DDR3/LPDDR4 PHY per channel with shared IO, so the pad count stays at ~120 per channel. The PHY spec is still needed (A1): reference clock, internal PLL/DLL, config bus, reset pins.",
+    "N3. Bridge halves: the block-side half of every async bridge is reset together with its BUS-side half (AsyncAXI4/APB bridge rule: both resets asserted together), or the BUS side isolates the port first with axi_isolate (PreAnalysis P-9) before a single-block reset."
+   ]
+  },
+  {
+   "sheet": "PERI",
+   "name": "BLKPERI (DMA x3, UART x12, SPI x3, I2C x2, CAN x4, GPIO x6, Timer/PWM x18, I2S x2, ADC/DAC, TEMP, VODD)",
+   "crm": "PERICRM (non-PLL, from root_clk; parent BUSSCRM)",
+   "intro": [
+    "Two kinds of clock: a bus clock that may be scaled, and fixed functional clocks (baud, SCK, SCL, PWM, CAN bit time, audio) that must not change with DFS. AXI2APB (007) needs PCLK = ACLK, so PERIPBUS0/1/2 run on peri_bus_clk."
+   ],
+   "high_perf": false,
+   "clocks": [
+    {
+     "name": "peri_bus_clk",
+     "consumers": "PERISBUS; DMA0/1/2 : i_dma_clk (APB + AXI + channels); AXI2APB x3; PERIPBUS0/1/2; APB side of all peripherals (UART i_uart_pclk, SPI i_clk_apb, I2C i_i2c_apb_clk, GPIO i_gpio_pclk, PWM i_pwm_apb_pclk / i_pwm_dma_clk, CAN i_clk_bus, I2S i_clk_apb, I2C i_i2c_dma_aclk, ADC/DAC/TEMP/VODD APB); SYSCSR, PERICSR; bridge halves AXI4 M, AXI4 S",
+     "type": "Functional",
+     "source": "root_clk /2",
+     "fmax": 200.0,
+     "gating": "Per-IP APB ICG",
+     "desc": "DMA has one clock for APB and AXI, so PERIBUS APB = DMA clock. 32/64-bit at 100 MHz = 0.4-0.8 GB/s, far above peripheral traffic (12 UART at 2 Mbaud, SPI, I2S). CAN needs i_clk_bus 100 MHz (HDS). Fmax 200 MHz (root /2) if DMA memcpy throughput is needed; APB at 200 MHz with 60+ slaves is the timing limit.",
+     "evidence": "DMA 5.2 'single i_dma_clk'; CAN HDS L4009 100 MHz; BRIDGE 007",
+     "status": "Proposal",
+     "group": "ROOT",
+     "pll_output": "PLL_ROOT/root_clk",
+     "div": 2
+    },
+    {
+     "name": "peri_func_clk",
+     "consumers": "UART x12 : i_uart_clk; SPI x3 : i_clk; I2C x2 : i_i2c_clk; PWM : i_pwm_clk; Timer : i_clk_timer",
+     "type": "Functional (fixed)",
+     "source": "root_clk /4",
+     "fmax": 100.0,
+     "gating": "Per-IP ICG, never DFS",
+     "desc": "Baud/SCK/SCL/PWM references must stay constant. UART 2 Mbaud x 16 = 32 MHz absolute min, >= 48 MHz for fine fractional baud. SPI master SCK = f/(2(DIV+1)) -> 25 MHz at DIV=1; slave <= f/8 = 12.5 MHz. I2C Hs/UFm needs >= 25 MHz. PWM 10 ns resolution. 100 MHz meets all; 200 MHz (spec examples) only costs power.",
+     "evidence": "UART 6.1; SPI 6.1; I2C 6.1; PWM L214-221",
+     "status": "Proposal",
+     "group": "ROOT",
+     "pll_output": "PLL_ROOT/root_clk",
+     "div": 4
+    },
+    {
+     "name": "peri_can_clk",
+     "consumers": "CAN x4 : i_clk_can",
+     "type": "Functional (fixed)",
+     "source": "root_clk /5",
+     "fmax": 80.0,
+     "gating": "ICG via clk_stop handshake",
+     "desc": "CAN FD bit timing: tq = 1 clock. CiA recommends 20/40/80 MHz; 80 MHz is the IP SDC value and allows CAN FD 5-8 Mbit/s data phase. Needs low jitter, fixed branch.",
+     "evidence": "CAN HDS L4008 '12.5 ns (80 MHz)'",
+     "status": "Spec",
+     "group": "ROOT",
+     "pll_output": "PLL_ROOT/root_clk",
+     "div": 5
+    },
+    {
+     "name": "peri_i2s_mclk",
+     "consumers": "I2S x2 : i_clk_mclk",
+     "type": "Functional (audio)",
+     "source": "MCLK pad (12.288 / 24.576 MHz) or fractional divider TBD",
+     "fmax": 24.576,
+     "gating": "ICG",
+     "desc": "Audio needs 256 x Fs: 12.288 MHz (48 kHz family) or 11.2896 MHz (44.1 kHz). Not an integer division of 400 MHz: either an external audio oscillator on an MCLK pad or a fractional-N divider/PLL in PERICRM. IP allows 2-100 MHz; slave mode needs MCLK >= 8 x BCLK.",
+     "evidence": "I2S HDS L1005 '2 to 100 MHz, 12.288 MHz for 3.072 MHz BCLK'",
+     "status": "TBD",
+     "group": "AUDIO"
+    },
+    {
+     "name": "peri_aon_clk",
+     "consumers": "GPIO x6 : i_gpio_osc_clk (glitch filter, wake); ADC/DAC conversion clock; TEMP; VODD; PERICRM",
+     "type": "AON",
+     "source": "osc_clk",
+     "fmax": 24,
+     "gating": "Never gated (wake sources)",
+     "desc": "GPIO filter rejects pulses < ~2 OSC cycles (83 ns) and must run in standby for wake. A 12-bit SAR ADC at ~1 MSPS needs 14-24 MHz (OSC /1). VODD (droop) must not be clocked from the supply it monitors -> OSC.",
+     "evidence": "GPIO 6.1; GEN (ADC/TEMP/VODD)",
+     "status": "Proposal",
+     "group": "OSC"
+    }
+   ],
+   "resets": [
+    {
+     "name": "peri_bus_rst_n",
+     "consumers": "PERISBUS, DMA0/1/2 : i_dma_clk_rst_n, AXI2APB, PERIPBUS, APB side of all IPs (UART preset, SPI i_rst_n_apb, I2C apb, GPIO pclk, PWM apb/dma, CAN i_rst_n_bus, I2S i_rst_n_apb, I2C dma), SYSCSR, PERICSR, bridge halves",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "peri_bus_clk",
+     "sources": "POR_N / BOD (cold); SECCSR system SW reset; SEC WDT expiry; debug ndmreset; SECCSR per-block SW reset (via CRM chain)",
+     "order": 1,
+     "desc": "DMA and GPIO have no internal synchroniser: the CRM release must be synchronous. Assert SPI APB reset only when no APB transfer is in progress.",
+     "evidence": "DMA, GPIO, SPI specs",
+     "status": "Spec"
+    },
+    {
+     "name": "peri_func_rst_n[n] (per IP)",
+     "consumers": "UART : i_uart_rst_n; SPI : i_rst_n; I2C : i_i2c_rst_n; PWM : i_pwm_rst_n; Timer : i_rst_n_timer",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "peri_func_clk",
+     "sources": "POR_N / BOD (cold); SECCSR system SW reset; SEC WDT expiry; debug ndmreset; SECCSR per-block SW reset (via CRM chain); PERICSR per-IP SW reset",
+     "order": 2,
+     "desc": "Per-instance reset so one UART/SPI can be recovered alone (reference design sw_rst_n_1 pattern).",
+     "evidence": "reference CRM per-IP SW reset",
+     "status": "Proposal"
+    },
+    {
+     "name": "peri_can_rst_n[3:0]",
+     "consumers": "CAN : i_rst_n_can",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "peri_can_clk",
+     "sources": "POR_N / BOD (cold); SECCSR system SW reset; SEC WDT expiry; debug ndmreset; SECCSR per-block SW reset (via CRM chain); PERICSR",
+     "order": 2,
+     "desc": "",
+     "evidence": "CAN HDS",
+     "status": "Spec"
+    },
+    {
+     "name": "peri_i2s_rst_n[1:0]",
+     "consumers": "I2S : i_rst_n_mclk",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "peri_i2s_mclk",
+     "sources": "POR_N / BOD (cold); SECCSR system SW reset; SEC WDT expiry; debug ndmreset; SECCSR per-block SW reset (via CRM chain); PERICSR",
+     "order": 2,
+     "desc": "Release needs MCLK running.",
+     "evidence": "I2S HDS",
+     "status": "Spec"
+    },
+    {
+     "name": "peri_aon_rst_n",
+     "consumers": "GPIO : i_gpio_osc_clk_rst_n; ADC/DAC/TEMP/VODD digital",
+     "polarity": "Low",
+     "kind": "CRM: async assert and de-assert; IP: RSYNC",
+     "sync_clock": "peri_aon_clk",
+     "sources": "POR_N / BOD (cold)",
+     "order": 1,
+     "desc": "Not reset by system SW reset so wake configuration survives.",
+     "evidence": "GPIO 6.1",
+     "status": "Proposal"
+    }
+   ],
+   "relations": [
+    {
+     "a": "peri_bus_clk",
+     "b": "peri_func_clk",
+     "relation": "SYNC 1:1",
+     "mechanism": "Same frequency, different gates; IPs cross as async anyway (UART/SPI/I2C/PWM CDC inside)."
+    },
+    {
+     "a": "peri_bus_clk",
+     "b": "peri_can_clk",
+     "relation": "SYNC 5:4",
+     "mechanism": "Treat as ASYNC (CAN has internal CDC)."
+    },
+    {
+     "a": "peri_bus_clk",
+     "b": "peri_i2s_mclk",
+     "relation": "ASYNC",
+     "mechanism": "CDC inside I2S."
+    },
+    {
+     "a": "peri_aon_clk",
+     "b": "peri_bus_clk",
+     "relation": "ASYNC",
+     "mechanism": "GPIO OSC-domain synchroniser."
+    },
+    {
+     "a": "peri_bus_clk",
+     "b": "BUSS clock",
+     "relation": "ASYNC",
+     "mechanism": "AXI4 M / S bridges (CSR also through PERI.S, no AXI4-Lite)."
+    }
+   ],
+   "interfaces": [],
+   "notes": [
+    "N1. UART 021 / I2C 026 open RTL differ from IP specifications (single clock); the clock table follows the IP specifications. Choose one revision.",
+    "N2. Timer/PWM x18: in-house PWM (3 async clocks) or VLSIT 015 Timer (PARA_ASYNC) - both fit peri_func_clk + peri_bus_clk.",
+    "N3. CAN message RAM is outside the IP: each CAN instance needs SRAM on peri_bus_clk.",
+    "N4. Bridge halves: the block-side half of every async bridge is reset together with its BUS-side half (AsyncAXI4/APB bridge rule: both resets asserted together), or the BUS side isolates the port first with axi_isolate (PreAnalysis P-9) before a single-block reset."
+   ]
+  }
+ ],
+ "reset_sequence": [
+  {
+   "step": 0,
+   "block": "TOP",
+   "action": "VDD + XTAL stable, POR_N held low, boot straps sampled",
+   "resets": "POR_N",
+   "handshake": "-",
+   "evidence": "BOOT step 0",
+   "status": "Spec"
+  },
+  {
+   "step": 1,
+   "block": "BLKSEC",
+   "action": "SECCRM FSM on OSC 24 MHz: POR filter, OTP sense, lifecycle decode; release sec_aon_rst_n then sec_core_rst_n (Ibex fetch_enable after FSM done)",
+   "resets": "sec_core_rst_n",
+   "handshake": "OTP sense done",
+   "evidence": "BOOT step 0b; reference CRM",
+   "status": "Proposal"
+  },
+  {
+   "step": 2,
+   "block": "BLKSEC",
+   "action": "ROM authenticates BLS; BLS programs PLL_ROOT, waits lock (timeout -> E_PLL), switches sec_core_clk OSC -> PLL by the glitch-free mux",
+   "resets": "-",
+   "handshake": "pll_lock",
+   "evidence": "BOOT step 1-2; reference CRM safe sequence",
+   "status": "Proposal"
+  },
+  {
+   "step": 3,
+   "block": "Fabric",
+   "action": "Enable root_clk through BUSNCRM (north hub) and BUSSCRM (south hub); release BUSN, BUSS, MEM, DRAM_0/1 (aon -> cfg -> PHY after PLL_DRAM lock -> ctl), PERI bus",
+   "resets": "busn_rst_n, buss_rst_n, mem_*, dram_*",
+   "handshake": "each CRM pll_lock + rst_done",
+   "evidence": "BOOT step 2",
+   "status": "Proposal"
+  },
+  {
+   "step": 4,
+   "block": "BLKDRAM",
+   "action": "DDR init: dfi_init_start until dfi_init_complete, RESET# 200 us, 500 us to CKE, tXPR/tDLLK/tZQinit, training",
+   "resets": "-",
+   "handshake": "dfi_init_complete, o_mission_ready",
+   "evidence": "DDR MAS",
+   "status": "Spec"
+  },
+  {
+   "step": 5,
+   "block": "BLKCPU1",
+   "action": "SBF locks DDR/D2 firewalls, loads RTOS to IRAM_1, locks CPU1 boot_addr; release cpu1_bus_rst_n then cpu1_hart_rst_n (R2: CPU1 before CPU0)",
+   "resets": "cpu1_hart_rst_n",
+   "handshake": "mailbox ready",
+   "evidence": "BOOT R2 Step 3 (decided 2026-12-12)",
+   "status": "Decision"
+  }
+ ],
+ "open_issues": [
+  {
+   "topic": "CPU0/CPU1 frequency",
+   "finding": "BASE/CDCP 800/400 MHz vs HASv2 600/300 MHz",
+   "proposal": "Workbook follows BASE (user requirement 2026-12-05); HAS update needed",
+   "blocks": "CPU0, CPU1",
+   "id": "C1"
+  },
+  {
+   "topic": "NPU 3 TOPS",
+   "finding": "1024 MAC x 800 MHz = 1.64 TOPS (HAS also says 1.32)",
+   "proposal": "Decide: 2 instances, bigger array, or target change",
+   "blocks": "NPU",
+   "id": "C2"
+  },
+  {
+   "topic": "VPU 4K30",
+   "finding": "MAS sized for 1080p30 at 100 MHz; 4K30 needs >= 306 MHz (P/B), ~759 MHz for I frames",
+   "proposal": "Confirm product target / second core",
+   "blocks": "VPU",
+   "id": "C3"
+  },
+  {
+   "topic": "ISP clock",
+   "finding": "MAS 1 ppc 500/550 MHz vs requirement 4 ppc 150-200 MHz",
+   "proposal": "Decided 320 MHz 1 ppc (PLL_MM VCO 960 /3), 480 MHz option; 550 MHz impossible with UPPLLCG001GCA",
+   "blocks": "MM",
+   "id": "C4"
+  },
+  {
+   "topic": "D-PHY lane rate",
+   "finding": "HAS v0.1 1.0 Gb/s/lane leaves ~10 % margin for 4K30 RAW12",
+   "proposal": "Specify >= 1.5 Gb/s/lane PHY; vendor not selected",
+   "blocks": "MM",
+   "id": "C5"
+  },
+  {
+   "topic": "DDR PHY spec",
+   "finding": "Combo PHY spec missing: ref clock, internal PLL/DLL, cfg clock, resets",
+   "proposal": "Obtain specs before freezing DRAMCRM (A1)",
+   "blocks": "DRAM",
+   "id": "C6"
+  }
+ ],
+ "sources": [
+  [
+   "HASv2",
+   "DEMO1 hardware architecture specification",
+   "CPU 600/300/200 MHz, OSC 20 MHz, TCLK 20 MHz, ICG and CGF rules"
+  ],
+  [
+   "BASE",
+   "DEMO1 project baseline",
+   "User requirement 2026-12-05: dual RV 800 MHz, RT RV 400 MHz, DDR3 2 x32 CK 800 MHz, ISP/video 4K30, NPU 3 TOPS"
+  ],
+  [
+   "PRE",
+   "DEMO1_pre_analysis_report.md",
+   "BUS 400 MHz 128-bit, DRAM 2 ports, bandwidth table (section 8.1), TS/FDD to CRM"
+  ],
+  [
+   "BOOT",
+   "DEMO1_boot_flow_analysis.md, Booting_spec.json",
+   "SECCRM releases SEC first, CRM chain, order R2 (CPU1 before CPU0), QSPI 25/50 MHz"
+  ],
+  [
+   "CDCP",
+   "CDC_planing_2027.pdf",
+   "Clock domain planning (CPU 800/400 MHz)"
+  ],
+  [
+   "BLKJSON",
+   "*_spec.json of the block diagrams (Secure, CPU_Wrapper_0/1, BLKDRAM, Multimedia, HSI, NPU, VPU, PERI, MEM, BUSN, BUSS)",
+   "CRM nodes, PLL decisions, clock notes"
+  ],
+  [
+   "reference CRM",
+   "Reference CRM specification v3.0",
+   "CRM conventions: active-low resets, per-IP gate and SW reset, glitch-free mux, divider, PLL control, POR filter"
+  ],
+  [
+   "IBEX",
+   "Secure CPU configuration workbook (Ibex security configuration), lowRISC ibex_top.sv",
+   "Ibex ports clk_i, rst_ni, test_en_i, fetch_enable_i"
+  ],
+  [
+   "CVA6",
+   "002_CVA6_CPU/cva6 user manual, cva6.sv",
+   "Single clk_i, rst_ni, async irq/debug inputs"
+  ],
+  [
+   "PLIC",
+   "PLIC hardware design specification",
+   "i_plic_pclk single clock, edge pulse >= 2 pclk"
+  ],
+  [
+   "CLINT",
+   "VLSIT_OPEN_IP_CORE/029_CLINT",
+   "i_clk_bus + always-on i_clk_mtime"
+  ],
+  [
+   "DBG",
+   "VLSIT_OPEN_IP_CORE/030_RISCV_Debug (notes), pulp riscv-dbg",
+   "TCK async, DM clock >= 6 x TCK, ndmreset rules"
+  ],
+  [
+   "MBX",
+   "Mailbox hardware design specification",
+   "pclk0/pclk1 async, single rst_crm_n"
+  ],
+  [
+   "WDT",
+   "WDT hardware design specification, VLSIT 020_WDT",
+   "pclk + wdogclk"
+  ]
+ ]
+}

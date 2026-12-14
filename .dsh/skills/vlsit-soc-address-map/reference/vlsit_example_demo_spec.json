@@ -1,10 +1,10 @@
 {
- "project": "FX1",
- "prefix": "FTEL",
+ "project": "DEMO1",
+ "prefix": "VLSIT",
  "addr_width": 32,
  "sources": [
-  "FX1_Diagram_v2.0.drawio (block tabs, BUSN Block, BUSS Block)",
-  "FTEL_FX1_PreAnalysis.md sections 4.1-4.6 and 10",
+  "DEMO1_Diagram.drawio (block tabs, BUSN Block, BUSS Block)",
+  "DEMO1_pre_analysis_report.md sections 4.1-4.6 and 10",
   "pulp-platform/axi master (axi_xbar, axi_modify_address, axi_to_apb, axi_lite_to_apb)"
  ],
  "decisions": [

@@ -26,11 +26,11 @@ Standard library only by default. Text files are always read and written as UTF-
 the default encoding on Windows is the local code page.
 
 Examples:
-  vlsit_soc_address_map.py init FX9_address_map_spec.json --project FX9
-  vlsit_soc_address_map.py check FX9_address_map_spec.json
-  vlsit_soc_address_map.py yaml FX9_address_map_spec.json --out FX9_address_map_spec.yaml
-  vlsit_soc_address_map.py build FX9_address_map_spec.json --out-dir . --engine stdlib
-  vlsit_soc_address_map.py verify FX9_address_map_spec.json FTEL_FX9_Address_Map_All_Views.xlsx
+  vlsit_soc_address_map.py init DEMO2_address_map_spec.json --project DEMO2
+  vlsit_soc_address_map.py check DEMO2_address_map_spec.json
+  vlsit_soc_address_map.py yaml DEMO2_address_map_spec.json --out DEMO2_address_map_spec.yaml
+  vlsit_soc_address_map.py build DEMO2_address_map_spec.json --out-dir . --engine stdlib
+  vlsit_soc_address_map.py verify DEMO2_address_map_spec.json VLSIT_DEMO2_Address_Map_All_Views.xlsx
 """
 import argparse
 import json
@@ -154,7 +154,7 @@ class Model:
         self.spec = spec
         self.errors, self.warns = [], []
         self.project = spec.get('project', 'SOC')
-        self.prefix = spec.get('prefix', 'FTEL')
+        self.prefix = spec.get('prefix', 'VLSIT')
         self.aw = int(spec.get('addr_width', 32))
         self.full = 1 << self.aw
         self.masters = spec.get('masters', [])
@@ -822,7 +822,7 @@ def main():
     p = sub.add_parser('init', help='write a starter spec')
     p.add_argument('out')
     p.add_argument('--project', default='SOC')
-    p.add_argument('--prefix', default='FTEL')
+    p.add_argument('--prefix', default='VLSIT')
     p.add_argument('--force', action='store_true')
     p = sub.add_parser('check', help='check a spec')
     p.add_argument('spec')

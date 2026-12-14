@@ -1,0 +1,97 @@
+# Architecture JSON schema
+
+`spec/src/<SOC>_arch.json` is the single source of the architecture. Every draw.io page spec and every workbook of this skill is generated from it, and `consistency` checks the outputs against it. Start from [vlsit_example_arch.json](vlsit_example_arch.json) (generic DEMO1; every value there is illustrative).
+
+## Contents
+
+- Top level
+- Technology, die and estimation
+- Clock sources
+- Blocks
+- Interrupt controllers
+- Boot
+- Workbooks
+- Drawing and notes
+- Rules the `check` action applies
+
+## Top level
+
+| Key | Type | Meaning |
+|---|---|---|
+| `soc` | string | SoC name; letters, digits, `_` and `-` |
+| `version`, `date`, `author`, `status` | string | Shown in every Summary sheet |
+| `application` | string | One line; used in the reports |
+| `sources` | list | `{key, doc, what}`: the source keys used in `source` fields |
+
+## Technology, die and estimation
+
+| Key | Meaning |
+|---|---|
+| `technology.node`, `technology.source` | Process node only when the input gives it; otherwise "TBD" |
+| `die.core_w_mm`, `die.core_h_mm` | Core size; when absent it is computed from the block areas, `channel_overhead` (default 0.08) and `aspect` |
+| `estimation.ge_area_um2` | Area of one gate equivalent (NAND2 X1) in um2 |
+| `estimation.util` | Placement utilization (default 0.6) |
+| `estimation.sram_mm2_per_mbit` | SRAM macro density including periphery |
+| `estimation.sram_halo` | SRAM halo and channel ratio (default 0.15) |
+| `estimation.block_overhead` | CRM, CSR, bridge halves and routing ratio (default 0.15) |
+| `estimation.source` | Required: where the parameters come from |
+
+Area of one block instance = (std-cell + SRAM + hard macro) x (1 + block_overhead), where std-cell = sum(qty x area_um2, or qty x kGE x 1000 x ge_area_um2) / util, and SRAM = sum(qty x sram_kb) x 8 / 1024 x sram_mm2_per_mbit x (1 + sram_halo).
+
+## Clock sources
+
+| Key | Meaning |
+|---|---|
+| `oscillator` | `{name, mhz, source}`; feeds the root CRM |
+| `pll_spec` | `{ref_min, ref_max, pfd_min, pfd_max, vco_min, vco_max, odiv[], source}` from the PLL datasheet |
+| `plls[]` | `{name, block, ndiv, mdiv, odiv, out_mhz, purpose}`; out = osc / ndiv x mdiv / odiv |
+
+## Blocks
+
+`blocks[]`, one entry per physical block:
+
+| Key | Meaning |
+|---|---|
+| `name` | Short name, for example `CPU`; local names use it as prefix (`CPUCRM`, `CPUCSR`, `CPUSBUS`) |
+| `label` | Shown name; default `BLK<name>` |
+| `full` | Full name |
+| `kind` | `bus` for a system bus block (drawn as a bar on the TOP page); any other word otherwise |
+| `instances` | Number of copies on the die (default 1) |
+| `summary` | One line shown on the floorplan |
+| `page` | draw.io page name; default `<name> Block` |
+| `place` | `[x0, y0, x1, y1]` in mm on the core; when absent the block is shelf-packed |
+| `notes[]` | Extra lines for the Notes panel of the block page |
+| `crm` | `{parent, pll, clocks[]}`; `parent` is the upstream block (`null` for the one root), `pll` a name from `plls` or `null`; `clocks[]` is `{name, mhz, reason, source}` |
+| `ports[]` | `{bus, role, protocol, width}`; `bus` is a block of kind `bus`; `role` `M` when this block is the manager, `S` when it is the subordinate |
+| `ips[]` | `{name, category, qty, kge or area_um2, sram_kb, sram_config, macro_mm2, macro_wh, role, optional, status, source, note}`; `role` `M` for an IP that is a manager on the block bus; `optional` draws it dashed |
+| `irq[]` | `{name, lines, to[], type, polarity, desc, source}`; `to` lists interrupt controllers |
+| `windows[]` | `{name, base, size}`; base as hex text (`0x8000_0000`), size as `16M`, `1G`, `64K` or a number |
+
+## Interrupt controllers
+
+`irq_controllers[]`: `{name, block, cpu, sources, targets, first_id, max_lines_per_block, note}`. Each block that sends at least one interrupt to a controller gets one slot of `max_lines_per_block` (default 16) level lines from its `<block>CSR` IRQ combiner, in the order of `blocks`. ID = first_id + max_lines_per_block x slot + line.
+
+## Boot
+
+`boot.actors[]` (one lane each), `boot.steps[]` `{id, actor, title, lines[], next[]}` and `boot.notes[]`.
+
+## Workbooks
+
+`workbooks.common` and `workbooks.<kind>` for kind `memory_map`, `gate_size`, `interrupt_map`, `clock_reset`:
+
+| Key | Meaning |
+|---|---|
+| `file` | File name of the workbook in `spec/` (used by `consistency`) |
+| `inputs[]` | `{item, detail, source, status, owner}`: Summary section 1 |
+| `assumptions[]` | Same keys: Summary section 2 |
+| `requests[]` | Same keys: Summary section 3 |
+
+The rows of `common` come first in every workbook, then the rows of the workbook's own kind.
+
+## Drawing and notes
+
+`floorplan_notes[]`, `top_notes[]`, `crm_notes[]`, and `drawing.floorplan_px_per_mm`, `drawing.crm_px_per_mm` to force a scale.
+
+## Rules the `check` action applies
+
+Errors: duplicate block, no `estimation.source`, an IP number without `source`, a CRM parent that is not a block, not exactly one root CRM, a CRM loop, a block outside the core or overlapping another, overlapping address windows, an interrupt to an unknown controller, more lines than `max_lines_per_block`, a highest ID above `sources`, a PLL outside `pll_spec`. Warnings: missing `ge_area_um2` or `sram_mm2_per_mbit`, a clock without `reason`, a drawn area below 90 % of the estimate, a window that is not naturally aligned, PLLs without `pll_spec`.

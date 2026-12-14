@@ -10,4 +10,4 @@ Ask only what the material does not answer, in one short message per round. Grou
 | Access of non-CPU masters | global map cells (R-009) | "NPU: memory only, no peripheral access?" |
 | Security restrictions | `-` cells and decisions (R-010) | "Must CPU0/CPU1 be blocked from the secure block?" |
 | Unmatched address response | BUS sheet line (R-015) | "Default DECERR, or a default port?" |
-| File prefix and output folder | file name (R-016) | "FTEL_<project>_Address_Map_All_Views.xlsx in the project folder?" |
+| File prefix and output folder | file name (R-016) | "VLSIT_<project>_Address_Map_All_Views.xlsx in the project folder?" |

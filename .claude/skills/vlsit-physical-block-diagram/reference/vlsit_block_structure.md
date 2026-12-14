@@ -2,11 +2,11 @@
 
 Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-004 to R-011).
 The worked example is [vlsit_example_secure_block.json](vlsit_example_secure_block.json),
-the FX1 Secure Block.
+the DEMO1 Secure Block.
 
 ## Architecture philosophy
 
-A System-on-Chip (SoC) such as FX1 is built from several physical blocks joined at the
+A System-on-Chip (SoC) such as DEMO1 is built from several physical blocks joined at the
 top level. Every block-to-block connection is asynchronous.
 
 - **Bus.** Each block reaches the system BUS (inside the BLKBUS block) through two async

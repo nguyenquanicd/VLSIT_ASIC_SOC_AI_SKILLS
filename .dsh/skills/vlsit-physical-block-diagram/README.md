@@ -55,12 +55,12 @@ file spec JSON để sinh lại trang, và ảnh PNG để kiểm tra bằng m�
 ## How to use
 
 **EN** — Ask for it in plain words, for example "draw the block diagram of physical block
-BLKCPU0" or "add a Secure Block tab to FX1_Diagram_v2.0.drawio"; the assistant picks the skill
+BLKCPU0" or "add a Secure Block tab to DEMO1_Diagram.drawio"; the assistant picks the skill
 from its description. You can also invoke it by name with your tool's skill command. The worked
 example is [reference/vlsit_example_secure_block.json](reference/vlsit_example_secure_block.json).
 
 **VI** — Yêu cầu bằng lời thường, ví dụ "vẽ block diagram cho physical block BLKCPU0" hoặc "thêm
-tab Secure Block vào FX1_Diagram_v2.0.drawio"; trợ lý tự chọn skill theo mô tả. Cũng có thể gọi
+tab Secure Block vào DEMO1_Diagram.drawio"; trợ lý tự chọn skill theo mô tả. Cũng có thể gọi
 theo tên bằng lệnh skill của công cụ. Ví dụ đầy đủ ở
 [reference/vlsit_example_secure_block.json](reference/vlsit_example_secure_block.json).
 

@@ -7,7 +7,7 @@ The spec is one JSON object (or the same structure in YAML when the user chose Y
 | Key | Required | Meaning |
 |---|---|---|
 | `project` | yes | project name, used in sheet titles and the file name |
-| `prefix` | no (default `FTEL`) | file name prefix (R-016) |
+| `prefix` | no (default `VLSIT`) | file name prefix (R-016) |
 | `addr_width` | no (default 32) | system address width in bits |
 | `sources` | yes | the documents, drawings and RTL the spec was taken from (R-003) |
 | `decisions` | no | designer decisions, one line each with date (R-010); printed under the global map |
@@ -72,4 +72,4 @@ The rule of a component is `slice` when its window is NAPOT in the input space o
 
 ## Example
 
-[vlsit_example_fx1_spec.json](vlsit_example_fx1_spec.json) is a complete spec: two system BUSes (`BUSNSBUS`, `BUSSSBUS`) joined by links, 23 local BUSes, a secure block root with a default rule, two DRAM channels with two ports each, 127 slaves and 12 master views.
+[vlsit_example_demo_spec.json](vlsit_example_demo_spec.json) is a complete spec: two system BUSes (`BUSNSBUS`, `BUSSSBUS`) joined by links, 23 local BUSes, a secure block root with a default rule, two DRAM channels with two ports each, 127 slaves and 12 master views.

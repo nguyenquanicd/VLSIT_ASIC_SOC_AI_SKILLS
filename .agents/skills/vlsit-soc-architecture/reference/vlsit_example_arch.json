@@ -1,0 +1,813 @@
+{
+ "soc": "DEMO1",
+ "version": "0.1",
+ "date": "2026-01-01",
+ "author": "",
+ "status": "Example - every value below is illustrative and must be replaced from the input or the research",
+ "application": "Example: edge vision SoC (camera in, neural network inference, Ethernet out)",
+ "technology": {
+  "node": "TBD (not given in the input)",
+  "source": "Input - not given"
+ },
+ "estimation": {
+  "ge_area_um2": 0.6,
+  "util": 0.6,
+  "sram_mm2_per_mbit": 0.5,
+  "sram_halo": 0.15,
+  "block_overhead": 0.15,
+  "source": "Assumption A1 of the pre-analysis report: generic planar-node values, replace with the library data"
+ },
+ "die": {
+  "channel_overhead": 0.08,
+  "aspect": 1.2,
+  "core_w_mm": 6.0,
+  "core_h_mm": 4.4,
+  "source": "Estimate from the block areas plus 8 % channels"
+ },
+ "oscillator": {
+  "name": "XTAL OSC",
+  "mhz": 24,
+  "source": "Assumption A2: common crystal, gives camera MCLK"
+ },
+ "pll_spec": {
+  "name": "Generic integer-N PLL (example)",
+  "ref_min": 4,
+  "ref_max": 64,
+  "pfd_min": 4,
+  "pfd_max": 16,
+  "vco_min": 700,
+  "vco_max": 1000,
+  "odiv": [
+   1,
+   2,
+   4,
+   8
+  ],
+  "source": "Example datasheet values - replace"
+ },
+ "plls": [
+  {
+   "name": "PLL_ROOT",
+   "block": "SEC",
+   "ndiv": 3,
+   "mdiv": 100,
+   "odiv": 2,
+   "out_mhz": 400,
+   "purpose": "root_clk for CRMs without a PLL"
+  },
+  {
+   "name": "PLL_CPU",
+   "block": "CPU",
+   "ndiv": 3,
+   "mdiv": 100,
+   "odiv": 1,
+   "out_mhz": 800,
+   "purpose": "CPU cores"
+  },
+  {
+   "name": "PLL_DRAM",
+   "block": "DRAM",
+   "ndiv": 3,
+   "mdiv": 100,
+   "odiv": 2,
+   "out_mhz": 400,
+   "purpose": "DDR controller, PHY reference"
+  }
+ ],
+ "irq_controllers": [
+  {
+   "name": "PLIC_0",
+   "block": "CPU",
+   "cpu": "CPU (application, 2 harts)",
+   "sources": 127,
+   "targets": 4,
+   "max_lines_per_block": 16,
+   "first_id": 1
+  },
+  {
+   "name": "PLIC_S",
+   "block": "SEC",
+   "cpu": "SEC CPU",
+   "sources": 63,
+   "targets": 1,
+   "max_lines_per_block": 16,
+   "first_id": 1
+  }
+ ],
+ "blocks": [
+  {
+   "name": "SEC",
+   "full": "Secure block",
+   "kind": "secure",
+   "summary": "Secure CPU, ROM/RAM, crypto, OTP, root CRM",
+   "place": [
+    4.7,
+    0,
+    6.0,
+    1.7
+   ],
+   "crm": {
+    "parent": null,
+    "pll": "PLL_ROOT",
+    "clocks": [
+     {
+      "name": "sec_core_clk",
+      "mhz": 200,
+      "reason": "Example: root_clk /2"
+     }
+    ]
+   },
+   "ports": [
+    {
+     "bus": "BUSN",
+     "role": "M",
+     "protocol": "AXI4"
+    }
+   ],
+   "ips": [
+    {
+     "name": "Secure CPU",
+     "category": "CPU core",
+     "qty": 1,
+     "kge": 60,
+     "source": "R3 (research report, example)"
+    },
+    {
+     "name": "SEC ROM",
+     "category": "ROM",
+     "qty": 1,
+     "sram_kb": 64,
+     "source": "Assumption A3"
+    },
+    {
+     "name": "SEC RAM",
+     "category": "SRAM",
+     "qty": 1,
+     "sram_kb": 128,
+     "source": "Assumption A3"
+    },
+    {
+     "name": "Crypto (AES, SHA, PKA)",
+     "category": "Logic",
+     "qty": 1,
+     "kge": 250,
+     "source": "R5 (example)"
+    },
+    {
+     "name": "OTP controller + OTP",
+     "category": "OTP",
+     "qty": 1,
+     "kge": 15,
+     "macro_mm2": 0.12,
+     "source": "Assumption A4"
+    },
+    {
+     "name": "PLIC_S",
+     "category": "Logic",
+     "qty": 1,
+     "kge": 15,
+     "source": "Assumption A5"
+    }
+   ],
+   "irq": [
+    {
+     "name": "SEC_WDT",
+     "to": [
+      "PLIC_S"
+     ],
+     "desc": "Secure watchdog"
+    }
+   ],
+   "windows": [
+    {
+     "name": "SEC",
+     "base": "0x0100_0000",
+     "size": "16M"
+    }
+   ]
+  },
+  {
+   "name": "BUSN",
+   "full": "North system bus",
+   "kind": "bus",
+   "summary": "AXI4 crossbar 128-bit",
+   "place": [
+    0,
+    1.7,
+    6.0,
+    2.0
+   ],
+   "crm": {
+    "parent": "SEC",
+    "pll": null,
+    "clocks": [
+     {
+      "name": "busn_clk",
+      "mhz": 400,
+      "reason": "Example: 128-bit x 400 MHz = 6.4 GB/s, one DDR channel"
+     }
+    ]
+   },
+   "ports": [
+    {
+     "bus": "BUSS",
+     "role": "M",
+     "protocol": "AXI4"
+    },
+    {
+     "bus": "BUSS",
+     "role": "S",
+     "protocol": "AXI4"
+    }
+   ],
+   "ips": [
+    {
+     "name": "AXI4 crossbar",
+     "category": "Logic",
+     "qty": 1,
+     "kge": 300,
+     "source": "Assumption A6"
+    }
+   ],
+   "irq": [
+    {
+     "name": "BUSN_ERR",
+     "to": [
+      "PLIC_0",
+      "PLIC_S"
+     ],
+     "desc": "Decode or timeout error"
+    }
+   ]
+  },
+  {
+   "name": "BUSS",
+   "full": "South system bus",
+   "kind": "bus",
+   "summary": "AXI4 crossbar 128-bit",
+   "place": [
+    0,
+    2.6,
+    6.0,
+    2.9
+   ],
+   "crm": {
+    "parent": "BUSN",
+    "pll": null,
+    "clocks": [
+     {
+      "name": "buss_clk",
+      "mhz": 400,
+      "reason": "Example: same rate as BUSN"
+     }
+    ]
+   },
+   "ports": [],
+   "ips": [
+    {
+     "name": "AXI4 crossbar",
+     "category": "Logic",
+     "qty": 1,
+     "kge": 250,
+     "source": "Assumption A6"
+    }
+   ],
+   "irq": [
+    {
+     "name": "BUSS_ERR",
+     "to": [
+      "PLIC_0"
+     ],
+     "desc": "Decode or timeout error"
+    }
+   ]
+  },
+  {
+   "name": "CPU",
+   "full": "Application CPU block",
+   "kind": "cpu",
+   "summary": "2 application cores, L2, PLIC, CLINT",
+   "place": [
+    0,
+    0,
+    2.3,
+    1.7
+   ],
+   "crm": {
+    "parent": "BUSN",
+    "pll": "PLL_CPU",
+    "clocks": [
+     {
+      "name": "cpu_core_clk",
+      "mhz": 800,
+      "reason": "Example: performance target"
+     }
+    ]
+   },
+   "ports": [
+    {
+     "bus": "BUSN",
+     "role": "M",
+     "protocol": "AXI4"
+    }
+   ],
+   "ips": [
+    {
+     "name": "Application core",
+     "category": "CPU core",
+     "qty": 2,
+     "kge": 400,
+     "source": "R1 (example)"
+    },
+    {
+     "name": "L2 cache 512 KB",
+     "category": "SRAM",
+     "qty": 1,
+     "kge": 80,
+     "sram_kb": 512,
+     "source": "R1 (example)"
+    },
+    {
+     "name": "PLIC_0",
+     "category": "Logic",
+     "qty": 1,
+     "kge": 30,
+     "source": "Assumption A5"
+    },
+    {
+     "name": "CLINT",
+     "category": "Logic",
+     "qty": 1,
+     "kge": 5,
+     "source": "Assumption A5"
+    }
+   ],
+   "irq": [
+    {
+     "name": "CPU_PMU",
+     "to": [
+      "PLIC_0"
+     ],
+     "lines": 2,
+     "desc": "Performance monitor, one per hart"
+    }
+   ],
+   "windows": [
+    {
+     "name": "CPU",
+     "base": "0x0200_0000",
+     "size": "16M"
+    }
+   ]
+  },
+  {
+   "name": "NPU",
+   "full": "Neural processing block",
+   "kind": "accel",
+   "summary": "NPU with local SRAM",
+   "place": [
+    2.3,
+    0,
+    4.7,
+    1.7
+   ],
+   "crm": {
+    "parent": "BUSN",
+    "pll": null,
+    "clocks": [
+     {
+      "name": "npu_core_clk",
+      "mhz": 400,
+      "reason": "Example: root_clk /1"
+     }
+    ]
+   },
+   "ports": [
+    {
+     "bus": "BUSN",
+     "role": "M",
+     "protocol": "AXI4"
+    },
+    {
+     "bus": "BUSN",
+     "role": "S",
+     "protocol": "AXI4-Lite"
+    }
+   ],
+   "ips": [
+    {
+     "name": "NPU core",
+     "category": "Logic",
+     "qty": 1,
+     "kge": 1200,
+     "source": "R12 (example)"
+    },
+    {
+     "name": "NPU SRAM",
+     "category": "SRAM",
+     "qty": 1,
+     "sram_kb": 512,
+     "source": "R12 (example)"
+    }
+   ],
+   "irq": [
+    {
+     "name": "NPU_DONE",
+     "to": [
+      "PLIC_0"
+     ],
+     "desc": "Job done or error"
+    }
+   ],
+   "windows": [
+    {
+     "name": "NPU",
+     "base": "0x0400_0000",
+     "size": "16M"
+    }
+   ]
+  },
+  {
+   "name": "DRAM",
+   "full": "DRAM controller block",
+   "kind": "dram",
+   "summary": "DDR controller and PHY x32",
+   "place": [
+    0,
+    2.0,
+    6.0,
+    2.6
+   ],
+   "crm": {
+    "parent": "BUSN",
+    "pll": "PLL_DRAM",
+    "clocks": [
+     {
+      "name": "dram_ctl_clk",
+      "mhz": 400,
+      "reason": "Example: DFI 1:2 at DDR-1600"
+     }
+    ]
+   },
+   "ports": [
+    {
+     "bus": "BUSN",
+     "role": "S",
+     "protocol": "AXI4"
+    },
+    {
+     "bus": "BUSS",
+     "role": "S",
+     "protocol": "AXI4"
+    }
+   ],
+   "ips": [
+    {
+     "name": "DDR controller",
+     "category": "Logic",
+     "qty": 1,
+     "kge": 400,
+     "source": "R2 (example)"
+    },
+    {
+     "name": "DDR PHY x32",
+     "category": "PHY",
+     "qty": 1,
+     "macro_mm2": 2.5,
+     "source": "R2 (example vendor brief)"
+    }
+   ],
+   "irq": [
+    {
+     "name": "DRAM_CTRL",
+     "to": [
+      "PLIC_0"
+     ],
+     "desc": "Controller error"
+    }
+   ],
+   "windows": [
+    {
+     "name": "DDR",
+     "base": "0x8000_0000",
+     "size": "1G"
+    },
+    {
+     "name": "DRAM CSR",
+     "base": "0x0500_0000",
+     "size": "16M"
+    }
+   ]
+  },
+  {
+   "name": "MEM",
+   "full": "On-chip memory and boot flash block",
+   "kind": "mem",
+   "summary": "SYSRAM, QSPI XIP, SD/eMMC",
+   "place": [
+    0,
+    2.9,
+    4.6,
+    4.4
+   ],
+   "crm": {
+    "parent": "BUSS",
+    "pll": null,
+    "clocks": [
+     {
+      "name": "mem_bus_clk",
+      "mhz": 400,
+      "reason": "Example: bus rate"
+     }
+    ]
+   },
+   "ports": [
+    {
+     "bus": "BUSS",
+     "role": "S",
+     "protocol": "AXI4"
+    }
+   ],
+   "ips": [
+    {
+     "name": "SYSRAM 1 MB",
+     "category": "SRAM",
+     "qty": 1,
+     "kge": 40,
+     "sram_kb": 1024,
+     "source": "Assumption A7"
+    },
+    {
+     "name": "QSPI controller",
+     "category": "Logic",
+     "qty": 1,
+     "kge": 40,
+     "source": "R8 (example)"
+    },
+    {
+     "name": "SD/eMMC host",
+     "category": "Logic",
+     "qty": 1,
+     "kge": 60,
+     "source": "R8 (example)"
+    }
+   ],
+   "irq": [
+    {
+     "name": "QSPI",
+     "to": [
+      "PLIC_0"
+     ]
+    },
+    {
+     "name": "SDMMC",
+     "to": [
+      "PLIC_0"
+     ]
+    }
+   ],
+   "windows": [
+    {
+     "name": "SYSRAM",
+     "base": "0x1000_0000",
+     "size": "2M"
+    },
+    {
+     "name": "QSPI XIP",
+     "base": "0x2000_0000",
+     "size": "256M"
+    }
+   ]
+  },
+  {
+   "name": "PERI",
+   "full": "Peripheral block",
+   "kind": "peri",
+   "summary": "UART, I2C, SPI, GPIO, timers, Ethernet",
+   "place": [
+    4.6,
+    2.9,
+    6.0,
+    4.4
+   ],
+   "crm": {
+    "parent": "BUSS",
+    "pll": null,
+    "clocks": [
+     {
+      "name": "peri_apb_clk",
+      "mhz": 100,
+      "reason": "Example: root_clk /4"
+     }
+    ]
+   },
+   "ports": [
+    {
+     "bus": "BUSS",
+     "role": "S",
+     "protocol": "AXI4"
+    }
+   ],
+   "ips": [
+    {
+     "name": "UART x2",
+     "category": "Logic",
+     "qty": 2,
+     "kge": 10,
+     "source": "Assumption A8"
+    },
+    {
+     "name": "I2C x2",
+     "category": "Logic",
+     "qty": 2,
+     "kge": 8,
+     "source": "Assumption A8"
+    },
+    {
+     "name": "SPI",
+     "category": "Logic",
+     "qty": 1,
+     "kge": 12,
+     "source": "Assumption A8"
+    },
+    {
+     "name": "GPIO",
+     "category": "Logic",
+     "qty": 1,
+     "kge": 10,
+     "source": "Assumption A8"
+    },
+    {
+     "name": "Ethernet MAC",
+     "category": "Logic",
+     "qty": 1,
+     "kge": 150,
+     "sram_kb": 16,
+     "source": "R9 (example)"
+    }
+   ],
+   "irq": [
+    {
+     "name": "UART",
+     "lines": 2,
+     "to": [
+      "PLIC_0"
+     ]
+    },
+    {
+     "name": "I2C",
+     "lines": 2,
+     "to": [
+      "PLIC_0"
+     ]
+    },
+    {
+     "name": "SPI",
+     "to": [
+      "PLIC_0"
+     ]
+    },
+    {
+     "name": "GPIO",
+     "to": [
+      "PLIC_0"
+     ]
+    },
+    {
+     "name": "ETH",
+     "to": [
+      "PLIC_0"
+     ]
+    }
+   ],
+   "windows": [
+    {
+     "name": "PERI",
+     "base": "0x0600_0000",
+     "size": "16M"
+    }
+   ]
+  }
+ ],
+ "boot": {
+  "actors": [
+   "Board / POR",
+   "Root CRM (hardware)",
+   "Secure CPU",
+   "Application CPU"
+  ],
+  "steps": [
+   {
+    "id": "por",
+    "actor": "Board / POR",
+    "title": "0 Power-on",
+    "lines": [
+     "supplies and XTAL stable",
+     "POR released"
+    ],
+    "next": [
+     "crm"
+    ]
+   },
+   {
+    "id": "crm",
+    "actor": "Root CRM (hardware)",
+    "title": "1 Root CRM FSM",
+    "lines": [
+     "XTAL clock to SEC only",
+     "release SEC CPU reset"
+    ],
+    "next": [
+     "rom"
+    ]
+   },
+   {
+    "id": "rom",
+    "actor": "Secure CPU",
+    "title": "2 Boot ROM",
+    "lines": [
+     "load and verify the boot loader",
+     "program PLLs"
+    ],
+    "next": [
+     "bl"
+    ]
+   },
+   {
+    "id": "bl",
+    "actor": "Secure CPU",
+    "title": "3 Boot loader",
+    "lines": [
+     "release fabric CRMs",
+     "DRAM init and training"
+    ],
+    "next": [
+     "app"
+    ]
+   },
+   {
+    "id": "app",
+    "actor": "Application CPU",
+    "title": "4 Application",
+    "lines": [
+     "release CPU reset",
+     "OS boot"
+    ],
+    "next": []
+   }
+  ],
+  "notes": [
+   "Example flow; replace with the secure boot chain chosen in the pre-analysis report."
+  ]
+ },
+ "floorplan_notes": [
+  "Example: positions follow the bus spines; replace after the floorplan review."
+ ],
+ "workbooks": {
+  "common": {
+   "inputs": [
+    {
+     "item": "Example input",
+     "detail": "Customer intention, one paragraph",
+     "source": "Input I1",
+     "status": "Given"
+    }
+   ],
+   "assumptions": [
+    {
+     "item": "Gate equivalent area",
+     "detail": "0.6 um2 per NAND2 X1",
+     "source": "Assumption A1",
+     "status": "To confirm"
+    }
+   ],
+   "requests": [
+    {
+     "item": "Standard-cell library",
+     "detail": "NAND2 X1 area, SRAM compiler density",
+     "owner": "Foundry / PD",
+     "status": "Open"
+    }
+   ]
+  },
+  "memory_map": {
+   "file": "DEMO1_Address_Map.xlsx"
+  },
+  "gate_size": {
+   "file": "DEMO1_Gate_Size_Collection.xlsx"
+  },
+  "interrupt_map": {
+   "file": "DEMO1_Interrupt_Map.xlsx"
+  },
+  "clock_reset": {
+   "file": "DEMO1_Clock_Reset_Info.xlsx"
+  }
+ },
+ "sources": [
+  {
+   "key": "R1",
+   "doc": "research/DEMO1_research_report.md, sample C1",
+   "what": "CPU size"
+  }
+ ]
+}

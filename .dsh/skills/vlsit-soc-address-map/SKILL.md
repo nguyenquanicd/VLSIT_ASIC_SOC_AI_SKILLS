@@ -67,7 +67,7 @@ List what the map still needs and ask the designer in one short message per roun
 
 ### 5. Write the spec
 
-Write `<project>_address_map_spec.json` (or `.yaml` when the user chose YAML) in the format of [reference/vlsit_spec_format.md](reference/vlsit_spec_format.md), starting from `init` or from [reference/vlsit_example_fx1_spec.json](reference/vlsit_example_fx1_spec.json):
+Write `<project>_address_map_spec.json` (or `.yaml` when the user chose YAML) in the format of [reference/vlsit_spec_format.md](reference/vlsit_spec_format.md), starting from `init` or from [reference/vlsit_example_demo_spec.json](reference/vlsit_example_demo_spec.json):
 
 - one NAPOT window per physical block, slaves inside it (R-007);
 - the BUS tree from each system BUS down to every local BUS, each with `method` `slice` (cut MSBs), `sub` (non-NAPOT, subtract the base) or `keep` (full address, with the reason in `note`) (R-011, R-012);
@@ -115,7 +115,7 @@ Read a file only when the step needs it.
 | File | Read it when |
 |---|---|
 | [reference/vlsit_spec_format.md](reference/vlsit_spec_format.md) | Step 5: keys of the spec, number formats, how a slave finds its BUS |
-| [reference/vlsit_example_fx1_spec.json](reference/vlsit_example_fx1_spec.json) | Step 5: a complete spec (FX1, 25 BUSes, 127 slaves, 12 master views) to copy from |
+| [reference/vlsit_example_demo_spec.json](reference/vlsit_example_demo_spec.json) | Step 5: a complete spec (DEMO1, 25 BUSes, 127 slaves, 12 master views) to copy from |
 | [reference/vlsit_pulp_axi_notes.md](reference/vlsit_pulp_axi_notes.md) | Steps 5 and 6: what pulp-platform/axi can and cannot do with addresses, and when to keep the full address |
 | [reference/vlsit_designer_questions.md](reference/vlsit_designer_questions.md) | Step 4: the usual gaps and how to ask about them |
 | [reference/vlsit_glossary.md](reference/vlsit_glossary.md) | An abbreviation is unclear |
