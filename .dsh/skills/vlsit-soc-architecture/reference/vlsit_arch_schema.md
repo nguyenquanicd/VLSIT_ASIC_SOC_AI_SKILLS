@@ -29,6 +29,9 @@
 |---|---|
 | `technology.node`, `technology.source` | Process node only when the input gives it; otherwise "TBD" |
 | `die.core_w_mm`, `die.core_h_mm` | Core size; when absent it is computed from the block areas, `channel_overhead` (default 0.08) and `aspect` |
+| `die.io_ring_mm`, `die.pad_pitch_um` | IO ring width (default 0.3) and pad pitch (default 60); shown as default assumptions until given |
+| `die.channels[]` | `{name, rect}`: routing channel, `rect` in core mm, overlapping no block |
+| `pads[]` | `{edge, label, count, block, at_mm}`: IO group on die edge `N`, `S`, `E` or `W`; length = count x pad pitch; centred on the part of `block` that touches the edge unless `at_mm` gives its start |
 | `estimation.ge_area_um2` | Area of one gate equivalent (NAND2 X1) in um2 |
 | `estimation.util` | Placement utilization (default 0.6) |
 | `estimation.sram_mm2_per_mbit` | SRAM macro density including periphery |
@@ -59,7 +62,11 @@ Area of one block instance = (std-cell + SRAM + hard macro) x (1 + block_overhea
 | `instances` | Number of copies on the die (default 1) |
 | `summary` | One line shown on the floorplan |
 | `page` | draw.io page name; default `<name> Block` |
-| `place` | `[x0, y0, x1, y1]` in mm on the core; when absent the block is shelf-packed |
+| `place` | `[x0, y0, x1, y1]` in mm on the core; when no block has one the core is cut by estimated area, a first cut to be replaced; otherwise the rest are shelf-packed |
+| `place_extra[]` | More rectangles of the same form, for an L-shaped or other rectilinear block |
+| `place_reason` | Why the block sits there; shown in the area table of the floorplan |
+| `regions[]` | `{name, kind, rect}` inside the block, `kind` `macro`, `memory`, `core`, `logic` or `hub`; when absent, regions are derived from `macro_mm2`, `sram_kb` and CPU-core IPs; `[]` draws none |
+| `color` | Fill colour of the block; default by `kind`: `cpu`, `accel`, `secure`, `bus`, `dram`, `mem`, `peri`, `media`, `analog` |
 | `notes[]` | Extra lines for the Notes panel of the block page |
 | `crm` | `{parent, pll, clocks[]}`; `parent` is the upstream block (`null` for the one root), `pll` a name from `plls` or `null`; `clocks[]` is `{name, mhz, reason, source}` |
 | `ports[]` | `{bus, role, protocol, width}`; `bus` is a block of kind `bus`; `role` `M` when this block is the manager, `S` when it is the subordinate |
@@ -94,4 +101,4 @@ The rows of `common` come first in every workbook, then the rows of the workbook
 
 ## Rules the `check` action applies
 
-Errors: duplicate block, no `estimation.source`, an IP number without `source`, a CRM parent that is not a block, not exactly one root CRM, a CRM loop, a block outside the core or overlapping another, overlapping address windows, an interrupt to an unknown controller, more lines than `max_lines_per_block`, a highest ID above `sources`, a PLL outside `pll_spec`. Warnings: missing `ge_area_um2` or `sram_mm2_per_mbit`, a clock without `reason`, a drawn area below 90 % of the estimate, a window that is not naturally aligned, PLLs without `pll_spec`.
+Errors: duplicate block, no `estimation.source`, an IP number without `source`, a CRM parent that is not a block, not exactly one root CRM, a CRM loop, a block or channel outside the core or overlapping another, a region outside its block, pads of an edge longer than the edge, overlapping address windows, an interrupt to an unknown controller, more lines than `max_lines_per_block`, a highest ID above `sources`, a PLL outside `pll_spec`. Warnings: missing `ge_area_um2` or `sram_mm2_per_mbit`, a clock without `reason`, a drawn area below 90 % of the estimate, no pads, pads of a block that does not touch that edge, a block that does not abut its bus, memories and cores larger than the room left in their block, a window that is not naturally aligned, PLLs without `pll_spec`.

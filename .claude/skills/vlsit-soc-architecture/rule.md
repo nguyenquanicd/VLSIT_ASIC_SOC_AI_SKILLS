@@ -85,9 +85,9 @@ MUST stop for the user's approval after the research report, after the pre-analy
 ## Drawings
 
 ### R-013 Build the draw.io pages in order with the VLSIT library
-MUST build one draw.io file whose tabs are, in order, Draft Floorplan, TOP, one tab per physical block, Booting Flow and Clock Reset Network, each generated, checked to PASS and rendered through `vlsit-physical-block-diagram` with the VLSIT library, and look at each rendered page.
+MUST build one draw.io file whose tabs are, in order, Draft Floorplan, TOP, one tab per physical block, Booting Flow and Clock Reset Network, and look at each rendered page. Draft Floorplan is drawn by the `floorplan` action (R-025); every other page is generated, checked to PASS and rendered through `vlsit-physical-block-diagram` with the VLSIT library.
 - Why: one file in a fixed order is what reviewers expect, and the shared checker keeps every page readable.
-- Check: `vlsit_physical_block_diagram.py check` PASS on each page; `vlsit_soc_architecture.py consistency` for the tab order; manual for the rendered look.
+- Check: `vlsit_physical_block_diagram.py check` PASS on each page after the floorplan; `vlsit_soc_architecture.py consistency` for the tab order; manual for the rendered look.
 
 ### R-014 Keep the physical block structure
 MUST draw every block-to-block link as an asynchronous two-half bridge, give every block a `<block>CRM` and a `<block>CSR` with its IRQ combiner, use block-local names and point every arrow from manager to subordinate.
@@ -95,9 +95,14 @@ MUST draw every block-to-block link as an asynchronous two-half bridge, give eve
 - Check: `vlsit_physical_block_diagram.py check` (R-006 boundaries, arrow direction); `consistency` for `<block>CRM` and `<block>CSR`.
 
 ### R-015 Base the floorplan on a stated estimate
-MUST draw the Draft Floorplan to scale from the area estimate, show the method, the parameters and their sources in the Notes panel, and give each block at least the estimated area.
+MUST draw the Draft Floorplan to scale from the area estimate, show the method, the parameters and their sources in the assumption table and the Notes panel, and give each block at least the estimated area.
 - Why: the floorplan is only a proposal, and the reader must see how much to trust it.
 - Check: `vlsit_soc_architecture.py check` (inside the core, no overlap, drawn area against the estimate).
+
+### R-025 Draw the floorplan as a physical picture
+MUST show the die outline with its IO ring and pad groups on their edges with pad counts, the blocks in the positions intended on silicon without overlap, rectilinear where needed, the hard macros, memory banks and CPU cores to scale inside their blocks, the bus spines and routing channels, the async bridge halves on the edges that face a bus, a legend, the assumption and area tables and the reason for each block position, never as a list of equal boxes.
+- Why: reviewers judge pad limits, macro room, wiring between blocks and pin positions from the picture; a box list hides all of them.
+- Check: `vlsit_soc_architecture.py check` (pads fit their edge, pads on a touched edge, blocks abut their bus, macros and memories fit); manual for the rendered look and `place_reason`.
 
 ### R-016 Draw the clock and reset network from one root
 MUST draw one root CRM fed by the oscillator, a parent for every other CRM without a loop, label each CRM "with PLL" or "no PLL", and state that each IP has a reset synchroniser per clock.

@@ -57,9 +57,22 @@ The Gate Size Collection workbook takes the DC (Design Compiler) `report_area` r
 ## Draw.io pages
 
 - Tab order: Draft Floorplan, TOP, one tab per physical block (in the order of `blocks`), Booting Flow, Clock Reset Network.
-- Every page is generated, checked and rendered through `vlsit-physical-block-diagram` with the VLSIT draw.io library, and keeps its spec JSON in `spec/src/`.
+- Draft Floorplan is drawn by `vlsit_soc_architecture.py floorplan`; every other page is generated, checked and rendered through `vlsit-physical-block-diagram` with the VLSIT draw.io library, and keeps its spec JSON in `spec/src/`.
 - The page checks are those of that skill: connectors of at least 40 px, no overlap, at most 2 crossings per connector, parallel connectors at least 10 px apart, labels that fit, parts outside the block frame gray, an async boundary on every inter-block connector.
-- The Draft Floorplan is drawn to scale, states its scale and the estimate method with sources, and carries Table 1 (gate size and area per block).
+- The Draft Floorplan is drawn to scale, states die size, core size and scale, and carries Table 1 (assumptions), Table 2 (gate size, area, shape and reason per block), a legend and notes.
+
+## Floorplan placement
+
+Order of work, from the outside in:
+
+1. Pads first: group the IO by interface, count the pads (signals plus power and ground), give each group an edge. The die is pad limited when an edge is too short.
+2. Blocks with their own PHY or analog macro go on the edge of their pads; analog and PLLs sit near the crystal and away from the noisiest logic.
+3. Bus blocks are spines or a central region that every client abuts; a client that cannot abut its bus needs a named routing channel.
+4. Memory-heavy blocks are rectangles that hold whole macro banks; cores sit next to their cache or tightly coupled memory.
+5. Debug, secure and clock-root logic sit near their pads; high-bandwidth pairs (accelerator and memory) are neighbours.
+6. Block shapes follow the estimate: aspect ratio about 1:4 or squarer except for spines and channels; record why each block is where it is in `place_reason`.
+
+The picture is a proposal: macro sizes, halos, pad count, density and power grid come from the library, package and physical design, and the notes say which of these are still open.
 
 ## Document and workbook theme
 

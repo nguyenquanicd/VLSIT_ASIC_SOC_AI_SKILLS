@@ -19,10 +19,12 @@
  },
  "die": {
   "channel_overhead": 0.08,
-  "aspect": 1.2,
-  "core_w_mm": 6.0,
-  "core_h_mm": 4.4,
-  "source": "Estimate from the block areas plus 8 % channels"
+  "aspect": 1.6,
+  "core_w_mm": 6.3,
+  "core_h_mm": 4.1,
+  "source": "Estimate from the block areas plus slack for channels",
+  "io_ring_mm": 0.25,
+  "pad_pitch_um": 50
  },
  "oscillator": {
   "name": "XTAL OSC",
@@ -101,10 +103,10 @@
    "kind": "secure",
    "summary": "Secure CPU, ROM/RAM, crypto, OTP, root CRM",
    "place": [
-    4.7,
+    5.45,
     0,
-    6.0,
-    1.7
+    6.3,
+    1.9
    ],
    "crm": {
     "parent": null,
@@ -184,7 +186,8 @@
      "base": "0x0100_0000",
      "size": "16M"
     }
-   ]
+   ],
+   "place_reason": "Top right corner: crystal and debug pads"
   },
   {
    "name": "BUSN",
@@ -192,10 +195,10 @@
    "kind": "bus",
    "summary": "AXI4 crossbar 128-bit",
    "place": [
-    0,
-    1.7,
-    6.0,
-    2.0
+    0.9,
+    1.9,
+    6.3,
+    2.15
    ],
    "crm": {
     "parent": "SEC",
@@ -238,7 +241,8 @@
      ],
      "desc": "Decode or timeout error"
     }
-   ]
+   ],
+   "place_reason": "Spine in the middle, serves the upper blocks"
   },
   {
    "name": "BUSS",
@@ -246,10 +250,10 @@
    "kind": "bus",
    "summary": "AXI4 crossbar 128-bit",
    "place": [
-    0,
-    2.6,
-    6.0,
-    2.9
+    0.9,
+    2.15,
+    6.3,
+    2.4
    ],
    "crm": {
     "parent": "BUSN",
@@ -280,7 +284,8 @@
      ],
      "desc": "Decode or timeout error"
     }
-   ]
+   ],
+   "place_reason": "Spine under the north bus, serves the lower blocks"
   },
   {
    "name": "CPU",
@@ -288,10 +293,10 @@
    "kind": "cpu",
    "summary": "2 application cores, L2, PLIC, CLINT",
    "place": [
+    0.9,
     0,
-    0,
-    2.3,
-    1.7
+    3.1,
+    1.9
    ],
    "crm": {
     "parent": "BUSN",
@@ -358,7 +363,8 @@
      "base": "0x0200_0000",
      "size": "16M"
     }
-   ]
+   ],
+   "place_reason": "Top, above the north bus, next to the memory channel"
   },
   {
    "name": "NPU",
@@ -366,10 +372,10 @@
    "kind": "accel",
    "summary": "NPU with local SRAM",
    "place": [
-    2.3,
+    3.1,
     0,
-    4.7,
-    1.7
+    5.45,
+    1.9
    ],
    "crm": {
     "parent": "BUSN",
@@ -425,7 +431,8 @@
      "base": "0x0400_0000",
      "size": "16M"
     }
-   ]
+   ],
+   "place_reason": "Next to the CPU, short path to memory"
   },
   {
    "name": "DRAM",
@@ -434,9 +441,9 @@
    "summary": "DDR controller and PHY x32",
    "place": [
     0,
-    2.0,
-    6.0,
-    2.6
+    0,
+    0.9,
+    4.1
    ],
    "crm": {
     "parent": "BUSN",
@@ -497,7 +504,8 @@
      "base": "0x0500_0000",
      "size": "16M"
     }
-   ]
+   ],
+   "place_reason": "West edge over the full height: PHY on its pads, ports to both bus spines"
   },
   {
    "name": "MEM",
@@ -505,10 +513,10 @@
    "kind": "mem",
    "summary": "SYSRAM, QSPI XIP, SD/eMMC",
    "place": [
-    0,
-    2.9,
-    4.6,
-    4.4
+    0.9,
+    2.4,
+    4.9,
+    4.1
    ],
    "crm": {
     "parent": "BUSS",
@@ -577,7 +585,8 @@
      "base": "0x2000_0000",
      "size": "256M"
     }
-   ]
+   ],
+   "place_reason": "Bottom: SRAM macros in banks, memory pads south"
   },
   {
    "name": "PERI",
@@ -585,10 +594,10 @@
    "kind": "peri",
    "summary": "UART, I2C, SPI, GPIO, timers, Ethernet",
    "place": [
-    4.6,
-    2.9,
-    6.0,
-    4.4
+    4.9,
+    2.4,
+    6.3,
+    4.1
    ],
    "crm": {
     "parent": "BUSS",
@@ -686,7 +695,8 @@
      "base": "0x0600_0000",
      "size": "16M"
     }
-   ]
+   ],
+   "place_reason": "Bottom right corner: most slow IO on two edges"
   }
  ],
  "boot": {
@@ -761,7 +771,8 @@
   ]
  },
  "floorplan_notes": [
-  "Example: positions follow the bus spines; replace after the floorplan review."
+  "Example only: positions follow the two bus spines.",
+  "Areas are estimates from gate and SRAM sizes; replace them with vendor and synthesis data."
  ],
  "workbooks": {
   "common": {
@@ -808,6 +819,44 @@
    "key": "R1",
    "doc": "research/DEMO1_research_report.md, sample C1",
    "what": "CPU size"
+  }
+ ],
+ "pads": [
+  {
+   "edge": "N",
+   "block": "SEC",
+   "label": "XTAL, JTAG",
+   "count": 12
+  },
+  {
+   "edge": "W",
+   "block": "DRAM",
+   "label": "DDR x32",
+   "count": 60
+  },
+  {
+   "edge": "W",
+   "block": "DRAM",
+   "label": "DDR clock, VDDQ",
+   "count": 10
+  },
+  {
+   "edge": "S",
+   "block": "MEM",
+   "label": "QSPI, SD/eMMC",
+   "count": 30
+  },
+  {
+   "edge": "S",
+   "block": "PERI",
+   "label": "UART, I2C, SPI",
+   "count": 22
+  },
+  {
+   "edge": "E",
+   "block": "PERI",
+   "label": "GPIO, Ethernet",
+   "count": 26
   }
  ]
 }

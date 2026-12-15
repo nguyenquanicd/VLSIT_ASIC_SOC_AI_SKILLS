@@ -30,7 +30,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 3. Collect the input and set up the folders (rules: R-005, R-003, R-009, R-002)
 - [ ] 4. Research, then gate 1 (rules: R-006, R-007, R-010, R-012)
 - [ ] 5. Pre-analysis and architecture data, then gate 2 (rules: R-010, R-011, R-004, R-008)
-- [ ] 6. Draft Floorplan (rules: R-013, R-015)
+- [ ] 6. Draft Floorplan (rules: R-013, R-015, R-025)
 - [ ] 7. TOP, then gate 3
 - [ ] 8. One tab per physical block (rules: R-014)
 - [ ] 9. Booting Flow
@@ -96,16 +96,18 @@ Fix every `ERROR` until `RESULT: PASS`; read every `WARN` and either fix it or r
 
 ### 6. Draft Floorplan
 
-Each draw.io page follows the same loop with the page-diagram skill (`<pbd>` is `vlsit-physical-block-diagram/scripts/vlsit_physical_block_diagram.py` next to this skill folder):
+The floorplan is a physical picture, not a box list (R-025). Before drawing, decide the placement in the architecture JSON (keys in [reference/vlsit_arch_schema.md](reference/vlsit_arch_schema.md), how to place in [reference/vlsit_architecture_conventions.md](reference/vlsit_architecture_conventions.md)):
+
+1. `pads`: each IO group with its die edge, pad count and owning block; `die.io_ring_mm` and `die.pad_pitch_um` from the package or library when known.
+2. `blocks[].place` (plus `place_extra` for a rectilinear block) and `place_reason`: blocks with pads on their die edge, each block abutting its bus spine, memory near its users.
+3. `die.channels`: the routing channels left between blocks. `blocks[].regions` only when the derived macro, memory bank and CPU core regions are not good enough.
 
 ```powershell
-<python> "<skill folder>/scripts/vlsit_soc_architecture.py" spec floorplan spec/src/<SOC>_arch.json --out spec/src/Floorplan_spec.json
-<python> <pbd> generate spec/src/Floorplan_spec.json --new-file spec/<SOC>_Architecture.drawio
-<python> <pbd> check spec/<SOC>_Architecture.drawio --page "Draft Floorplan" --spec spec/src/Floorplan_spec.json
+<python> "<skill folder>/scripts/vlsit_soc_architecture.py" floorplan spec/src/<SOC>_arch.json --out spec/<SOC>_Architecture.drawio
 <python> <pbd> render spec/<SOC>_Architecture.drawio --page "Draft Floorplan" --out <scratch>/floorplan.png
 ```
 
-Use `--into` instead of `--new-file` for every later page, in the tab order of R-013. When the check fails, change the architecture JSON (block `place`, sizes, names) rather than the page, regenerate the spec with `--force` and the page with `--force`, and check again until `PASS`. Open the PNG and look at it (R-013, R-015).
+`<pbd>` is `vlsit-physical-block-diagram/scripts/vlsit_physical_block_diagram.py` next to this skill folder; here it only renders. The `floorplan` action checks the placement and draws nothing while it has errors; it writes the page as the first tab and keeps the other tabs (`--force` replaces an existing floorplan, keeping a backup). Fix warnings in the JSON or record them as open items. Open the PNG and look at it (R-013, R-015, R-025): every label readable, the picture believable to a physical design engineer.
 
 ### 7. TOP, then gate 3
 
@@ -113,7 +115,15 @@ Use `--into` instead of `--new-file` for every later page, in the tab order of R
 <python> "<skill folder>/scripts/vlsit_soc_architecture.py" spec top spec/src/<SOC>_arch.json --out spec/src/TOP_spec.json
 ```
 
-Generate, check and render as in step 6. Gate 3: show the floorplan and the TOP page; stop until the user approves.
+Then generate, check and render the page with the page-diagram skill. Every page from TOP on uses this loop, in the tab order of R-013:
+
+```powershell
+<python> <pbd> generate spec/src/TOP_spec.json --into spec/<SOC>_Architecture.drawio
+<python> <pbd> check spec/<SOC>_Architecture.drawio --page "TOP" --spec spec/src/TOP_spec.json
+<python> <pbd> render spec/<SOC>_Architecture.drawio --page "TOP" --out <scratch>/top.png
+```
+
+When a check fails, change the architecture JSON rather than the page, regenerate the spec and the page with `--force`, and check again until `PASS`. Gate 3: show the floorplan and the TOP page; stop until the user approves.
 
 ### 8. One tab per physical block
 
@@ -195,7 +205,9 @@ Read a file only when the step needs it.
 | `scripts/vlsit_soc_architecture.py ready` | Step 2: sibling skills and openpyxl |
 | `scripts/vlsit_soc_architecture.py init` | Step 3: folders, report skeletons, starter architecture JSON |
 | `scripts/vlsit_soc_architecture.py check`, `estimate` | Step 5, and after every change of the architecture JSON |
-| `scripts/vlsit_soc_architecture.py spec floorplan, top, block, booting, crm` | Steps 6 to 10: page spec for `vlsit-physical-block-diagram` |
+| `scripts/vlsit_soc_architecture.py floorplan` | Step 6: the to-scale Draft Floorplan page |
+| `scripts/vlsit_soc_architecture.py spec top, block, booting, crm` | Steps 7 to 10: page spec for `vlsit-physical-block-diagram` |
+| `scripts/vlsit_floorplan.py` | Imported by the main script: floorplan geometry checks and drawing |
 | `scripts/vlsit_soc_architecture.py gatesize`, `intmap` | Step 11: gate size and interrupt map workbooks |
 | `scripts/vlsit_soc_architecture.py summary` | Step 11: Summary sheet for the memory map and clock and reset workbooks |
 | `scripts/vlsit_soc_architecture.py consistency` | Step 12 |

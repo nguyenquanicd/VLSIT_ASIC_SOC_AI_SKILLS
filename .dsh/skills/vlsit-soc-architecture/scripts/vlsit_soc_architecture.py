@@ -13,7 +13,7 @@ Actions:
   check        check the architecture JSON (sources, areas, floorplan, windows, IRQ, PLL)
   estimate     print the area estimate per physical block
   spec         write a vlsit-physical-block-diagram spec JSON for one page:
-               floorplan | top | block | booting | crm
+               top | block | booting | crm
   gatesize     write the gate size collection workbook
   intmap       write the interrupt map workbook (one sheet per interrupt controller)
   summary      add or replace the first sheet "Summary" of a workbook made by another skill
@@ -26,7 +26,7 @@ Every text file is read and written as UTF-8.
 Examples:
   vlsit_soc_architecture.py init DEMO1 --out D:/work/DEMO1 --lang vi
   vlsit_soc_architecture.py check spec/src/DEMO1_arch.json
-  vlsit_soc_architecture.py spec floorplan spec/src/DEMO1_arch.json --out spec/src/Floorplan_spec.json
+  vlsit_soc_architecture.py floorplan spec/src/DEMO1_arch.json --out spec/DEMO1_Architecture.drawio
   vlsit_soc_architecture.py spec block spec/src/DEMO1_arch.json --block NPU --out spec/src/NPU_Block_spec.json
   vlsit_soc_architecture.py gatesize spec/src/DEMO1_arch.json --out spec/DEMO1_Gate_Size_Collection.xlsx
   vlsit_soc_architecture.py summary spec/DEMO1_Address_Map.xlsx --arch spec/src/DEMO1_arch.json --workbook memory_map
@@ -48,6 +48,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SKILL = HERE.parent
 sys.path.insert(0, str(HERE))
+import vlsit_floorplan as FP
 import vlsit_xlsx as X  # noqa: E402  (sibling module of this skill)
 
 WB_KINDS = {'memory_map': 'Memory Map', 'gate_size': 'Gate Size Collection', 'interrupt_map': 'Interrupt Map',
@@ -166,7 +167,7 @@ def die_size(arch):
 
 
 def placements(arch):
-    """Block rectangles (x0, y0, x1, y1) in mm; explicit 'place' wins, the rest are shelf-packed by area."""
+    """Block rectangles (x0, y0, x1, y1) in mm; explicit 'place' wins, the rest are packed by area."""
     W, H = die_size(arch)
     out, todo = {}, []
     for b in blocks(arch):
@@ -174,6 +175,9 @@ def placements(arch):
             out[b['name']] = tuple(b['place'])
         else:
             todo.append(b)
+    if todo and not out:                 # nothing placed yet: a first cut that tiles the core by estimated area
+        items = sorted([(max(block_area(arch, b)['per_inst_mm2'], 0.04), b['name']) for b in todo], reverse=True)
+        return {name: tuple(round(v, 3) for v in r) for r, name in FP.slice_and_dice(items, (0.0, 0.0, W, H))}
     if todo:
         y = max([r[3] for r in out.values()] or [0])
         x, row_h = 0.0, 0.0
@@ -277,22 +281,9 @@ def check_arch(arch):
                 break
             seen.add(cur)
             cur = par[cur]
-    W, H = die_size(arch)
-    pl = placements(arch)
-    items = list(pl.items())
-    for i, (n, r) in enumerate(items):
-        if r[0] < -1e-6 or r[1] < -1e-6 or r[2] > W + 1e-6 or r[3] > H + 1e-6:
-            err.append('floorplan: %s %s outside the core %sx%s mm' % (n, list(r), W, H))
-        for m, s in items[i + 1:]:
-            if min(r[2], s[2]) - max(r[0], s[0]) > 1e-6 and min(r[3], s[3]) - max(r[1], s[1]) > 1e-6:
-                err.append('floorplan: %s overlaps %s' % (n, m))
-    for b in blocks(arch):
-        a = block_area(arch, b)
-        if b['name'] in pl and a['per_inst_mm2'] > 0:
-            r = pl[b['name']]
-            drawn = (r[2] - r[0]) * (r[3] - r[1])
-            if drawn < 0.9 * a['per_inst_mm2']:
-                warn.append('floorplan: %s drawn %.2f mm2 < estimate %.2f mm2' % (b['name'], drawn, a['per_inst_mm2']))
+    e2, w2 = FP.check(floor_ctx(arch))
+    err += e2
+    warn += w2
     wins = []
     for b in blocks(arch):
         for w in b.get('windows', []):
@@ -346,49 +337,13 @@ def notes_node(nodes, lines, x, y, w):
     return y + h
 
 
-def spec_floorplan(arch):
+def floor_ctx(arch):
+    """Everything the floorplan module needs about the architecture."""
     W, H = die_size(arch)
-    S = arch.get('drawing', {}).get('floorplan_px_per_mm', max(60, min(260, int(1600 / max(W, H)))))
-    X0, Y0 = 40, 140
-    nodes = []
-    N(nodes, 'title', '<b>%s DRAFT FLOORPLAN</b> - core %.2f x %.2f mm, 1 mm = %d px (estimate, not a PD result)'
-      % (arch['soc'], W, H, S), 0, 60, max(W * S, 1000), 40, kind='text', align='left')
     pl = placements(arch)
-    for b in blocks(arch):
-        r = pl[b['name']]
-        a = block_area(arch, b)
-        drawn = (r[2] - r[0]) * (r[3] - r[1])
-        lab = '<b>%s</b><br>est %.2f / drawn %.2f mm2' % (blk_label(b), a['per_inst_mm2'], drawn)
-        if (r[3] - r[1]) * S > 100 and (r[2] - r[0]) * S > 200 and b.get('summary'):
-            lab += '<br>' + b['summary']
-        N(nodes, 'f_' + b['name'].lower(), lab, X0 + r[0] * S + 1, Y0 + r[1] * S + 1, (r[2] - r[0]) * S - 2,
-          (r[3] - r[1]) * S - 2, physical=True, gray=False, verticalAlign='top', align='left', spacingLeft=6)
-    y = Y0 + H * S + 60
-    head = ['Block', 'Logic (kGE)', 'Std-cell (mm2)', 'SRAM (KB)', 'SRAM (mm2)', 'Hard macro (mm2)', 'Est. per inst (mm2)',
-            'Inst', 'Source']
-    rows = []
-    for b in blocks(arch):
-        a = block_area(arch, b)
-        srcs = sorted({re.sub(r'\s*\(.*?\)', '', ip['source']).strip() for ip in b.get('ips', []) if ip.get('source')})
-        rows.append([blk_label(b), '%.0f' % a['kge'], '%.2f' % a['logic_mm2'], '%.0f' % a['sram_kb'], '%.2f' % a['sram_mm2'],
-                     '%.2f' % a['macro_mm2'], '%.2f' % a['per_inst_mm2'], str(b.get('instances', 1)), ', '.join(srcs)])
-    tot = sum(block_area(arch, b)['total_mm2'] for b in blocks(arch))
-    rows.append(['<b>Total</b>', '', '', '', '', '', '<b>%.2f</b>' % tot, '', ''])
-    td = '<td style="border:1px solid #000000;padding:2px 4px;">%s</td>'
-    html = ('<b>Table 1 - Gate size and area per physical block</b><table style="border-collapse:collapse;">'
-            '<tr>' + ''.join(td % ('<b>%s</b>' % h) for h in head) + '</tr>'
-            + ''.join('<tr>' + ''.join(td % c for c in r) + '</tr>' for r in rows) + '</table>')
-    tw = max(W * S, 1400)
-    th = 60 + 26 * (len(rows) + 1)
-    N(nodes, 't_gate', html, X0, y, tw, th, kind='text', align='left', verticalAlign='top')
-    e = est(arch)
-    lines = ['Estimate: std-cell area = kGE x 1000 x %s um2 / utilization %s; SRAM = Mbit x %s mm2/Mbit x (1 + %s halo); '
-             'block = (std-cell + SRAM + hard macro) x (1 + %s overhead). Source: %s.'
-             % (e['ge_area_um2'], e['util'], e['sram_mm2_per_mbit'], e['sram_halo'], e['block_overhead'],
-                arch.get('estimation', {}).get('source', 'TBD'))]
-    lines += arch.get('floorplan_notes', [])
-    notes_node(nodes, lines, X0, y + th + 40, tw)
-    return {'page': 'Draft Floorplan', 'source': 'architecture JSON (%s)' % arch['soc'], 'nodes': nodes, 'edges': []}
+    return {'arch': arch, 'W': W, 'H': H, 'est': est(arch), 'label': blk_label,
+            'rects': {b['name']: FP.rects_of(b, pl[b['name']]) for b in blocks(arch)},
+            'area': {b['name']: block_area(arch, b) for b in blocks(arch)}}
 
 
 def spec_top(arch):
@@ -1055,7 +1010,7 @@ def a_estimate(a):
 
 def a_spec(a):
     arch = load(a.arch)
-    fn = {'floorplan': spec_floorplan, 'top': spec_top, 'booting': spec_booting, 'crm': spec_crm}
+    fn = {'top': spec_top, 'booting': spec_booting, 'crm': spec_crm}
     if a.page == 'block':
         if not a.block:
             return fail('--block is required for the block page')
@@ -1065,6 +1020,26 @@ def a_spec(a):
     write_json(sp, a.out, a.force)
     print('OK: wrote %s (page "%s", %d nodes, %d edges); draw it with vlsit-physical-block-diagram generate, check, render'
           % (a.out, sp['page'], len(sp['nodes']), len(sp['edges'])))
+    return 0
+
+
+def a_floorplan(a):
+    arch = load(a.arch)
+    ctx = floor_ctx(arch)
+    err, warn = FP.check(ctx)
+    for w in warn:
+        print('WARN: ' + w)
+    for e in err:
+        print('ERROR: ' + e)
+    if err:
+        return fail('floorplan not drawn: fix the placement in the architecture JSON')
+    out = Path(a.out)
+    if out.exists() and FP.PAGE in [p[0] for p in drawio_pages(out)] and not a.force:
+        raise FileExistsError('page "%s" exists; pass --force to replace it (a backup is kept)' % FP.PAGE)
+    b = backup(out)
+    n = FP.write(ctx, out)
+    print('OK: wrote page "%s" to %s (%d cells, %d warnings)%s' % (FP.PAGE, out, n, len(warn),
+                                                               ', backup %s' % b.name if b else ''))
     return 0
 
 
@@ -1133,10 +1108,14 @@ def main():
         p = sub.add_parser(nm)
         p.add_argument('arch')
     p = sub.add_parser('spec', help='write a page spec for vlsit-physical-block-diagram')
-    p.add_argument('page', choices=['floorplan', 'top', 'block', 'booting', 'crm'])
+    p.add_argument('page', choices=['top', 'block', 'booting', 'crm'])
     p.add_argument('arch')
     p.add_argument('--block', help='block name, for the block page')
     p.add_argument('--out', required=True)
+    p.add_argument('--force', action='store_true')
+    p = sub.add_parser('floorplan', help='draw the to-scale Draft Floorplan page into a draw.io file')
+    p.add_argument('arch')
+    p.add_argument('--out', required=True, help='draw.io file; created, or the page is put first')
     p.add_argument('--force', action='store_true')
     for nm in ('gatesize', 'intmap'):
         p = sub.add_parser(nm)
@@ -1155,7 +1134,7 @@ def main():
     p.add_argument('--xlsx', help='folder holding the workbooks named in workbooks.<kind>.file')
     a = ap.parse_args()
     try:
-        return {'ready': a_ready, 'init': a_init, 'check': a_check, 'estimate': a_estimate, 'spec': a_spec,
+        return {'ready': a_ready, 'init': a_init, 'check': a_check, 'estimate': a_estimate, 'spec': a_spec, 'floorplan': a_floorplan,
                 'gatesize': a_gatesize, 'intmap': a_intmap, 'summary': a_summary, 'consistency': a_consistency}[a.action](a)
     except (FileNotFoundError, FileExistsError, KeyError, ValueError, RuntimeError) as ex:
         return fail(str(ex))
