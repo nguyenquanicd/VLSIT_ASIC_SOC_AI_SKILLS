@@ -12,7 +12,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | General | R-001 .. R-004 | 4 |
 | Input and research | R-005 .. R-008 | 4 |
 | Documents | R-009 .. R-012 | 4 |
-| Drawings | R-013 .. R-017 | 5 |
+| Drawings | R-013 .. R-017, R-025 .. R-030 | 11 |
 | Workbooks | R-018 .. R-024 | 7 |
 <!-- VLSIT_RULE_MAP_END -->
 
@@ -85,9 +85,9 @@ MUST stop for the user's approval after the research report, after the pre-analy
 ## Drawings
 
 ### R-013 Build the draw.io pages in order with the VLSIT library
-MUST build one draw.io file whose tabs are, in order, Draft Floorplan, TOP, one tab per physical block, Booting Flow and Clock Reset Network, and look at each rendered page. Draft Floorplan is drawn by the `floorplan` action (R-025); every other page is generated, checked to PASS and rendered through `vlsit-physical-block-diagram` with the VLSIT library.
+MUST build one draw.io file whose tabs are, in order, Draft Floorplan, TOP, one tab per physical block, Booting Flow and Clock Reset Network, and look at each rendered page. Draft Floorplan, Booting Flow and Clock Reset Network are drawn by the `floorplan`, `booting` and `crm` actions; TOP and the block pages are generated, checked to PASS and rendered through `vlsit-physical-block-diagram` with the VLSIT library.
 - Why: one file in a fixed order is what reviewers expect, and the shared checker keeps every page readable.
-- Check: `vlsit_physical_block_diagram.py check` PASS on each page after the floorplan; `vlsit_soc_architecture.py consistency` for the tab order; manual for the rendered look.
+- Check: `vlsit_physical_block_diagram.py check` PASS on TOP and each block page; `vlsit_soc_architecture.py consistency` for the tab order; manual for the rendered look.
 
 ### R-014 Keep the physical block structure
 MUST draw every block-to-block link as an asynchronous two-half bridge, give every block a `<block>CRM` and a `<block>CSR` with its IRQ combiner, use block-local names and point every arrow from manager to subordinate.
@@ -113,6 +113,31 @@ MUST draw one root CRM fed by the oscillator, a parent for every other CRM witho
 MUST set every PLL so that its reference, PFD, VCO and output divider lie inside the ranges of its datasheet.
 - Why: an illegal ratio cannot lock, and the error surfaces only in silicon.
 - Check: `vlsit_soc_architecture.py check` against `pll_spec`.
+
+### R-026 Draw the boot flow as time columns and actor lanes
+MUST draw the Booting Flow with time columns left to right, one lane per actor with its title box, one box per step in the lane of the actor that runs it, an arrow from the step that triggers to the step that starts, and a dashed bar for every time span in which an actor is held in reset.
+- Why: the reader must see who runs first, what runs in parallel and who releases whom.
+- Check: `vlsit_soc_architecture.py booting` (known actor and time, one step per lane and time, no arrow back in time, no step under a bar); manual for the picture.
+
+### R-027 State the handshake and failure action of every boot step
+MUST give every boot step a trigger, its actions, its result, the handshake to the next step and the action on failure, in the step table under the picture, writing TBD for what is open.
+- Why: boot defects hide in the hand-over between two owners and in the failure path.
+- Check: `vlsit_soc_architecture.py booting` warns for every missing item; manual.
+
+### R-028 Compare the boot chain with researched SoCs
+MUST add a table that compares the proposed boot chain with chains of researched SoCs (who runs first, chain, keys, anti-rollback, debug protection, what is taken), each row with its source.
+- Why: the choice of the boot order and of the root of trust needs evidence.
+- Check: `vlsit_soc_architecture.py booting` (a row without a source is an error); manual.
+
+### R-029 Draw every CRM at its place on the floorplan
+MUST draw the Clock Reset Network on the floorplan outline with every CRM inside its block, each PLL beside its CRM, the oscillator, and one arrow from each parent CRM to each child, with no arrow crossing a CRM or PLL box.
+- Why: clock and reset wires follow the placement, and a tree drawn without it hides long links and missing channels.
+- Check: `vlsit_soc_architecture.py crm` (a link without a route is reported); manual for the picture.
+
+### R-030 Show the reset scheme and the CRM table
+MUST add to the Clock Reset Network the inside of one block (asynchronous resets from its CRM to every IP and bridge half, one reset synchroniser per clock), a table of every CRM with block, PLL, parent and clocks, and notes on the link signals and the release sequence.
+- Why: the tree alone does not tell a block owner what to build.
+- Check: manual, against the architecture JSON.
 
 ## Workbooks
 

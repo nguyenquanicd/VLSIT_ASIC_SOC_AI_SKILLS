@@ -278,6 +278,10 @@ def check(ctx):
 class Page:
     def __init__(self):
         self.cells = []
+        self.edges = []
+
+    def edge(self, source, target, label, points, exit_frac, entry_frac):
+        self.edges.append((source, target, label, points, exit_frac, entry_frac))
 
     def add(self, x, y, w, h, label='', **style):
         base = {'rounded': 0, 'whiteSpace': 'wrap', 'html': 1, 'fontSize': 12, 'fontColor': '#000000',
@@ -286,6 +290,7 @@ class Page:
         base.update(style)
         self.cells.append((label, ''.join('%s=%s;' % kv for kv in base.items()),
                            (round(x, 1), round(y, 1), round(w, 1), round(h, 1))))
+        return 'fp%d' % (len(self.cells) - 1)
 
     def text(self, x, y, w, h, label, size=12, **style):
         style.setdefault('align', 'left')
@@ -300,6 +305,18 @@ class Page:
             cell = ET.SubElement(root, 'mxCell', id='fp%d' % i, value=label, style=style, vertex='1', parent='1')
             ET.SubElement(cell, 'mxGeometry', {'x': str(x), 'y': str(y), 'width': str(w), 'height': str(h),
                                                'as': 'geometry'})
+        for i, (source, target, label, points, ex, en) in enumerate(self.edges):
+            style = 'html=1;rounded=0;strokeWidth=2;strokeColor=#000000;fontSize=12;labelBackgroundColor=#ffffff;'
+            attr = {'id': 'e%d' % i, 'value': label, 'edge': '1', 'parent': '1'}
+            style += ('edgeStyle=orthogonalEdgeStyle;jumpStyle=arc;jumpSize=10;endArrow=classic;endFill=1;'
+                      'exitX=%.4f;exitY=%.4f;exitDx=0;exitDy=0;entryX=%.4f;entryY=%.4f;entryDx=0;entryDy=0;' % (ex + en))
+            attr.update(source=source, target=target)
+            cell = ET.SubElement(root, 'mxCell', dict(attr, style=style))
+            geo = ET.SubElement(cell, 'mxGeometry', {'relative': '1', 'as': 'geometry'})
+            if points:
+                array = ET.SubElement(geo, 'Array', {'as': 'points'})
+                for x, y in points:
+                    ET.SubElement(array, 'mxPoint', {'x': str(round(x, 1)), 'y': str(round(y, 1))})
         return model
 
 
@@ -448,21 +465,27 @@ def build(ctx):
     return pg
 
 
-def write(ctx, out):
-    """Write the page as the first tab of a draw.io file, keeping every other tab."""
+def write_page(page, name, out, after=()):
+    """Put page under tab name into a draw.io file, keeping every other tab.
+
+    The tab goes right after the last tab named in after that exists, else first when after is empty, else last.
+    """
     out = Path(out)
     if out.exists():
-        tree = ET.parse(str(out))
-        mxfile = tree.getroot()
+        mxfile = ET.parse(str(out)).getroot()
         for d in mxfile.findall('diagram'):
-            if d.get('name') == PAGE:
+            if d.get('name') == name:
                 mxfile.remove(d)
     else:
         mxfile = ET.Element('mxfile', host='app.diagrams.net')
-    diagram = ET.Element('diagram', id='vlsit-floorplan', name=PAGE)
-    page = build(ctx)
+    diagram = ET.Element('diagram', id='vlsit-' + name.lower().replace(' ', '-'), name=name)
     diagram.append(page.model())
-    mxfile.insert(0, diagram)
+    tabs = mxfile.findall('diagram')
+    index = 0
+    if after:
+        found = [i + 1 for i, d in enumerate(tabs) if d.get('name') in after]
+        index = max(found) if found else len(tabs)
+    mxfile.insert(index, diagram)
     out.parent.mkdir(parents=True, exist_ok=True)
     ET.ElementTree(mxfile).write(str(out), encoding='utf-8', xml_declaration=False)
     return len(page.cells)

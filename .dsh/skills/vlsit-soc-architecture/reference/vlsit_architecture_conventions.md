@@ -57,7 +57,7 @@ The Gate Size Collection workbook takes the DC (Design Compiler) `report_area` r
 ## Draw.io pages
 
 - Tab order: Draft Floorplan, TOP, one tab per physical block (in the order of `blocks`), Booting Flow, Clock Reset Network.
-- Draft Floorplan is drawn by `vlsit_soc_architecture.py floorplan`; every other page is generated, checked and rendered through `vlsit-physical-block-diagram` with the VLSIT draw.io library, and keeps its spec JSON in `spec/src/`.
+- Draft Floorplan, Booting Flow and Clock Reset Network are drawn by `vlsit_soc_architecture.py floorplan`, `booting` and `crm`; TOP and the block pages are generated, checked and rendered through `vlsit-physical-block-diagram` with the VLSIT draw.io library, and keeps its spec JSON in `spec/src/`.
 - The page checks are those of that skill: connectors of at least 40 px, no overlap, at most 2 crossings per connector, parallel connectors at least 10 px apart, labels that fit, parts outside the block frame gray, an async boundary on every inter-block connector.
 - The Draft Floorplan is drawn to scale, states die size, core size and scale, and carries Table 1 (assumptions), Table 2 (gate size, area, shape and reason per block), a legend and notes.
 
@@ -73,6 +73,26 @@ Order of work, from the outside in:
 6. Block shapes follow the estimate: aspect ratio about 1:4 or squarer except for spines and channels; record why each block is where it is in `place_reason`.
 
 The picture is a proposal: macro sizes, halos, pad count, density and power grid come from the library, package and physical design, and the notes say which of these are still open.
+
+## Booting Flow page
+
+Top to bottom:
+
+1. Title, then the timeline: a `Time` header row (`T0`, `T1`, ... with a name and an estimated duration or TBD), lane title boxes on the left, dashed lines between lanes.
+2. Step boxes: bold `Step <no> - <name>`, `Trigger:`, one line per action, `Result:`. An arrow carries a short label when the hand-over has a name (`jump`, `release`). A step that lasts several columns takes `span`.
+3. Dashed bars: `<actor> held in reset (by <CRM>) until <event>`.
+4. Table 1: step, runs on, starts when, main actions, result, handshake to the next step, on failure.
+5. Table 2: boot chains of researched SoCs and what this SoC takes, with sources.
+6. Notes: the source of the flow, who owns every release, the order chosen and why, open items.
+
+Typical lanes: board (power, crystal, power-on reset, straps), root CRM (hardware state machine), secure CPU, downstream CRMs, application CPUs, DMA managers, debug. Typical points to decide: what runs without software, who locks firewalls and boot addresses before a release, the second image and recovery path, how debug is closed per life-cycle state.
+
+## Clock Reset Network page
+
+- Left: the floorplan outline (block names in a corner), `<block>CRM` boxes inside their blocks labelled `root`, `with PLL` or `no PLL`, gray PLL boxes beside their CRM with the output frequency, the oscillator outside the core, one arrow per parent-to-child link.
+- Right: the inside of one example block (parent CRM, block CRM, `RSYNC @ <clock>` in every IP and in the bridge half on the bus side), the synchroniser and release text, the CRM table and the legend.
+- Notes: the topology, what one link carries, which CRMs hold a PLL, the reset policy, open items.
+- Move a CRM box with `crm.at` `[x, y]` in core mm when the default centre of its block is not where it belongs.
 
 ## Document and workbook theme
 

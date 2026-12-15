@@ -80,7 +80,25 @@ Area of one block instance = (std-cell + SRAM + hard macro) x (1 + block_overhea
 
 ## Boot
 
-`boot.actors[]` (one lane each), `boot.steps[]` `{id, actor, title, lines[], next[]}` and `boot.notes[]`.
+| Key | Meaning |
+|---|---|
+| `boot.times[]` | `{id, label, duration}`: the time columns; without it every step takes the next column |
+| `boot.actors[]` | One lane each: a name, or `{name, detail}` |
+| `boot.steps[]` | `{id, no, actor, time, span, title, runs_on, trigger, actions[], result, next_action, handshake, on_failure, next[]}`; `next` items are a step id or `{to, label}` |
+| `boot.holds[]` | `{actor, from, to, text}`: dashed bar from time `from` to time `to` |
+| `boot.comparison[]` | `{soc, first, chain, keys, rollback, debug, takes, source}` |
+| `boot.notes[]` | Extra notes |
+
+## Clock and reset network
+
+| Key | Meaning |
+|---|---|
+| `blocks[].crm.at` | `[x, y]` in core mm: centre of the CRM box, when not the centre of the block |
+| `crm_policy.link_signals[]` | What one parent-to-child link carries |
+| `crm_policy.rsync_stages`, `crm_policy.release_wait_cycles` | Synchroniser depth and cycles between clock enable and reset release; TBD when not given |
+| `crm_example_block` | Block shown in the reset scheme; default the block with most IPs |
+| `crm_notes[]` | Extra notes |
+| `blocks[].ips[].clock` | Clock of the IP reset synchroniser; default the first block clock |
 
 ## Workbooks
 
@@ -97,8 +115,8 @@ The rows of `common` come first in every workbook, then the rows of the workbook
 
 ## Drawing and notes
 
-`floorplan_notes[]`, `top_notes[]`, `crm_notes[]`, and `drawing.floorplan_px_per_mm`, `drawing.crm_px_per_mm` to force a scale.
+`floorplan_notes[]`, `top_notes[]`, and `drawing.floorplan_px_per_mm`, `drawing.crm_px_per_mm` to force a scale.
 
 ## Rules the `check` action applies
 
-Errors: duplicate block, no `estimation.source`, an IP number without `source`, a CRM parent that is not a block, not exactly one root CRM, a CRM loop, a block or channel outside the core or overlapping another, a region outside its block, pads of an edge longer than the edge, overlapping address windows, an interrupt to an unknown controller, more lines than `max_lines_per_block`, a highest ID above `sources`, a PLL outside `pll_spec`. Warnings: missing `ge_area_um2` or `sram_mm2_per_mbit`, a clock without `reason`, a drawn area below 90 % of the estimate, no pads, pads of a block that does not touch that edge, a block that does not abut its bus, memories and cores larger than the room left in their block, a window that is not naturally aligned, PLLs without `pll_spec`.
+Errors: duplicate block, no `estimation.source`, an IP number without `source`, a CRM parent that is not a block, not exactly one root CRM, a CRM loop, a block or channel outside the core or overlapping another, a region outside its block, pads of an edge longer than the edge, overlapping address windows, an interrupt to an unknown controller, more lines than `max_lines_per_block`, a highest ID above `sources`, a PLL outside `pll_spec`, a `crm.pll` that is not in `plls`, an unknown `crm_example_block`, a boot step with an unknown actor or time, two steps in one lane at one time, a next step earlier in time, a reset bar over a step, a comparison row without a source. Warnings: missing `ge_area_um2` or `sram_mm2_per_mbit`, a clock without `reason`, a drawn area below 90 % of the estimate, no pads, pads of a block that does not touch that edge, a block that does not abut its bus, memories and cores larger than the room left in their block, a window that is not naturally aligned, PLLs without `pll_spec`.

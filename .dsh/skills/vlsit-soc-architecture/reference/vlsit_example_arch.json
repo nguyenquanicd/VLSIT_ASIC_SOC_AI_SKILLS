@@ -700,74 +700,263 @@
   }
  ],
  "boot": {
+  "times": [
+   {
+    "id": "T0",
+    "label": "power-on",
+    "duration": "t = 0"
+   },
+   {
+    "id": "T1",
+    "label": "root CRM",
+    "duration": "< 1 ms"
+   },
+   {
+    "id": "T2",
+    "label": "boot ROM",
+    "duration": "time TBD"
+   },
+   {
+    "id": "T3",
+    "label": "boot loader",
+    "duration": "time TBD"
+   },
+   {
+    "id": "T4",
+    "label": "firmware",
+    "duration": "time TBD"
+   },
+   {
+    "id": "T5",
+    "label": "operating system",
+    "duration": "time TBD"
+   }
+  ],
   "actors": [
-   "Board / POR",
-   "Root CRM (hardware)",
-   "Secure CPU",
-   "Application CPU"
+   {
+    "name": "Board",
+    "detail": "power, crystal, POR, strap pins"
+   },
+   {
+    "name": "Root CRM",
+    "detail": "hardware state machine in SEC"
+   },
+   {
+    "name": "Secure CPU",
+    "detail": "ROM, boot loader, runtime"
+   },
+   {
+    "name": "Downstream CRMs",
+    "detail": "released by the secure CPU"
+   },
+   {
+    "name": "Application CPU",
+    "detail": "firmware and OS"
+   },
+   {
+    "name": "DMA managers",
+    "detail": "NPU and peripheral DMA"
+   }
   ],
   "steps": [
    {
     "id": "por",
-    "actor": "Board / POR",
-    "title": "0 Power-on",
-    "lines": [
-     "supplies and XTAL stable",
-     "POR released"
+    "no": "0a",
+    "actor": "Board",
+    "time": "T0",
+    "title": "Power-on",
+    "runs_on": "Board and POR cell",
+    "trigger": "supplies and crystal stable",
+    "actions": [
+     "reset held",
+     "boot source strap sampled"
     ],
+    "result": "power-on reset released",
+    "handshake": "POR release starts the root CRM",
+    "on_failure": "brown-out keeps the chip in reset",
     "next": [
      "crm"
     ]
    },
    {
     "id": "crm",
-    "actor": "Root CRM (hardware)",
-    "title": "1 Root CRM FSM",
-    "lines": [
-     "XTAL clock to SEC only",
-     "release SEC CPU reset"
+    "no": "0b",
+    "actor": "Root CRM",
+    "time": "T1",
+    "title": "Root CRM",
+    "runs_on": "Hardware only",
+    "trigger": "power-on reset release",
+    "actions": [
+     "crystal clock to SEC only",
+     "read life cycle from OTP",
+     "all other blocks in reset"
     ],
+    "result": "secure CPU out of reset",
+    "handshake": "reset release: the CPU fetches the ROM",
+    "on_failure": "bad OTP read: closed state",
     "next": [
      "rom"
     ]
    },
    {
     "id": "rom",
+    "no": 1,
     "actor": "Secure CPU",
-    "title": "2 Boot ROM",
-    "lines": [
-     "load and verify the boot loader",
-     "program PLLs"
+    "time": "T2",
+    "title": "Boot ROM",
+    "runs_on": "Secure CPU, ROM",
+    "trigger": "reset release",
+    "actions": [
+     "lock memory access",
+     "load and verify the boot loader"
     ],
+    "result": "boot loader authenticated",
+    "handshake": "jump after the verify flag is checked",
+    "on_failure": "record status, try the second image, then halt",
     "next": [
-     "bl"
+     {
+      "to": "bl",
+      "label": "jump"
+     }
     ]
    },
    {
     "id": "bl",
+    "no": 2,
     "actor": "Secure CPU",
-    "title": "3 Boot loader",
-    "lines": [
-     "release fabric CRMs",
+    "time": "T3",
+    "title": "Boot loader",
+    "runs_on": "Secure CPU, secure RAM",
+    "trigger": "jump from ROM",
+    "actions": [
+     "program the PLLs",
+     "release bus and memory CRMs",
      "DRAM init and training"
     ],
+    "result": "clocks and DRAM ready",
+    "handshake": "poll PLL lock and reset done of each CRM",
+    "on_failure": "retry, then boot failure",
     "next": [
-     "app"
+     "fabric",
+     {
+      "to": "load",
+      "label": "continue"
+     }
     ]
    },
    {
-    "id": "app",
-    "actor": "Application CPU",
-    "title": "4 Application",
-    "lines": [
-     "release CPU reset",
-     "OS boot"
+    "id": "fabric",
+    "actor": "Downstream CRMs",
+    "time": "T3",
+    "title": "Bus and memory CRMs",
+    "trigger": "secure CPU writes the CRM registers",
+    "actions": [
+     "clocks on, resets released"
     ],
-    "next": []
+    "result": "buses and DRAM usable",
+    "handshake": "reset done flags",
+    "on_failure": "boot failure status"
+   },
+   {
+    "id": "load",
+    "no": 3,
+    "actor": "Secure CPU",
+    "time": "T4",
+    "title": "Verify the application images",
+    "runs_on": "Secure CPU",
+    "trigger": "DRAM ready",
+    "actions": [
+     "copy images to DRAM",
+     "verify them",
+     "write and lock the boot address"
+    ],
+    "result": "images trusted in locked memory",
+    "handshake": "release the application CPU through its CRM",
+    "on_failure": "second image slot",
+    "next": [
+     "rel"
+    ]
+   },
+   {
+    "id": "rel",
+    "actor": "Downstream CRMs",
+    "time": "T4",
+    "title": "Application CPU CRM",
+    "trigger": "secure CPU writes the CRM registers",
+    "actions": [
+     "clock on, reset released"
+    ],
+    "result": "application CPU fetches firmware",
+    "handshake": "reset release",
+    "on_failure": "boot failure status",
+    "next": [
+     "os"
+    ]
+   },
+   {
+    "id": "os",
+    "no": 4,
+    "actor": "Application CPU",
+    "time": "T5",
+    "title": "Firmware and OS",
+    "runs_on": "Application CPU, DRAM",
+    "trigger": "reset release",
+    "actions": [
+     "firmware",
+     "boot loader",
+     "operating system"
+    ],
+    "result": "system up",
+    "handshake": "drivers enable each DMA manager",
+    "on_failure": "watchdog reset",
+    "next": [
+     "dma"
+    ]
+   },
+   {
+    "id": "dma",
+    "actor": "DMA managers",
+    "time": "T5",
+    "title": "Enable by driver",
+    "trigger": "driver probe",
+    "actions": [
+     "clock and reset by CRM registers",
+     "access only inside firewall windows"
+    ],
+    "result": "data paths up",
+    "handshake": "driver status",
+    "on_failure": "driver keeps the engine in reset"
+   }
+  ],
+  "holds": [
+   {
+    "actor": "Application CPU",
+    "from": "T0",
+    "to": "T4",
+    "text": "application CPU held in reset by its CRM until its images are verified"
+   },
+   {
+    "actor": "DMA managers",
+    "from": "T0",
+    "to": "T4",
+    "text": "DMA managers held in reset or clock gated until a driver enables them"
+   }
+  ],
+  "comparison": [
+   {
+    "soc": "Example row",
+    "first": "replace with a researched SoC",
+    "chain": "ROM, loader, firmware, OS",
+    "keys": "TBD",
+    "rollback": "TBD",
+    "debug": "TBD",
+    "takes": "replace after the research step",
+    "source": "example only"
    }
   ],
   "notes": [
-   "Example flow; replace with the secure boot chain chosen in the pre-analysis report."
+   "Example flow; replace it with the secure boot chain chosen in the pre-analysis report.",
+   "Only the secure side releases a CPU: boot address and reset release are written and locked before release."
   ]
  },
  "floorplan_notes": [
@@ -858,5 +1047,17 @@
    "label": "GPIO, Ethernet",
    "count": 26
   }
- ]
+ ],
+ "crm_policy": {
+  "rsync_stages": "2 or 3",
+  "release_wait_cycles": null,
+  "link_signals": [
+   "oscillator clock",
+   "root clock",
+   "asynchronous block reset",
+   "block clock enable",
+   "ready and reset request back to the parent"
+  ]
+ },
+ "crm_example_block": "NPU"
 }

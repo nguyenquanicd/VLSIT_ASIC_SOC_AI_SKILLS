@@ -115,7 +115,7 @@ The floorplan is a physical picture, not a box list (R-025). Before drawing, dec
 <python> "<skill folder>/scripts/vlsit_soc_architecture.py" spec top spec/src/<SOC>_arch.json --out spec/src/TOP_spec.json
 ```
 
-Then generate, check and render the page with the page-diagram skill. Every page from TOP on uses this loop, in the tab order of R-013:
+Then generate, check and render the page with the page-diagram skill. TOP and the block pages use this loop, in the tab order of R-013:
 
 ```powershell
 <python> <pbd> generate spec/src/TOP_spec.json --into spec/<SOC>_Architecture.drawio
@@ -137,19 +137,23 @@ The generated spec is a starting point with the generic structure (R-014): BUS s
 
 ### 9. Booting Flow
 
-```powershell
-<python> "<skill folder>/scripts/vlsit_soc_architecture.py" spec booting spec/src/<SOC>_arch.json --out spec/src/Booting_spec.json
-```
+First write `boot` in the architecture JSON from the boot section of the pre-analysis report: time columns, actor lanes, one entry per step with its trigger, actions, result, handshake and failure action, the actors held in reset, and the boot chains of researched SoCs with their sources (R-026, R-027, R-028).
 
-Generate, check and render. The flow comes from `boot` in the architecture JSON and the boot section of the pre-analysis report.
+```powershell
+<python> "<skill folder>/scripts/vlsit_soc_architecture.py" booting spec/src/<SOC>_arch.json --out spec/<SOC>_Architecture.drawio
+<python> <pbd> render spec/<SOC>_Architecture.drawio --page "Booting Flow" --out <scratch>/booting.png
+```
 
 ### 10. Clock Reset Network
 
+Set `crm` of every block, `plls`, `crm_policy` (link signals, synchroniser stages, release wait) and `crm_example_block` in the architecture JSON (R-016, R-017, R-029, R-030).
+
 ```powershell
-<python> "<skill folder>/scripts/vlsit_soc_architecture.py" spec crm spec/src/<SOC>_arch.json --out spec/src/CRM_spec.json
+<python> "<skill folder>/scripts/vlsit_soc_architecture.py" crm spec/src/<SOC>_arch.json --out spec/<SOC>_Architecture.drawio
+<python> <pbd> render spec/<SOC>_Architecture.drawio --page "Clock Reset Network" --out <scratch>/crm.png
 ```
 
-Generate, check and render. The page shows the CRM tree from the oscillator and the root CRM, each CRM "with PLL" or "no PLL", and the floorplan position of each CRM in the Notes (R-016, R-017).
+For both pages: fix every `ERROR` in the JSON, read every `WARN`, replace an existing page with `--force`, then open the PNG and look at it. Layout and content of the two pages are in [reference/vlsit_architecture_conventions.md](reference/vlsit_architecture_conventions.md).
 
 ### 11. Workbooks
 
@@ -206,7 +210,9 @@ Read a file only when the step needs it.
 | `scripts/vlsit_soc_architecture.py init` | Step 3: folders, report skeletons, starter architecture JSON |
 | `scripts/vlsit_soc_architecture.py check`, `estimate` | Step 5, and after every change of the architecture JSON |
 | `scripts/vlsit_soc_architecture.py floorplan` | Step 6: the to-scale Draft Floorplan page |
-| `scripts/vlsit_soc_architecture.py spec top, block, booting, crm` | Steps 7 to 10: page spec for `vlsit-physical-block-diagram` |
+| `scripts/vlsit_soc_architecture.py spec top, block` | Steps 7 and 8: page spec for `vlsit-physical-block-diagram` |
+| `scripts/vlsit_soc_architecture.py booting`, `crm` | Steps 9 and 10: the Booting Flow and Clock Reset Network pages |
+| `scripts/vlsit_flow_pages.py` | Imported by the main script: those two pages, their checks and the arrow router |
 | `scripts/vlsit_floorplan.py` | Imported by the main script: floorplan geometry checks and drawing |
 | `scripts/vlsit_soc_architecture.py gatesize`, `intmap` | Step 11: gate size and interrupt map workbooks |
 | `scripts/vlsit_soc_architecture.py summary` | Step 11: Summary sheet for the memory map and clock and reset workbooks |

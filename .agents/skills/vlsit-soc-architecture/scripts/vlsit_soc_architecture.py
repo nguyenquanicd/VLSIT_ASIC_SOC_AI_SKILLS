@@ -13,7 +13,9 @@ Actions:
   check        check the architecture JSON (sources, areas, floorplan, windows, IRQ, PLL)
   estimate     print the area estimate per physical block
   spec         write a vlsit-physical-block-diagram spec JSON for one page:
-               top | block | booting | crm
+               top | block
+  booting      draw the Booting Flow page (time columns, actor lanes, tables)
+  crm          draw the Clock Reset Network page (CRM tree on the floorplan, reset scheme, CRM table)
   gatesize     write the gate size collection workbook
   intmap       write the interrupt map workbook (one sheet per interrupt controller)
   summary      add or replace the first sheet "Summary" of a workbook made by another skill
@@ -49,6 +51,7 @@ HERE = Path(__file__).resolve().parent
 SKILL = HERE.parent
 sys.path.insert(0, str(HERE))
 import vlsit_floorplan as FP
+import vlsit_flow_pages as PG
 import vlsit_xlsx as X  # noqa: E402  (sibling module of this skill)
 
 WB_KINDS = {'memory_map': 'Memory Map', 'gate_size': 'Gate Size Collection', 'interrupt_map': 'Interrupt Map',
@@ -284,6 +287,13 @@ def check_arch(arch):
     e2, w2 = FP.check(floor_ctx(arch))
     err += e2
     warn += w2
+    if arch.get('boot'):
+        e3, w3 = PG.check_boot(arch)
+        err += e3
+        warn += w3
+    e4, w4 = PG.check_crm(floor_ctx(arch))
+    err += e4
+    warn += w4
     wins = []
     for b in blocks(arch):
         for w in b.get('windows', []):
@@ -505,166 +515,6 @@ def spec_block(arch, name):
     notes_node(nodes, lines, 0, top + frame_h + 40, fx + fw + 290)
     return {'page': b.get('page', '%s Block' % B), 'block': {'name': B, 'frame': 'frame'},
             'source': 'architecture JSON (%s)' % arch['soc'], 'nodes': nodes, 'edges': edges, 'boundaries': bounds}
-
-
-def spec_booting(arch):
-    """One row per actor, one column per step; edges run in the gaps between rows and columns."""
-    boot = arch.get('boot', {})
-    actors = boot.get('actors', [])
-    steps = boot.get('steps', [])
-    if not actors or not steps:
-        raise ValueError('boot.actors and boot.steps are needed for the booting page')
-    nodes, edges = [], []
-    col_w, sw, gap = 360, 270, 60
-    lane_h = gap + 24 * max(2 + len(s.get('lines', [])) for s in steps)
-    top0 = 140
-    width = 260 + len(steps) * col_w
-    N(nodes, 'title', '<b>%s BOOTING FLOW</b> - one row per actor, steps run left to right' % arch['soc'],
-      0, 40, width, 40, kind='text', align='left')
-    lane_of = {a: i for i, a in enumerate(actors)}
-    for a, i in lane_of.items():
-        N(nodes, 'lane%d' % i, '<b>%s</b>' % a, 0, top0 + i * lane_h, 200, lane_h - gap, kind='text', align='left')
-    ids = [s['id'] for s in steps]
-    for k, s in enumerate(steps):
-        if s['actor'] not in lane_of:
-            raise KeyError('boot step %s: actor %s is not in boot.actors' % (s['id'], s['actor']))
-        i = lane_of[s['actor']]
-        lab = '<b>%s</b><br>%s' % (s.get('title', s['id']), '<br>'.join('- ' + t for t in s.get('lines', [])))
-        N(nodes, 's_' + s['id'], lab, 260 + k * col_w, top0 + i * lane_h, sw, lane_h - gap, gray=False,
-          align='left', spacingLeft=6)
-    pos = {n['id']: n for n in nodes}
-    links = []
-    for s in steps:
-        for nx in s.get('next', []):
-            if nx not in ids:
-                raise KeyError('boot step %s: next step %s not found' % (s['id'], nx))
-            links.append((s['id'], nx))
-    outs = {i: [l for l in links if l[0] == i] for i in ids}
-    ins = {i: [l for l in links if l[1] == i] for i in ids}
-    row_used = {}
-    for l in links:
-        a, c = pos['s_' + l[0]], pos['s_' + l[1]]
-        no, ni = len(outs[l[0]]), len(ins[l[1]])
-        io, ii = outs[l[0]].index(l), ins[l[1]].index(l)
-        if no == 1 and ni == 1 and a['y'] == c['y'] and ids.index(l[1]) == ids.index(l[0]) + 1:
-            edges.append({'from': a['id'], 'to': c['id']})
-            continue
-        fo, fi = (io + 1) / (no + 1.0), (ii + 1) / (ni + 1.0)
-        if ni == 1 and a['y'] == c['y'] and ids.index(l[1]) == ids.index(l[0]) + 1:
-            fi = fo
-        ya, yc = a['y'] + a['h'] * fo, c['y'] + c['h'] * fi
-        x1 = a['x'] + a['w'] + 12 + 10 * io
-        x2 = c['x'] - 12 - 10 * ii
-        if ids.index(l[1]) == ids.index(l[0]) + 1 and abs(ya - yc) < 1:
-            edges.append({'from': a['id'], 'to': c['id'], 'exit': [1, fo], 'entry': [0, fi]})
-            continue
-        if ids.index(l[1]) == ids.index(l[0]) + 1:
-            pts = [[x1, ya], [x1, yc]]
-        else:
-            lane_top = c['y']
-            k = row_used.get(lane_top, 0)
-            row_used[lane_top] = k + 1
-            yg = lane_top - gap / 2 + 12 * ((k % 3) - 1)
-            pts = [[x1, ya], [x1, yg], [x2, yg], [x2, yc]]
-        edges.append({'from': a['id'], 'to': c['id'], 'points': pts, 'exit': [1, fo], 'entry': [0, fi]})
-    ymax = max(n['y'] + n['h'] for n in nodes)
-    notes_node(nodes, boot.get('notes', []) or ['The boot flow is a proposal; see the pre-analysis report.'], 0, ymax + 60,
-               max(width, 1200))
-    return {'page': 'Booting Flow', 'source': 'architecture JSON (%s)' % arch['soc'], 'nodes': nodes, 'edges': edges}
-
-
-def spec_crm(arch):
-    """CRM tree: one row per depth, parent above children; floorplan position is written in each label."""
-    nodes, edges = [], []
-    bl = {b['name']: b for b in blocks(arch)}
-    kids = {n: [] for n in bl}
-    root = None
-    for b in blocks(arch):
-        p = b.get('crm', {}).get('parent')
-        if p:
-            kids[p].append(b['name'])
-        else:
-            root = b['name']
-    if root is None:
-        raise ValueError('no root CRM (crm.parent null)')
-    pl = placements(arch)
-    for n in kids:
-        kids[n].sort(key=lambda c: (pl[c][0] + pl[c][2]) / 2)
-    cw, ch = 160, 60
-    pw = max([120] + [len(b.get('crm', {}).get('pll') or '') * 13 + 24 for b in blocks(arch)])
-
-    def slot(n):
-        return cw + (pw + 50 if bl[n].get('crm', {}).get('pll') else 0) + 70
-
-    def width(n):
-        return max(slot(n), sum(width(c) for c in kids[n]))
-
-    xs = {}
-
-    def assign(n, x0):
-        w = width(n)
-        xs[n] = x0 + (w - slot(n) + 70) / 2
-        x = x0
-        for c in kids[n]:
-            assign(c, x)
-            x += width(c)
-
-    assign(root, 60)
-    depth = {root: 0}
-    order = [root]
-    for n in order:
-        for c in kids[n]:
-            depth[c] = depth[n] + 1
-            order.append(c)
-    y_of = lambda d: 260 + d * 300
-    total_w = width(root) + 120
-    N(nodes, 'title', '<b>%s CLOCK RESET NETWORK</b> - CRM tree; arrows run from the upstream CRM to the downstream CRM'
-      % arch['soc'], 0, 60, max(total_w, 1200), 40, kind='text', align='left')
-    for n in order:
-        b = bl[n]
-        pll = b.get('crm', {}).get('pll')
-        N(nodes, 'crm_' + n.lower(), '%sCRM<br>%s' % (n, 'with PLL' if pll else 'no PLL'), xs[n], y_of(depth[n]), cw, ch,
-          gray=False)
-        if pll:
-            N(nodes, 'pll_' + n.lower(), pll, xs[n] + cw + 50, y_of(depth[n]), pw, ch, gray=True)
-            edges.append({'from': 'pll_' + n.lower(), 'to': 'crm_' + n.lower(), 'from_side': 'L', 'to_side': 'R', 'kind': 'crm'})
-    osc = arch.get('oscillator', {})
-    N(nodes, 'osc', '%s<br>%s MHz' % (osc.get('name', 'XTAL OSC'), osc.get('mhz', 'TBD')), xs[root], 130, cw, ch, gray=True)
-    edges.append({'from': 'osc', 'to': 'crm_' + root.lower(), 'from_side': 'B', 'to_side': 'T', 'kind': 'crm'})
-    for n in order:
-        cs = kids[n]
-        if not cs:
-            continue
-        px, py = xs[n], y_of(depth[n]) + ch
-        k_n = len(cs)
-        exits = [px + cw * (k + 1) / (k_n + 1) for k in range(k_n)]
-        left = [k for k in range(k_n) if xs[cs[k]] + cw / 2 < exits[k] - 1]
-        right = [k for k in range(k_n) if xs[cs[k]] + cw / 2 > exits[k] + 1]
-        ybase = py + 40
-        step = min(16, int(160 / max(k_n, 1)))
-        for k, c in enumerate(cs):
-            cx = xs[c] + cw / 2
-            src, dst = 'crm_' + n.lower(), 'crm_' + c.lower()
-            if k in left:
-                yk = ybase + step * left.index(k)
-            elif k in right:
-                yk = ybase + step * (len(right) - 1 - right.index(k))
-            else:
-                edges.append({'from': src, 'to': dst, 'points': [[exits[k], ybase]], 'exit': [(k + 1) / (k_n + 1), 1],
-                              'entry': [0.5, 0], 'kind': 'crm'})
-                continue
-            edges.append({'from': src, 'to': dst, 'points': [[exits[k], yk], [cx, yk]], 'exit': [(k + 1) / (k_n + 1), 1],
-                          'entry': [0.5, 0], 'kind': 'crm'})
-    ymax = max(n['y'] + n['h'] for n in nodes)
-    where = '; '.join('%sCRM in %s at (%.1f, %.1f) mm' % (n, blk_label(bl[n]), (pl[n][0] + pl[n][2]) / 2,
-                                                           (pl[n][1] + pl[n][3]) / 2) for n in order)
-    lines = ['Every reset leaves a CRM asynchronously; every IP has a reset synchroniser (RSYNC) on each clock it uses.',
-             'Root CRM: %sCRM (oscillator %s MHz). A CRM without a PLL divides and gates the clock it receives from its parent.'
-             % (root, osc.get('mhz', 'TBD')),
-             'Floorplan position of each CRM (Draft Floorplan tab, core coordinates): ' + where + '.']
-    lines += arch.get('crm_notes', [])
-    notes_node(nodes, lines, 0, ymax + 60, max(total_w, 1200))
-    return {'page': 'Clock Reset Network', 'source': 'architecture JSON (%s)' % arch['soc'], 'nodes': nodes, 'edges': edges}
 
 
 # ------------------------------------------------------------------ workbooks
@@ -1010,7 +860,7 @@ def a_estimate(a):
 
 def a_spec(a):
     arch = load(a.arch)
-    fn = {'top': spec_top, 'booting': spec_booting, 'crm': spec_crm}
+    fn = {'top': spec_top}
     if a.page == 'block':
         if not a.block:
             return fail('--block is required for the block page')
@@ -1023,24 +873,47 @@ def a_spec(a):
     return 0
 
 
-def a_floorplan(a):
-    arch = load(a.arch)
-    ctx = floor_ctx(arch)
-    err, warn = FP.check(ctx)
+def draw_page(a, arch, name, check, build, after):
+    """Check, then draw one page of this skill into the draw.io file."""
+    err, warn = check
     for w in warn:
         print('WARN: ' + w)
     for e in err:
         print('ERROR: ' + e)
     if err:
-        return fail('floorplan not drawn: fix the placement in the architecture JSON')
+        return fail('page "%s" not drawn: fix the architecture JSON' % name)
     out = Path(a.out)
-    if out.exists() and FP.PAGE in [p[0] for p in drawio_pages(out)] and not a.force:
-        raise FileExistsError('page "%s" exists; pass --force to replace it (a backup is kept)' % FP.PAGE)
+    if out.exists() and name in [p[0] for p in drawio_pages(out)] and not a.force:
+        raise FileExistsError('page "%s" exists; pass --force to replace it (a backup is kept)' % name)
+    page, lost = build()
+    for src, dst in lost:
+        print('WARN: no route for the arrow %s -> %s; move the boxes apart' % (src, dst))
     b = backup(out)
-    n = FP.write(ctx, out)
-    print('OK: wrote page "%s" to %s (%d cells, %d warnings)%s' % (FP.PAGE, out, n, len(warn),
+    order = ['Draft Floorplan', 'TOP'] + [x.get('page', '%s Block' % x['name']) for x in blocks(arch)] + \
+        [PG.BOOT_PAGE, PG.CRM_PAGE]
+    n = FP.write_page(page, name, out, after and order[:order.index(name)])
+    print('OK: wrote page "%s" to %s (%d cells, %d warnings)%s' % (name, out, n, len(warn) + len(lost),
                                                                ', backup %s' % b.name if b else ''))
     return 0
+
+
+def a_floorplan(a):
+    arch = load(a.arch)
+    ctx = floor_ctx(arch)
+    return draw_page(a, arch, FP.PAGE, FP.check(ctx), lambda: (FP.build(ctx), []), False)
+
+
+def a_booting(a):
+    arch = load(a.arch)
+    return draw_page(a, arch, PG.BOOT_PAGE, PG.check_boot(arch), lambda: PG.build_booting(arch), True)
+
+
+def a_crm(a):
+    arch = load(a.arch)
+    ctx = floor_ctx(arch)
+    err, warn = check_arch(arch)
+    e2, w2 = PG.check_crm(ctx)
+    return draw_page(a, arch, PG.CRM_PAGE, (err + e2, w2), lambda: PG.build_crm(ctx), True)
 
 
 def a_gatesize(a):
@@ -1108,7 +981,7 @@ def main():
         p = sub.add_parser(nm)
         p.add_argument('arch')
     p = sub.add_parser('spec', help='write a page spec for vlsit-physical-block-diagram')
-    p.add_argument('page', choices=['top', 'block', 'booting', 'crm'])
+    p.add_argument('page', choices=['top', 'block'])
     p.add_argument('arch')
     p.add_argument('--block', help='block name, for the block page')
     p.add_argument('--out', required=True)
@@ -1117,6 +990,11 @@ def main():
     p.add_argument('arch')
     p.add_argument('--out', required=True, help='draw.io file; created, or the page is put first')
     p.add_argument('--force', action='store_true')
+    for nm, text in (('booting', 'the Booting Flow page'), ('crm', 'the Clock Reset Network page')):
+        p = sub.add_parser(nm, help='draw %s into a draw.io file' % text)
+        p.add_argument('arch')
+        p.add_argument('--out', required=True, help='draw.io file that receives the page')
+        p.add_argument('--force', action='store_true')
     for nm in ('gatesize', 'intmap'):
         p = sub.add_parser(nm)
         p.add_argument('arch')
@@ -1134,7 +1012,7 @@ def main():
     p.add_argument('--xlsx', help='folder holding the workbooks named in workbooks.<kind>.file')
     a = ap.parse_args()
     try:
-        return {'ready': a_ready, 'init': a_init, 'check': a_check, 'estimate': a_estimate, 'spec': a_spec, 'floorplan': a_floorplan,
+        return {'ready': a_ready, 'init': a_init, 'check': a_check, 'estimate': a_estimate, 'spec': a_spec, 'floorplan': a_floorplan, 'booting': a_booting, 'crm': a_crm,
                 'gatesize': a_gatesize, 'intmap': a_intmap, 'summary': a_summary, 'consistency': a_consistency}[a.action](a)
     except (FileNotFoundError, FileExistsError, KeyError, ValueError, RuntimeError) as ex:
         return fail(str(ex))
