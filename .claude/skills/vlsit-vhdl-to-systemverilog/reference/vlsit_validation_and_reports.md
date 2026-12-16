@@ -42,6 +42,8 @@ Useful upstream references
 - [GHDL synthesis](https://ghdl.github.io/ghdl/using/Synthesis.html): Verilog netlist export and VHDL frontend capabilities; support must be checked for the installed build.
 - [YosysHQ EQY](https://yosyshq.readthedocs.io/projects/eqy/en/latest/): equivalence checking after suitable frontend elaboration; proof scope and X semantics matter.
 
+Practical procedure, spec patterns, top-level glue, mismatch tracing, fork briefs and lint classes: [vlsit_diffsim_practice.md](vlsit_diffsim_practice.md).
+
 ## Plan and gates
 
 conversion_plan.md contains substantive findings in scientific English:

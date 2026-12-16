@@ -19,7 +19,7 @@ Precedence: this `rule.md` overrides `SKILL.md`; `SKILL.md` overrides supporting
 | C. Inputs | V2S-020 .. V2S-024 | 5 |
 | D. Baseline and plan (Gate 1) | V2S-030 .. V2S-034 | 5 |
 | E. Conversion | V2S-040 .. V2S-044 | 5 |
-| F. Validation and delivery (Gate 2) | V2S-050 .. V2S-055 | 6 |
+| F. Validation and delivery (Gate 2) | V2S-050 .. V2S-058 | 9 |
 | G. Self-improvement | V2S-090 .. V2S-097 | 8 |
 <!-- VLSIT_RULE_MAP_END -->
 
@@ -68,6 +68,9 @@ Precedence: this `rule.md` overrides `SKILL.md`; `SKILL.md` overrides supporting
 - V2S-053 (MUST): Deliver `rtl/`, `filelists/`, `verification/`, `logs/`, `conversion_plan.md`, `conversion_manifest.json`, `rule_compliance.json`, and `conversion_report.md`. Use relative paths and user-supplied runtime roots instead of embedded machine paths.
 - V2S-054 (MUST): Reports distinguish conversion completeness, rule compliance, synthesis results, equivalence evidence, and tapeout readiness. A line-change percentage MUST NOT be offered as evidence of correctness.
 - V2S-055 (MUST): Gate 2: present actual evidence and remaining limitations. User acceptance cannot turn NOT_RUN or FAIL into PASS. Label the result accepted within the documented scope only when the user accepts it and all required planned checks and applicable mandatory rules pass. Simulation agreement alone is not formal proof, and approved redesign is not unchanged equivalence.
+- V2S-056 (MUST): A design with a top level or wrapper has an end-to-end differential simulation of that top level in every supported interface configuration, with stated activity criteria (for example interrupts and bus transactions on every manager port) evaluated on the baseline trace. A run with 0 mismatches whose activity criteria are not met is NOT_RUN, not PASS. Build it as soon as two subsystems that exchange data are converted, not only at the end.
+- V2S-057 (MUST): Every baseline adaptation (substituted or patched source file, clock-copy alias, inferred-memory package, changed analysis option) is listed with its reason in the plan or the report and in a baseline manifest, and is presented for user acceptance at Gate 2. Results on an adapted baseline are labeled with that baseline; results on the unmodified baseline are reported as well.
+- V2S-058 (MUST): When the plan names a required check whose tool is missing (for example a cocotb or vendor testbench), ask at Gate 1 whether to install the tool or to drop the check. Do not discover it at Gate 2.
 
 ## G. Self-improvement
 
