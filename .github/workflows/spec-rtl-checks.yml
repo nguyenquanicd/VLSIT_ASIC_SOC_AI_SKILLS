@@ -1,0 +1,28 @@
+name: Spec, hierarchy, and RTL rules
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate both skills
+        run: |
+          python -B .claude/skills/vlsit-create-skill/scripts/vlsit_skillkit.py validate .claude/skills/vlsit-asic-ip-microspec
+          python -B .claude/skills/vlsit-create-skill/scripts/vlsit_skillkit.py validate .claude/skills/vlsit-rtl-generator
+      - name: Run specification checker tests
+        run: python -B .claude/skills/vlsit-asic-ip-microspec/tests/vlsit_test_spec_tool.py
+      - name: Check template, hierarchy, and RTL rule regressions
+        run: python -B .github/scripts/check_spec_rtl.py --templates .claude/skills/vlsit-asic-ip-microspec/reference/templates

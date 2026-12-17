@@ -84,8 +84,13 @@ class ContentChecks(unittest.TestCase):
             self.assertEqual(e, [])
             (Path(d) / "IP_CSR.xlsx").write_bytes(b"")
             T.check_csr_sections(text, d, e)
-            self.assertEqual(len(e), 1)
-            self.assertIn("11.3", e[0])
+            self.assertEqual(len(e), 2)
+            self.assertTrue(any("11.3" in finding and "R-031" in finding for finding in e))
+            self.assertTrue(any("m_vlsit_tie" in finding and "R-067" in finding for finding in e))
+            e.clear()
+            text = text.replace("### 11.3 Connection\n\n", "### 11.3 Connection\nVersion fields use m_vlsit_tie.\n")
+            T.check_csr_sections(text, d, e)
+            self.assertEqual(e, [])
 
     def test_remainder_operator_in_rtl_code_is_flagged(self):
         e = []
