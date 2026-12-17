@@ -1,0 +1,47 @@
+{
+  "title": "Selected data capture",
+  "intent": "Select an 8-bit data source, then capture the selected value on the rising edge of clk.",
+  "nets": {
+    "load_data[7:0]": {"width": 8},
+    "hold_data[7:0]": {"width": 8},
+    "load_sel": {"width": 1},
+    "selected_data[7:0]": {"width": 8},
+    "clk": {"width": 1, "edge": "rising"},
+    "captured_data[7:0]": {"width": 8}
+  },
+  "clusters": [
+    {
+      "title": "Data selection",
+      "box": [24, 56, 580, 296],
+      "nodes": [
+        {"id": "load", "kind": "input", "net": "load_data[7:0]", "at": [16, 118], "size": [180, 30], "outputs": {"OUT": [180, 15]}},
+        {"id": "hold", "kind": "input", "net": "hold_data[7:0]", "at": [16, 160], "size": [180, 30], "outputs": {"OUT": [180, 15]}},
+        {"id": "select", "kind": "input", "net": "load_sel", "at": [220, 46], "size": [124, 30], "outputs": {"OUT": [62, 30]}},
+        {"id": "mux", "kind": "mux2", "at": [270, 100], "inputs": {"I1": [0, 33], "I0": [0, 75], "S": [12, 10]}, "outputs": {"Y": [24.9, 53]}},
+        {"id": "sharedOut", "kind": "net_out", "net": "selected_data[7:0]", "at": [358, 138], "size": [206, 30], "inputs": {"IN": [0, 15]}}
+      ],
+      "wires": [
+        {"net": "load_data[7:0]", "from": ["load", "OUT"], "to": ["mux", "I1"]},
+        {"net": "hold_data[7:0]", "from": ["hold", "OUT"], "to": ["mux", "I0"]},
+        {"net": "load_sel", "from": ["select", "OUT"], "to": ["mux", "S"]},
+        {"net": "selected_data[7:0]", "from": ["mux", "Y"], "to": ["sharedOut", "IN"]}
+      ]
+    },
+    {
+      "title": "Output storage",
+      "box": [644, 56, 560, 296],
+      "nodes": [
+        {"id": "sharedIn", "kind": "net_in", "net": "selected_data[7:0]", "at": [16, 148], "size": [204, 30], "outputs": {"OUT": [204, 15]}},
+        {"id": "clock", "kind": "input", "net": "clk", "at": [208, 235], "size": [120, 30], "outputs": {"OUT": [60, 0]}},
+        {"id": "register", "kind": "dff", "at": [250, 140], "inputs": {"D": [0, 23], "CLK": [18, 46]}, "outputs": {"Q": [36, 23]}},
+        {"id": "registerLabel", "kind": "note", "at": [201, 98], "size": [134, 26], "label": "Capture (8 bit)"},
+        {"id": "output", "kind": "output", "net": "captured_data[7:0]", "at": [340, 148], "size": [204, 30], "inputs": {"IN": [0, 15]}}
+      ],
+      "wires": [
+        {"net": "selected_data[7:0]", "from": ["sharedIn", "OUT"], "to": ["register", "D"]},
+        {"net": "clk", "from": ["clock", "OUT"], "to": ["register", "CLK"]},
+        {"net": "captured_data[7:0]", "from": ["register", "Q"], "to": ["output", "IN"]}
+      ]
+    }
+  ]
+}
