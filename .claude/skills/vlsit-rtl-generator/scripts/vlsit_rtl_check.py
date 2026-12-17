@@ -90,7 +90,7 @@ COVERAGE = OrderedDict([
     ("RST-02", ("manual", "reset synchronizers in dedicated modules")),
     ("CLK-01", ("manual", "CDC structures (P28)")),
     ("HIE-01", ("script", "one module per file, file name equals module name")),
-    ("HIE-02", ("script", "a top with instances has no logic of its own (warning)")),
+    ("HIE-02", ("manual", "module boundaries and structural versus functional top follow the approved design")),
     ("HIE-03", ("script", "named connections only (P13)")),
     ("HIE-05", ("script", "genvar declared in the generate-for header")),
     ("FIL-01", ("script", "file header fields")),
@@ -1553,8 +1553,8 @@ def check_file(path, f):
     if "inout" in code and not re.search(r"(pad|_io)", mod_name):
         f.add("WARN", "P17", name, header_line, "inout port outside a pad/IO wrapper module")
 
-    # --- instances: named connections, naming, HIE-02
-    f.mark("HIE-03", "HIE-02", "NAM-09")
+    # --- instances: named connections and naming
+    f.mark("HIE-03", "NAM-09")
     instances = 0
     for m in re.finditer(r"(?m)^\s*(\w+)\s*(#\s*\()?", body):
         pass
@@ -1595,8 +1595,6 @@ def check_file(path, f):
                 f.add("ERROR", "R-103", name, line_of(code, body_offset + vm.start()),
                       "version port '%s' is connected to '%s'; drive it from the o_tie output of an m_vlsit_tie "
                       "instance (one tie cell per bit)" % (vm.group(1), vm.group(2).strip()))
-    if instances and re.search(r"\balways_(ff|comb)\b|\bassign\b", body):
-        f.add("WARN", "HIE-02", name, header_line, "module has instances and also logic; a structural top should contain instances only (HIE-02)")
     for m in re.finditer(r"\bbegin\s*:\s*(gen_\w+|\w+)", code):
         lab = m.group(1)
         if not lab.startswith(("gen_", "p_com_", "p_ff_")):

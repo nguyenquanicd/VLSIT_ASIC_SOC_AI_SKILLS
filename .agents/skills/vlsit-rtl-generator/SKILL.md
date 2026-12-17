@@ -23,7 +23,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 1. Read the rules
 - [ ] 2. Find Python
 - [ ] 3. Collect the inputs (rules: R-003, R-007, R-046, R-061, R-002)
-- [ ] 4a. Scan the specification and ask (rules: R-005, R-006)
+- [ ] 4a. Scan the specification and ask (rules: R-005, R-006, R-108)
 - [ ] 4b. Plan the change (rules: R-008)
 - [ ] 4c. Offer the reusable library (rules: R-037, R-049, R-050, R-051, R-052, R-053)
 - [ ] 5. Write the RTL (rules: see step 5)
@@ -79,7 +79,7 @@ Read the named external rule file or the bundled `reference/VLSIT_RTL_Design_Rul
 
 It lists the unresolved items as numbered gaps and exits 2 when a BLOCK gap exists. Show the BLOCK gaps to the designer and ask about each one that changes behavior, with the question format of [reference/vlsit_question_format.md](reference/vlsit_question_format.md) (R-005, R-006). Do not write RTL for an item that is still open. Repeat the scan after the answers until no BLOCK gap is left or the designer has declared the item not applicable. Use `vlsit_spec_gaps.py facts` to print the port, parameter, clock, reset and hierarchy tables when you need them; [reference/vlsit_spec_to_rtl_map.md](reference/vlsit_spec_to_rtl_map.md) says which section feeds which RTL decision.
 
-Then write the module list with its port tables in the chat and ask for a yes before you write code.
+Use the hierarchy in the approved spec and show its module list with port tables for the existing review before writing code (R-108). For fixes, modifications and rework, keep the current hierarchy unless the user requests a hierarchy change. Write each specified function block in its owning module with a descriptive group comment under CMT-01.
 
 ### 4b. Plan the change (modify mode)
 

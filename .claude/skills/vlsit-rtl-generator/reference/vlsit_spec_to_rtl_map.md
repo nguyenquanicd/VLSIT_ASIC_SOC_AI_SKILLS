@@ -12,7 +12,7 @@ Run `vlsit_spec_gaps.py facts <spec.md>` to print the tables below in compact fo
 
 | RTL decision | Specification section | What to take from it |
 |---|---|---|
-| Module list, file names, parent/child | 14.2 RTL hierarchy, 5.1 block responsibilities | One module per file, named `m_<function>`; the top is a structural wrapper |
+| Module list, file names, parent/child | 14.2 RTL hierarchy, 5.1 block responsibilities | One module per file, named `m_<function>`; the top is functional or structural as specified |
 | Ports of each module | 6.2 complete port list, 6.1 interfaces | Name, direction, width, reset or idle value, clock domain |
 | Port naming for protocols | 6.1, 2.3 compliance declaration | `<dir>_<protocol>_<signal>` (PRT-01); keep the exact mnemonics of the revision |
 | Clocks | 7.1 clock domains | One `i_clk_<domain>` per domain; the edge of the domain |

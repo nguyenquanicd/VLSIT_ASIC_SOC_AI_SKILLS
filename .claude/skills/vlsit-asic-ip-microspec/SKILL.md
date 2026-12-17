@@ -21,13 +21,13 @@ If instructions differ, follow them in this order: [rule.md](rule.md) first, the
 Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.
 
 - [ ] 1. Read the rules
-- [ ] 2. Find Python and check the environment (rules: R-009)
+- [ ] 2. Find Python and check the environment (rules: R-085, R-009)
 - [ ] 3. Fix the naming rule (rules: R-026, R-003, R-054, R-055, R-056)
 - [ ] 4. Understand the IP (rules: R-041, R-046 to R-048, R-003, R-004)
 - [ ] 5. Ground the protocols (rules: R-006, R-009, R-007, R-008)
 - [ ] 6. Research reference IP (rules: R-011, R-010, R-009)
 - [ ] 7. Discuss the specification section by section (rules: R-014, R-025, R-076, R-077, R-043, R-060 to R-066)
-- [ ] 8. Write the specification (rules: R-013, R-078, R-079, R-080, R-015, R-012, R-044, R-045)
+- [ ] 8. Write the specification (rules: see step 8)
 - [ ] 9. Registers (rules: see step 9)
 - [ ] 10. Waveform plan, block diagram and waveforms (rules: see step 10)
 - [ ] 10b. Module specifications (rules: R-081, R-082, R-084, R-083)
@@ -85,6 +85,8 @@ For section 6.2, describe every input and output with its function, its clock do
 For section 11.2, agree on initialization, interrupt and DMA applicability, and at least five distinct operating modes. Confirm each sequence scope, prerequisites, limitations and register actions with the designer (R-076, R-077). The flowchart and matching step table are required by R-043 and R-060 to R-066 even when the IP has no CSR; in that case identify the non-CSR interface and explain why the CSR column is N/A. Do not mark a step optional unless its condition and alternate path are clear.
 
 ### 8. Write the specification
+
+Before drafting the architecture, apply R-086. For a new design, or a user-requested hierarchy redesign, analyze datapath, control, clock and reset domains, interfaces and reuse before drafting diagrams or module specs. The LLM must propose one initial hierarchy with the fewest modules that satisfy the design constraints. Keep non-shared logic estimated at fewer than 200 RTL code lines or fewer than 500 gates as a named function block inside its owning module, including the top when appropriate. Estimate from the design at spec time. Exclude blank and comment-only lines and use no line-counting, synthesis or gate measurement to make the decision. State why each separate module is needed. Retain required integration and technology boundaries. Put only actual modules in the hierarchy and map requirements to the owning modules. For bug fixes, modifications and rework of an existing design, preserve the existing hierarchy unless the user explicitly requests a hierarchy change.
 
 ```powershell
 <python> "<skill folder>/scripts/vlsit_spec_tool.py" init "<IP name>" --out "VLSIT_<DESIGN_FUNCTION>_HDS/VLSIT_<DESIGN_FUNCTION>_HDS.md"

@@ -16,8 +16,8 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | Protocols and reference documents | R-006 .. R-009 | 4 |
 | Reference IP | R-010 .. R-012 | 3 |
 | Specification content | R-013 .. R-056 | 27 |
-| Diagrams and waveforms | R-017 .. R-085 | 11 |
-| Scripts and tools | R-021 .. R-084 | 31 |
+| Diagrams and waveforms | R-017 .. R-024 | 11 |
+| Scripts and tools | R-021 .. R-084 | 32 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## General
@@ -417,6 +417,11 @@ MUST create only the DOCX and/or PDF deliverables requested or selected by the u
 MUST apply the top IP diagram's documentation structure to every required block diagram. Every drawn functional block must connect to at least one distinct peer block through a genuine, labeled data or control interface documented in the specification. Self-connections, frame or boundary stubs alone, shared clock/reset distribution alone, and decorative lines do not satisfy this rule. Describe each block's function and each connection's endpoints, direction and purpose, with its interface or signal list and source. Use the block information tab for draw.io and equivalent companion tables for the permitted LaTeX fallback. If the approved architecture cannot supply a valid peer, resolve the scope or architecture with the designer before delivering the figure.
 - Why: an isolated box cannot explain how the block participates in the design.
 - Check: run the block JSON check for each view and review its rendered connectors against the information tables and source. Apply the same check to the source data for a fallback figure.
+### R-086 Propose the initial RTL hierarchy
+MUST apply the following architecture policy. For a new design, or a user-requested hierarchy redesign, analyze datapath, control, clock and reset domains, interfaces and reuse before drafting diagrams or module specs. The LLM must propose one initial hierarchy with the fewest modules that satisfy the design constraints. Keep non-shared logic estimated at fewer than 200 RTL code lines or fewer than 500 gates as a named function block inside its owning module, including the top when appropriate. Estimate from the design at spec time. Exclude blank and comment-only lines and use no line-counting, synthesis or gate measurement to make the decision. State why each separate module is needed. Retain required integration and technology boundaries. Put only actual modules in the hierarchy and map requirements to the owning modules. For bug fixes, modifications and rework of an existing design, preserve the existing hierarchy unless the user explicitly requests a hierarchy change.
+- Why: early module ownership keeps the spec, diagrams and generated RTL consistent.
+- Check: review the initial module count and boundaries, function block owners, and requirement mappings before drawing or writing module specs.
+
 ### R-081 Specification folder with a TOP file and module files
 MUST deliver the specification as its own folder `VLSIT_<DESIGN_FUNCTION>_HDS/` holding the TOP specification `VLSIT_<DESIGN_FUNCTION>_HDS.md` (the full 22-section template, rule R-042), one module specification `modules/M<NN>_<module>.md` for every module of section 14.2 whose Source is `new` or `structural`, the figures of each file in a `figures/` folder beside it, and the CSR workbook when registers exist; section 14.2 of the TOP file gives every module a Source (`top`, `new`, `structural`, `reused` or `generated`) and links its module specification, or, for a `reused` or `generated` module, its own document or the workbook.
 - Why: one file per module lets the designer review, change and hand over a module on its own, while the TOP file keeps one place for the IP-level contract; a link from the hierarchy table makes a missing module file visible.

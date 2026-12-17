@@ -20,7 +20,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | CSR block | R-039 .. R-087 | 21 |
 | Verification | R-012 .. R-089 | 8 |
 | Simulation testbench | R-022 .. R-106 | 20 |
-| Delivery | R-017 .. R-018 | 2 |
+| Delivery | R-017 .. R-108 | 3 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## General
@@ -586,3 +586,8 @@ MUST deliver a `filelist.f` made by `vlsit_lint_rtl.py filelist` that lists ever
 MUST save every deliverable, log and report inside the output folder, and ask the user for it when none is named.
 - Why: results scattered over the working tree are hard to find, review and remove.
 - Check: manual - no file of this run exists outside the output folder except edits the designer approved.
+
+### R-108 Follow the approved RTL hierarchy
+MUST implement the module list and ownership from the approved specification. For bug fixes, modifications and rework, preserve the existing hierarchy unless the user explicitly requests a hierarchy change. Label each implemented function group using CMT-01.
+- Why: functional grouping improves readability while preserving integration paths and the approved design.
+- Check: compare module and instance boundaries against the approved plan or existing RTL and review the group comments.
