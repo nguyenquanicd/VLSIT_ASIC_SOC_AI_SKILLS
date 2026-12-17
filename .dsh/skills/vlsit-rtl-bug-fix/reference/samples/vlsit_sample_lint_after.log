@@ -1,0 +1,4 @@
+%Warning-UNUSEDSIGNAL: rtl\vlsit_sample_fsm.sv:104:29: Bits of signal are not used: 'w_addr_ext'[31:3]
+%Warning-UNUSEDSIGNAL: rtl\vlsit_sample_rd.sv:97:29: Bits of signal are not used: 'w_addr_ext'[31:3]
+%Warning-WIDTHTRUNC: rtl\vlsit_sample_fsm.sv:240:22: Operator ASSIGNDLY expects 1 bits on the Assign RHS, but RHS's VARREF 'w_pend' generates 2 bits.
+%Error: Exiting due to 3 warning(s)

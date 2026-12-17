@@ -1,0 +1,4 @@
+%Warning-UNUSEDSIGNAL: rtl\vlsit_sample_fsm.sv:103:29: Bits of signal are not used: 'w_addr_ext'[31:3]
+                                                    : ... note: In instance 'top.u_wr'
+%Warning-UNUSEDSIGNAL: rtl\vlsit_sample_rd.sv:97:29: Bits of signal are not used: 'w_addr_ext'[31:3]
+%Error: Exiting due to 2 warning(s)
