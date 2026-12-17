@@ -15,7 +15,17 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-030 to
 | 5. Failures and counterexamples | per failed property: the trace read step by step, the cause class, the action for the user | assistant |
 | 6. Assumptions used | assumptions the tool reported for the runs | script |
 | 7. Not run, inconclusive and excluded | every property without a conclusive result, with its reason | script and assistant |
-| 8. Limits of this report | bounds, configuration, assumptions, anything that narrows the conclusion | script and assistant |
+| 8. Limits of this report | bounds, configuration, assumptions, link to the campaign coverage report and related-files table | script and assistant |
+
+In section 8, link `coverage/coverage_report.md` and add a related-files table
+with the actual path and purpose of each artifact.
+
+| File or path | Purpose |
+|---|---|
+| <coverage_report.md link> | Calculation, raw and adjusted coverage, reachability and exclusions |
+| <formal plan and approved inventory links> | Requirement traceability and approved scope |
+| <results.json, logs and evidence links> | Tool verdicts and counterexamples |
+| <project, approval and compile/load records links> | Replay configuration and validity evidence |
 
 ## Verdict words
 

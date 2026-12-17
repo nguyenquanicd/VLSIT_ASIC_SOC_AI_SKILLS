@@ -181,6 +181,14 @@ It refuses to run without a valid approval (exit 3), and it first loads the real
 
 ### 11. Report the result
 
+Use [reference/vlsit_coverage_report.md.tpl](reference/vlsit_coverage_report.md.tpl)
+to write or update one `coverage/coverage_report.md`. In a combined simulation
+and formal campaign, update its existing coverage report with the formal
+measurements and proof links. Include the calculation, coverage before and
+after approved exclusions, uncovered-point audit, exclusion ledger and related
+files with their purposes. Link the coverage report from section 8 of the
+formal report and add the related-files table there (R-031).
+
 ```powershell
 <python> "<skill folder>/scripts/vlsit_formal_inventory.py" update "<inventory>" --results "<results>/results.json" --out "<new inventory>"
 <python> "<skill folder>/scripts/vlsit_formal_report.py" generate --inventory "<new inventory>" --results "<results>/results.json" --out "<report>" --title "<design>"
@@ -224,6 +232,7 @@ Read a file only when the step needs it.
 | [reference/vlsit_sva_style_guide.md](reference/vlsit_sva_style_guide.md) | Step 7: long integrated properties, timing words, reset, assumptions, cover shapes, reference models, naming |
 | [reference/vlsit_tool_install_q3aformal.md](reference/vlsit_tool_install_q3aformal.md) | Step 10: find, suggest, download and install Q3AFORMAL; use another tool |
 | [reference/vlsit_report_template.md](reference/vlsit_report_template.md) | Steps 11 and 12: report sections, verdict words and cause classes |
+| [reference/vlsit_coverage_report.md.tpl](reference/vlsit_coverage_report.md.tpl) | Step 11: unified calculation, raw and adjusted metrics, reachability audit, exclusions and file index |
 | [reference/vlsit_glossary.md](reference/vlsit_glossary.md) | Defining abbreviations and terms |
 
 ## Scripts
@@ -247,4 +256,4 @@ Exit codes: 0 success, 1 findings (a mismatch, a weaker result or a surviving mu
 
 ## Output
 
-Everything goes into the new folder the user named: `<design>_spec_review.md` (the review report), `<design>_formal_test_plan.md`, `<design>_formal.sv`, the property inventory CSV, `spec_facts.json`, `lint.json`, the compile folder (`compile.json`, stub and logs), the tool project and `load.json`, `approval.json`, the results folder (`results.json`, logs, evidence, bundles), the updated inventory, `<design>_formal_report.md` and, after step 12, the mutation work folder (`mutation.md`, `mutation.json`). Tell the user where each file is, the lint, compile and inventory results, whether the plan is approved, and, after a run, the counts by status, the verdict of each requirement and the failures with their cause classes.
+Everything goes into the new folder the user named: `<design>_spec_review.md` (the review report), `<design>_formal_test_plan.md`, `<design>_formal.sv`, the property inventory CSV, `spec_facts.json`, `lint.json`, the compile folder (`compile.json`, stub and logs), the tool project and `load.json`, `approval.json`, the results folder (`results.json`, logs, evidence, bundles), the updated inventory, `<design>_formal_report.md`, `coverage/coverage_report.md` and, after step 12, the mutation work folder (`mutation.md`, `mutation.json`). Tell the user where each file is, the lint, compile and inventory results, whether the plan is approved, and, after a run, the counts by status, the verdict of each requirement and the failures with their cause classes.

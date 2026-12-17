@@ -39,6 +39,7 @@
 - `<design>_formal.sv` — the SVA, linted against the tool profile / SVA đã lint theo profile của tool.
 - Property inventory CSV (requirement ↔ plan ID ↔ property ↔ standard clause ↔ status), exportable to the vplan of `vlsit-verification-generator` / bảng truy vết property, xuất được sang vplan.
 - After the run: results folder (status, exit code, evidence, counterexample bundles) and `<design>_formal_report.md` / sau khi chạy: thư mục kết quả và báo cáo chi tiết.
+- `coverage/coverage_report.md` — one report for calculation method, raw and adjusted coverage, reachability audit, approved exclusions and related files with their purposes / báo cáo thống nhất về cách tính, coverage trước và sau exclusion, audit và bảng file liên quan.
 - On request: `mutation.md` and `mutation.json`, the faults that no property noticed / khi được yêu cầu: danh sách lỗi cài vào mà không property nào phát hiện.
 
 ## Requirements / Yêu cầu

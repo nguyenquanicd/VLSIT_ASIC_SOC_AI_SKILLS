@@ -231,13 +231,13 @@ AI may cluster logs, search waveforms and propose hypotheses, but the root-cause
 | Item | Evidence | Approved by |
 |---|---|---|
 | Vplan complete for the scope | `vplan.csv` and plan check | Verification lead |
-| Code coverage target or exclusions | Coverage report | Verification lead |
-| Functional coverage target or waivers | Coverage report | Verification lead |
+| Code coverage target or exclusions | `coverage/coverage_report.md` | Verification lead |
+| Functional coverage target or waivers | `coverage/coverage_report.md` | Verification lead |
 | Assertion coverage and non-vacuity | Assertion table | Verification lead |
 | Mutation target | Mutation report | Verification lead |
 | Regression clean or residual risk | Regression report | Verification lead |
 | Open bugs and waivers | Bug tracker and waiver list | Project lead |
-| Detailed exclusions | `91_coverage/exclusions.md` | Verification lead |
+| Detailed exclusions | `coverage/coverage_report.md` | Verification lead |
 | Protocol deviations | Deviation table | Design lead and verification lead |
 | VIP creation or update decisions | VIP change report | Project lead |
 | Force report | Force table and static review | Verification lead |

@@ -43,7 +43,8 @@ sim/
   env/generated/              generated reusable verification components
   tests/generated/            generated requirement-linked testcase sources/data
   runs/<run_id>/              fresh build/reports, exact commands, logs, resource_usage.json and receipt
-  coverage/                   merged campaign results; retained and hashed
+  coverage/coverage_report.md  unified coverage, audit and exclusions
+  coverage/                   raw and merged campaign data; retained and hashed
   snapshots/<baseline_id>/    all retained package files plus snapshot manifest
 ```
 

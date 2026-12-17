@@ -399,9 +399,9 @@ MUST report to the user before creating a new VIP or changing an existing VIP, w
 - Check: manual - the report records the user's decision and the affected evidence bundles.
 
 ### R-257 Detailed exclusion report
-MUST record every coverage exclusion with the metric and bin, the requirement or clause, the technical reason, the evidence that the bin is unreachable or illegal, the alternative coverage, the owner and the expiry.
+MUST record each coverage exclusion in the uncovered-point audit and exclusion ledger of `coverage/coverage_report.md` with its metric, point identity and scope, requirement or clause, technical reason, evidence, alternative coverage, owner and expiry.
 - Why: an exclusion without evidence is indistinguishable from a coverage hole, and a short reason cannot be reviewed later.
-- Check: manual - `91_coverage/exclusions.md` contains every field for every exclusion.
+- Check: manual - `coverage/coverage_report.md` contains every field for every exclusion.
 
 ### R-258 Force prohibition
 MUST NOT drive stimulus by forcing internal design signals; an unavoidable force is permitted only when the force report records the signal, reason, rejected alternative, scope, duration, owner and removal plan.
@@ -443,20 +443,20 @@ MUST measure mutation coverage for checkers at the level's target.
 ### R-205 Coverage exclusions
 MUST obtain a named approver for every coverage exclusion before it is credited.
 - Why: an exclusion without an approver is a silent coverage hole that nobody owns.
-- Check: manual - `91_coverage/exclusions.md` names an approver for every exclusion.
+- Check: manual - `coverage/coverage_report.md` names an approver for every exclusion.
 
 ### R-206 Coverage merging
-MUST merge coverage across tests and seeds without averaging percentages from different metrics.
+MUST merge compatible coverage across tests and seeds by point identity and document the calculation in `coverage/coverage_report.md`. Show raw hit/total and adjusted (raw hit minus approved excluded hits)/(raw total minus approved exclusions) with counts and rates per metric and scope. Use N/A for a zero denominator and retain the original measurements.
 - Why: an average hides the weakest metric and makes a partially covered design look closed.
 - Check: the coverage report shows each metric separately with its own covered and coverable counts.
 
 ### R-207 Closure report
-MUST publish a closure report with covered and coverable counts, waivers and residual risk.
+MUST publish the coverage closure in `coverage/coverage_report.md` with covered and coverable counts, waivers, residual risk, and a related-files table giving each path and its purpose. Link this report from the verification report.
 - Why: a single percentage cannot show what remains uncovered or who accepted the risk.
 - Check: manual - gate G5 records the closure report and the residual-risk decision.
 
 ### R-208 Code-coverage report reviewed by an engineer
-MUST produce, for every simulation run that closes a regression, a code-coverage report measured on the final regression round with every metric the simulator supports (line or statement, branch, condition or expression, toggle, FSM), merged and per instance, with covered and coverable counts, and every uncovered item analyzed as reachable with the planned test, unreachable with the specification or parameter reason, or excluded under R-205; present it to a human verification engineer and record the engineer's decision on the coverage level (accepted, or more tests required with the items) with name, date and comment, never filling in that decision; when the simulator cannot measure coverage, stop and ask for one that can, and do not report the coverage step as done.
+MUST produce a unified `coverage/coverage_report.md` for the final regression round with every metric the simulator supports (line or statement, branch, condition or expression, toggle, FSM), merged and per instance, with covered and coverable counts, and every uncovered item analyzed as reachable with the planned test, unreachable with the specification or parameter reason, or excluded under R-205; present it to a human verification engineer and record the engineer's decision on the coverage level (accepted, or more tests required with the items) with name, date and comment, never filling in that decision; when the simulator cannot measure coverage, stop and ask for one that can, and do not report the coverage step as done.
 - Why: a coverage level is a risk decision that an accountable engineer makes on the full list of holes, and a report that is optional, partial or approved by the agent itself hides untested logic.
 - Check: manual - the coverage report of the final round lists every supported metric and every uncovered item with its analysis, and gate G5 records the engineer's decision, name and date.
 

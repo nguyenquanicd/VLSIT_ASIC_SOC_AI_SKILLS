@@ -259,9 +259,9 @@ MUST compare the new results with those of an earlier run of the same design, wh
 - Check: `scripts/vlsit_formal_report.py compare <old results> <new results>` lists the changes; manual - the report states them or says that no earlier result exists.
 
 ### R-031 The detailed report
-MUST write a detailed report that gives, for every property, the result and the evidence, for every requirement the verdict, for every standard the compliance conclusion, and for every failure the counterexample trace and a classified likely cause.
+MUST write a detailed report with per-property results and evidence, requirement verdicts, standard compliance and classified counterexamples. Link one `coverage/coverage_report.md` for the campaign with measurement scope and method, hit/total before exclusions, (hit minus approved excluded hits)/(total minus approved exclusions) after exclusions, the reachability audit and named approval for each credited exclusion. Both reports list related files and their purposes. Use N/A for a zero denominator and distinguish formal reachability from simulation code coverage.
 - Why: the user decides from the report, and a summary without evidence cannot be audited.
-- Check: manual - the report has the sections of `reference/vlsit_report_template.md` and every failed property has its trace and cause class.
+- Check: manual - verify the report against `reference/vlsit_report_template.md` and the coverage report against `reference/vlsit_coverage_report.md.tpl`. Tie exclusions to exact goal identities and proof scope, and reconcile the counts with the unchanged tool results.
 
 ### R-032 A failing property is not silently changed
 MUST NOT weaken, delete or reclassify a failing property, or loosen an assumption, to turn a failure into a pass unless the user approves the change after seeing the cause.

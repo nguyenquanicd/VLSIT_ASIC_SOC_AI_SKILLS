@@ -141,9 +141,9 @@ Report to the user before creating a new VIP or changing an existing one. The re
 
 A changed VIP changes the verification baseline. Evidence produced with the previous version stays as history, and the report names the bundles that must be repeated.
 
-## 8. Detailed exclusion report (R-257)
+## 8. Coverage audit and exclusion ledger (R-257)
 
-Every coverage exclusion is recorded in `91_coverage/exclusions.md` with all of these fields:
+Record the calculation and the raw and adjusted coverage in `coverage/coverage_report.md`. The same file holds the uncovered-point audit, the related-files table and every approved exclusion. Record these fields for each exclusion:
 
 | Field | Content |
 |---|---|

@@ -161,41 +161,20 @@ If none were identified, state the scope and evidence reviewed. If any false PAS
 | <feature> | <REQ-...> | <n>/<n> | <n>/<n> | <n>/<n> | <n>/<n> | <met / missed / not measured> |
 | **Total** | <n> | <n>/<n> | <n>/<n> | <n>/<n> | <n>/<n> | <met / missed> |
 
-Report each metric separately, never one average. Give the value, the goal and the closure status.
-
-| Metric | Covered / total | Percent | Goal | Status | Source |
-|---|---|---|---|---|---|
-| Functional | <n>/<n> | <%> | <%> | <met/missed> | <coverage/functional.xml> |
-| Code: line | <n>/<n> | <%> | <%> | <met/missed> | <coverage/code.xml> |
-| Code: branch | <n>/<n> | <%> | <%> | <met/missed> | <coverage/code.xml> |
-| Code: toggle | <n>/<n> | <%> | <%> | <met/missed> | <coverage/code.xml> |
-| Assertion | <n>/<n> | <%> | <%> | <met/missed> | <assertions.csv> |
-| Mutation or injected bugs | <killed>/<n> | <%> | <%> | <met/missed> | <mutation/report.md> |
-| <project metric> | <n>/<n> | <%> | <%> | <met/missed> | <source> |
+Link [coverage_report.md](../coverage/coverage_report.md) for each metric's
+calculation, raw and adjusted counts and rates, and target. The coverage report
+also holds the uncovered-point audit, approved exclusions and evidence links.
 
 ### 5.1 Coverage-efficient tests
 
-For each test, the bins it adds that no other test reaches. A test with zero unique bins may be retained for bug regression, distinct fault detection, risk or required stress; record the reason here (R-252).
-
-| Test ID | Unique bins added | Cumulative functional coverage |
-|---|---|---|
-| <t_...> | <bin list or count> | <%> |
-
-### 5.2 Uncovered bins
-
-Every uncovered bin that is not excluded is listed here with a plan.
-
-| Metric and bin | Requirement | Why uncovered | Plan |
+| Test ID | Unique bins added | Cumulative functional coverage | Reason for retaining a zero-gain test |
 |---|---|---|---|
-| <bin> | <REQ-...> | <reason> | <new test, waiver or exclusion> |
+| <test> | <bins or count> | <%> | <reason, where applicable> |
 
-## 6. Exclusions
+## 6. Exclusion decision
 
-Every exclusion needs every field (R-257). "Unreachable" alone is not a reason.
-
-| ID | Metric and bin | Requirement or clause | Technical reason | Evidence that the bin is unreachable or illegal | Alternative coverage | Owner | Expiry | Approver |
-|---|---|---|---|---|---|---|---|---|
-| EX-001 | <metric / bin> | <REQ-... or clause> | <detailed reason> | <analysis, proof or experiment> | <bin or assertion> | <name> | <YYYY-MM-DD> | <name> |
+Record the decision summary and link the exclusion ledger in
+[coverage_report.md](../coverage/coverage_report.md).
 
 ## 7. Waivers
 
@@ -272,13 +251,13 @@ Every AI-generated artifact is labeled and reviewed by a named engineer (R-117).
 |---|---|---|---|---|
 | <G0-G6> | <approved / approved with conditions / rejected> | <name> | <YYYY-MM-DD> | <conditions or "none"> |
 
-## 14. Attachments
+## 14. Related files
 
-| Path | Description | SHA-256 |
+| File or path | Purpose | SHA-256 |
 |---|---|---|
 | <sim/runs/ev_...> | <evidence bundle> | <hash> |
 | <sim/docs/00_plan/vplan.csv> | <verification plan> | <hash> |
-| <coverage report> | <merged coverage> | <hash> |
+| [coverage_report.md](../coverage/coverage_report.md) | Calculation, raw and adjusted coverage, uncovered-point audit and exclusions | <hash> |
 | <regression log> | <full regression> | <hash> |
 
 ## 15. Measured closure and reference models
