@@ -11,6 +11,7 @@ Read before applying this workflow. In generated prose use Full term (ABBR) at f
 | ASIC | Application-Specific Integrated Circuit | Integrated circuit for an application; ASIC readiness needs actual implementation evidence. |
 | AXI | Advanced eXtensible Interface | AMBA interface family; distinguish AXI3/4/5, AXI-Lite and AXI-Stream and their supported subsets. |
 | CDC | Clock-Domain Crossing | Transfer between clock domains; simulation activity alone is not CDC safety evidence. |
+| cocotb | Coroutine-based cosimulation test bench | Python framework that drives an HDL simulator through VPI/VHPI; a release bench is reused as a required check, not as proof of equivalence. |
 | CSR | Control and Status Register | Software-visible configuration/status registers; do not use this expansion for an unrelated software data structure. |
 | CSV | Comma-Separated Values | Tabular interchange format; use the required header and quoting rules. |
 | DFT | Design for Test | Design features for manufacturing/test access; define scan/BIST and functional-mode assumptions. |
@@ -33,6 +34,7 @@ Read before applying this workflow. In generated prose use Full term (ABBR) at f
 | SVF | Context-dependent format name | In the LEC flow, a tool-specific synthesis-to-equivalence guidance file; confirm its vendor name. JTAG Serial Vector Format is a different meaning. |
 | UPF | Unified Power Format | Power-intent format associated with IEEE 1801; state the supported revision and tool flow. |
 | VHDL | VHSIC Hardware Description Language | VHSIC means Very High Speed Integrated Circuit; a hardware description language, not a verification result. |
+| VPI | Verilog Procedural Interface | IEEE 1800 C interface to simulator objects; cocotb and GHDL use it to read and drive signals. |
 | WSL | Windows Subsystem for Linux | Windows facility for running Linux environments; record the actual tool/runtime location. |
 
 ## Context and result vocabulary

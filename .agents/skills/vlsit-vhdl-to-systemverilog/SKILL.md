@@ -39,10 +39,10 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 ## Workflow
 
 1. **Inputs (V2S-020..024).** VHDL directory required; discover tops, bindings, standard, generics; confirm output and tool choices.
-2. **Baseline and plan (V2S-030..033, 057, 058).** Read [reference/vlsit_vhdl_semantics.md](reference/vlsit_vhdl_semantics.md); inventory units; build the GHDL baseline and list clock copies with `scripts/vlsit_ghdl_baseline.py`; write `conversion_plan.md` (adaptations, required checks and missing tools); run `scripts/vlsit_create_rule_matrix.py` for the initial matrix, then expand subchecks.
+2. **Baseline and plan (V2S-030..033, 057, 058).** Read [reference/vlsit_vhdl_semantics.md](reference/vlsit_vhdl_semantics.md); inventory units; build the GHDL baseline and list clock copies with `scripts/vlsit_ghdl_baseline.py` and delta-cycle range-check candidates with `scripts/vlsit_vhdl_range_scan.py`; write `conversion_plan.md` (adaptations, required checks and missing tools); run `scripts/vlsit_create_rule_matrix.py` for the initial matrix, then expand subchecks.
 3. **Gate 1 (V2S-034).** Present the plan; wait for approve, revise, or stop.
 4. **Convert (V2S-040..044).** Behavior-preserving translation under the coding rule. Per module: unit diffsim (`scripts/vlsit_diffsim.py`); per subsystem: rule check on the whole `rtl/` tree; wire tops from tables with `scripts/vlsit_sv_instance.py`; align ports with `scripts/vlsit_sv_port_align.py`. Large designs: one fork per subsystem, briefed as in [reference/vlsit_diffsim_practice.md](reference/vlsit_diffsim_practice.md).
-5. **Validate (V2S-050..052, 056).** Follow [reference/vlsit_validation_and_reports.md](reference/vlsit_validation_and_reports.md) and [reference/vlsit_diffsim_practice.md](reference/vlsit_diffsim_practice.md): top-level diffsim with activity criteria, `scripts/vlsit_regress.py` for the full set, `scripts/vlsit_vcd_trace.py` or the spec `probe` to find the earliest internal difference.
+5. **Validate (V2S-050..052, 056).** Follow [reference/vlsit_validation_and_reports.md](reference/vlsit_validation_and_reports.md) and [reference/vlsit_diffsim_practice.md](reference/vlsit_diffsim_practice.md): top-level diffsim with activity criteria, `scripts/vlsit_regress.py` for the full set, `scripts/vlsit_vcd_trace.py` or the spec `probe` to find the earliest internal difference. A release cocotb bench runs on both sides with `scripts/vlsit_cocotb_verilator.py` ([reference/vlsit_cocotb_verilator.md](reference/vlsit_cocotb_verilator.md)).
 6. **Deliver (V2S-053, 054).** Required deliverable set with separated evidence categories; write `conversion_report.md` from [reference/vlsit_conversion_report_template.md](reference/vlsit_conversion_report_template.md); assess `rule_compliance.json` with `scripts/vlsit_rule_evidence.py` (rule checker report on the whole `rtl/` tree plus lint logs); `scripts/vlsit_deliverable_check.py` must report no FAIL, or each FAIL is stated at Gate 2.
 7. **Gate 2 (V2S-055).** Present evidence and limits.
 8. **Improve (V2S-090..096).** Add or fix scripts and reference files, log in `reference/vlsit_improvement_log.md`, and propose rule changes to the user.
@@ -55,5 +55,5 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 | `rule.md` | Numbered mandatory rules | 1 (highest) |
 | `reference/VLSIT_RTL_Design_Rule.md` | RTL coding rule, normative via V2S-010 | 1 (incorporated) |
 | `SKILL.md` | Workflow and routing | 2 |
-| `reference/` (others) | VHDL semantics, validation contract, diffsim practice, report template, improvement log | 3 |
-| `scripts/` | Baseline build, diffsim, regression, trace, instance and port tools, deliverable check | tool |
+| `reference/` (others) | VHDL semantics, validation contract, diffsim practice, cocotb on Verilator, report template, improvement log | 3 |
+| `scripts/` | Baseline build, range scan, diffsim, regression, trace, cocotb build and run, instance and port tools, deliverable check | tool |
