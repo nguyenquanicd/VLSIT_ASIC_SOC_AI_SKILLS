@@ -4,7 +4,7 @@ Terms: cocotb (Python co-simulation framework); Verilog Procedural Interface (VP
 Purpose Interface (GPI, the cocotb layer over VPI); Quarter Common Intermediate Format (QCIF).
 
 Use this file when the source release has a cocotb (or other Python) test bench and the plan
-names it as a required check (V2S-058). The test runs the same bench twice: VHDL baseline on
+names it as a required check (V2S-058). Adaptations stay in test bench files and are reported (V2S-059). The test runs the same bench twice: VHDL baseline on
 GHDL, SV candidate on Verilator; the results (for example output files, register reads,
 interrupt counts) are compared. It complements the per-bit diffsim, it does not replace it: the
 bench drives realistic sequences, the diffsim compares every output bit every cycle.
