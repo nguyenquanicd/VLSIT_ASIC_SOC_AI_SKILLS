@@ -15,7 +15,7 @@ Without that skill, use the procedure below.
 ## Procedure
 
 1. **Inputs.** Ask for the RTL folder (required), the old specification (optional), and the new request or specification. Ask once for everything that is missing.
-2. **Baseline, read only.** Run `vlsit_rtl_check.py check <rtl folder>` and `vlsit_lint_rtl.py` on the original so that findings that already existed are known and are not blamed on the change. Copy the original files to a snapshot folder outside the RTL tree before any edit.
+2. **Baseline, read only.** Run `vlsit_rtl_check.py check <rtl folder> --top <top module> --existing-rtl` (logic in an existing top is a WARN, R-109) and `vlsit_lint_rtl.py` on the original so that findings that already existed are known and are not blamed on the change. Copy the original files to a snapshot folder outside the RTL tree before any edit.
 3. **Understand.** List modules, ports, clocks, resets and the signals touched by the request. When something about the request or the existing behavior is unclear, ask with the question format of [vlsit_question_format.md](vlsit_question_format.md); do not guess.
 4. **Plan.** Write a plan with: files to change, exact edits (before and after in a few lines), the reason for each, the behavior that changes and the behavior that must stay the same, and the checks that will run. Keep it minimal: change only what the request needs.
 5. **Gate.** Ask the designer to approve the named plan. Edit nothing until the answer is yes. A changed plan needs a new approval.

@@ -68,6 +68,10 @@ Claude Code: `/vlsit-asic-ip-microspec`; Codex: `$vlsit-asic-ip-microspec`; Deep
 
 **VI** — Đặc tả là một thư mục (R-081). File TOP giữ hợp đồng mức IP; mỗi module ở mục 14.2 có Source là `new` hoặc `structural` có file riêng ngắn hơn, theo mẫu `reference/templates/VLSIT_Module_Specification_Template.md`, tập trung vào feature, function, block function, interface đầy đủ, parameter, FSM, waveform đầy đủ, register dùng, PPA, reset và lỗi (R-084). Trước khi viết, `vlsit_spec_tool.py modules` đếm số module và skill thông báo cho user số file module và block diagram sẽ viết, module nào không có file và lý do (R-082). Mỗi file module có block diagram ở mục 4.2: logic viết trực tiếp trong RTL của module được tách thành các block function vẽ khung nét đứt (dòng 2 của nhãn là `(function)`, tối đa 10), instance module con vẽ khung nét liền, mọi block đều được nối và mô tả (R-083). `check-module` kiểm tra từng file.
 
+**EN** — The IP top is structural (R-089): section 14.2 gives every function block an owning child module, and `vlsit_spec_tool.py check` reports logic assigned to the top (`--existing-rtl` turns this into a warning).
+
+**VI** — TOP của IP chỉ để kết nối (R-089): mục 14.2 giao mỗi function block cho một module con, và `vlsit_spec_tool.py check` báo lỗi khi logic được giao cho TOP (dùng `--existing-rtl` thì chỉ cảnh báo).
+
 ## Diagram coverage / Phạm vi sơ đồ
 
 **EN** — Section 10.1 covers every FSM with a checked diagram, its purpose, each state function and abstract transition events mapped to exact conditions. Every required block diagram, including detail views, connects each block to a distinct peer and describes the blocks and interfaces.

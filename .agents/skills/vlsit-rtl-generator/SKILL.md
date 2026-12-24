@@ -30,7 +30,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 5b. CSR block (rules: see step 5b)
 - [ ] 5c. Record the decisions in the specification (rules: R-046, R-053 to R-061)
 - [ ] 6. Make the filelist and lint (rules: R-014, R-015, R-101, ELAB-395, R-100, R-104)
-- [ ] 7. Check the whole set
+- [ ] 7. Check the whole set (rules: R-109)
 - [ ] 8. Record deviations (rules: R-011)
 - [ ] 8b. Specification-based simulation testbench (rules: see step 8b)
 - [ ] 9. Verify against the rules and report (rules: R-016, R-001, R-015)
@@ -102,10 +102,10 @@ Read the frequency and combinational-depth targets of section 13.1 and the deep-
 Write the modules leaf first and the top last, one module per file, into the output folder (R-009, R-018). Before each module read the matching example in [reference/rtl_example/](reference/rtl_example/) and write the module in its structure and style (R-020): an FSM follows `m_moore_fsm_example.sv` when its outputs depend on the state only and `m_mealy_fsm_example.sv` when they also depend on the inputs. Start each file from [reference/templates/vlsit_rtl_skeletons.md](reference/templates/vlsit_rtl_skeletons.md) and follow the rule file. After each module run the rule check and correct it before the next one:
 
 ```powershell
-<python> "<skill folder>/scripts/vlsit_rtl_check.py" check "<output folder>"
+<python> "<skill folder>/scripts/vlsit_rtl_check.py" check "<output folder>" --top <top module>
 ```
 
-Write every selection of three or more branches as `case` or `casez`, never as an `if` / `else if` chain (R-019), and assign each signal of a process from one selection statement only, never from several independent `if` statements (R-107, COM-13). Read [reference/vlsit_latch_examples.md](reference/vlsit_latch_examples.md) before the first `always_ff`, and give every register a load outside its reset branch that exists in every parameter configuration: a pulse gets a per-clock default of 0 before its conditional set, a register of an optional feature loads its reset value when the feature is off or lives in the generate branch of the feature, a sticky flag gets its specified clear (R-100; `m_cmd_pulse_example.sv` shows the three forms). Prefer direct RTL for simple one-use expressions; document every function and use it only when reuse or a clear abstraction justifies it (R-044). Pass every module signal a function needs as an `input` argument and never read a port, `w_*` or `reg_*` inside a function by name; keep every variable index in range in every configuration (R-102, COM-06, COM-12): equivalence tools stop on both. Name fixed protocol encodings with `LPARA_` localparams; reserve `PARA_` parameters for choices the specification makes configurable (R-045). Apply ARI-05 and R-099 to remainder behavior. Use bounded, resource-efficient logic in place of `%` or `%=`, and document why the replacement preserves the specified behavior. Fix every ERROR (R-012). Keep a list of the WARN and INFO findings for the report (R-013). Keep testbenches and assertions out of the design files (R-010).
+Write the top last, with its interface, parameters, declarations and instances only (R-109, HIE-02): an inverter, an AND of two enables or a multiplexer between two children also belongs in a child module. For existing RTL add `--existing-rtl`, which reports logic in the top as WARN. Write every selection of three or more branches as `case` or `casez`, never as an `if` / `else if` chain (R-019), and assign each signal of a process from one selection statement only, never from several independent `if` statements (R-107, COM-13). Read [reference/vlsit_latch_examples.md](reference/vlsit_latch_examples.md) before the first `always_ff`, and give every register a load outside its reset branch that exists in every parameter configuration: a pulse gets a per-clock default of 0 before its conditional set, a register of an optional feature loads its reset value when the feature is off or lives in the generate branch of the feature, a sticky flag gets its specified clear (R-100; `m_cmd_pulse_example.sv` shows the three forms). Prefer direct RTL for simple one-use expressions; document every function and use it only when reuse or a clear abstraction justifies it (R-044). Pass every module signal a function needs as an `input` argument and never read a port, `w_*` or `reg_*` inside a function by name; keep every variable index in range in every configuration (R-102, COM-06, COM-12): equivalence tools stop on both. Name fixed protocol encodings with `LPARA_` localparams; reserve `PARA_` parameters for choices the specification makes configurable (R-045). Apply ARI-05 and R-099 to remainder behavior. Use bounded, resource-efficient logic in place of `%` or `%=`, and document why the replacement preserves the specified behavior. Fix every ERROR (R-012). Keep a list of the WARN and INFO findings for the report (R-013). Keep testbenches and assertions out of the design files (R-010).
 
 ### 5b. CSR block (only when section 11 of the specification has a workbook)
 
@@ -150,7 +150,7 @@ Exit 1 means a stage above its target: restructure or pipeline that path within 
 
 ### 7. Check the whole set
 
-Run `vlsit_rtl_check.py check` once more on the final folder, with `--report` if the designer wants a file, and run `vlsit_rtl_check.py coverage` to list the rules that only a person can check. Go through those manual rules on the code and note the result of each one.
+Run `vlsit_rtl_check.py check` once more on the final folder with `--top <top module>` (R-109), with `--report` if the designer wants a file, and run `vlsit_rtl_check.py coverage` to list the rules that only a person can check. Go through those manual rules on the code and note the result of each one.
 
 ### 8. Record deviations
 

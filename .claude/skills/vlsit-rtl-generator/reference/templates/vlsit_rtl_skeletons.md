@@ -128,7 +128,7 @@ module m_<ip>_top (
 endmodule
 ```
 
-The top holds the interface, parameters, wires and instances only. Any logic goes into a named child module (HIE-02). Connect every port by name (HIE-03).
+The top holds the interface, parameters, wires and instances only. Any logic goes into a named child module (HIE-02, R-109); an `assign` or port connection may only rename, slice, concatenate or resize a signal or give a constant. Connect every port by name (HIE-03).
 
 ## Point the template at the rule
 

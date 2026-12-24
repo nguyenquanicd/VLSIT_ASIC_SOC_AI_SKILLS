@@ -11,7 +11,7 @@ Actions :
   env                              report Python, optional packages, Pandoc and Typst availability (read-only)
   init NAME --out FILE [--id ID]   copy the bundled template, fill the title, ip_name and document_id, and add
                                    the "Signal type" column to 6.2 and the waveform plan table to 10.3
-  check FILE [--json] [--naming default|user]
+  check FILE [--json] [--naming default|user] [--existing-rtl]
                                    verify structure and content (see below); exit 1 when errors exist
   mark-not-required FILE SECTION --reason TEXT [--date YYYY-MM-DD]
                                    replace the body of section "7" or "7.4" with the Not required line
@@ -40,7 +40,8 @@ Checks  : all 22 sections present in order with the template titles; leftover te
           specification, 11.1, 11.3 and 11.4 are filled (R-031); section 13.1 gives a frequency and a depth
           target for every clock domain of 7.1 (R-079) and every path of 13.2 has a target and a decision
           (R-080); when section 18 names an ASIL, the functional safety analysis is linked, current and
-          traced (R-087, R-088). Not checked: 6.1 interfaces against 6.2 ports.
+          traced (R-087, R-088); the IP top of 14.2 is structural, has child modules and no function
+          block in 5.2 (R-089; a warning with --existing-rtl). Not checked: 6.1 interfaces against 6.2 ports.
 Exit    : 0 success, 1 findings or error, 3 prerequisite missing.
 Standard library only; text is read and written as UTF-8.
 Examples:
@@ -623,7 +624,7 @@ def section_status(body):
     return "filled"
 
 
-def findings_for(text, base=None, naming="default"):
+def findings_for(text, base=None, naming="default", existing=False):
     errors, lines = [], text.splitlines()
     secs = split_sections(text)
     want = template_titles()
@@ -688,6 +689,8 @@ def findings_for(text, base=None, naming="default"):
     errors.extend(vlsit_safety_link.findings(text, base))
     if base is not None and hierarchy_rows(text) is not None:
         errors.extend(module_spec_findings(text, base)[1])
+    if not existing:
+        errors.extend(top_findings(text))
     tbd_secs = [n for n, _, s, e in secs if n != 20 and re.search(r"\bTBD\b", strip_code("\n".join(lines[s + 1:e])))]
     if tbd_secs and "TBD" not in s20:
         errors.append("TBD used in section(s) %s but section 20 records none" % tbd_secs)
@@ -701,6 +704,7 @@ def hierarchy_rows(text):
         return None
     low = [h.lower() for h in head]
     col = lambda word: next((i for i, h in enumerate(low) if h.startswith(word)), None)
+    ri = col("responsib")
     mi, pi, si, ki = col("module"), col("parent"), col("source"), col("module spec")
     if None in (mi, si, ki):
         return None
@@ -709,8 +713,31 @@ def hierarchy_rows(text):
         if len(r) <= max(mi, si, ki):
             continue
         out.append({"module": r[mi].strip("` "), "parent": r[pi] if pi is not None else "",
-                    "source": r[si].strip("` ").lower(), "spec": r[ki]})
+                    "source": r[si].strip("` ").lower(), "spec": r[ki],
+                    "role": r[ri] if ri is not None and ri < len(r) else ""})
     return out
+
+
+def top_findings(text):
+    """R-089: the IP top holds connections only."""
+    rows = hierarchy_rows(text)
+    if rows is None:
+        return []
+    errors = []
+    tops = [r for r in rows if r["source"].split()[:1] == ["top"]]
+    if not tops:
+        errors.append("section 14.2: no module has the Source 'top' (rule R-089)")
+    for r in tops:
+        if not re.search(r"\bstructural\b", r["role"], re.I):
+            errors.append("section 14.2: the top %s is not described as structural; it holds interface, parameters, interconnect "
+                          "and instances only, and its logic belongs in a child module (rule R-089)" % r["module"])
+    if tops and len(rows) == len(tops):
+        errors.append("section 14.2: the top %s has no child module to hold the logic (rule R-089)" % tops[0]["module"])
+    for name in re.findall(r'\{[^{}]*"block_type"\s*:\s*"function"[^{}]*', subsection(text, "5.2")):
+        key = re.search(r'"key"\s*:\s*"([^"]*)"', name)
+        errors.append("section 5.2: block %s is a function block, that is logic in the top; draw the child module that owns it "
+                      "(rule R-089)" % (key.group(1) if key else "?"))
+    return errors
 
 
 def module_spec_findings(text, base):
@@ -825,7 +852,10 @@ def action_check_module(a):
 
 def action_check(a):
     text = read(a.file)
-    errors = findings_for(text, Path(a.file).resolve().parent, a.naming)
+    errors = findings_for(text, Path(a.file).resolve().parent, a.naming, a.existing_rtl)
+    if a.existing_rtl and not a.json:
+        for w in top_findings(text):
+            print("WARN: " + w)
     if a.json:
         print(json.dumps({"errors": errors}, indent=2))
     else:
@@ -881,6 +911,7 @@ def main():
     c = sub.add_parser("check")
     c.add_argument("file")
     c.add_argument("--json", action="store_true")
+    c.add_argument("--existing-rtl", action="store_true", help="IP whose hierarchy is kept: logic in the top is a warning (R-089)")
     c.add_argument("--naming", choices=("default", "user"), default="default",
                    help="default = check port names against the default naming rule of vlsit-rtl-generator; "
                         "user = the user supplied another rule, check it by hand")

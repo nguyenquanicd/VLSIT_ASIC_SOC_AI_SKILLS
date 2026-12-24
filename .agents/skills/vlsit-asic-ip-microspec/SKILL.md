@@ -32,7 +32,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 9. Registers (rules: see step 9)
 - [ ] 10. Waveform plan, block diagram and waveforms (rules: see step 10)
 - [ ] 10b. Module specifications (rules: R-081, R-082, R-084, R-083)
-- [ ] 11. Check and review (rules: R-021)
+- [ ] 11. Check and review (rules: R-089, R-021)
 - [ ] 12. Export the selected deliverables (rules: R-045)
 - [ ] 13. Verify against the rules (rules: R-046 to R-066, R-076, R-077)
 <!-- VLSIT_CHECKLIST_END -->
@@ -87,7 +87,7 @@ For section 11.2, agree on initialization, interrupt and DMA applicability, and 
 
 ### 8. Write the specification
 
-Before drafting the architecture, apply R-086. For a new design, or a user-requested hierarchy redesign, analyze datapath, control, clock and reset domains, interfaces and reuse before drafting diagrams or module specs. The LLM must propose one initial hierarchy with the fewest modules that satisfy the design constraints. Keep non-shared logic estimated at fewer than 200 RTL code lines or fewer than 500 gates as a named function block inside its owning module, including the top when appropriate. Estimate from the design at spec time. Exclude blank and comment-only lines and use no line-counting, synthesis or gate measurement to make the decision. State why each separate module is needed. Retain required integration and technology boundaries. Put only actual modules in the hierarchy and map requirements to the owning modules. For bug fixes, modifications and rework of an existing design, preserve the existing hierarchy unless the user explicitly requests a hierarchy change.
+Before drafting the architecture, apply R-086. For a new design, or a user-requested hierarchy redesign, analyze datapath, control, clock and reset domains, interfaces and reuse before drafting diagrams or module specs. The LLM must propose one initial hierarchy with the fewest modules that satisfy the design constraints. Keep non-shared logic estimated at fewer than 200 RTL code lines or fewer than 500 gates as a named function block inside its owning module, never in the IP top: the top holds connections only (R-089), so logic without another owner goes into one child module, for example `m_<ip>_core`, instead of several small ones. Estimate from the design at spec time. Exclude blank and comment-only lines and use no line-counting, synthesis or gate measurement to make the decision. State why each separate module is needed. Retain required integration and technology boundaries. Put only actual modules in the hierarchy and map requirements to the owning modules. For bug fixes, modifications and rework of an existing design, preserve the existing hierarchy unless the user explicitly requests a hierarchy change.
 
 ```powershell
 <python> "<skill folder>/scripts/vlsit_spec_tool.py" init "<IP name>" --out "VLSIT_<DESIGN_FUNCTION>_HDS/VLSIT_<DESIGN_FUNCTION>_HDS.md"
@@ -164,7 +164,7 @@ Keep a module file shorter than the TOP format and refer to the TOP file for wha
 
 ### 11. Check and review
 
-Run `vlsit_spec_tool.py check` (add `--naming user` when the user supplied their own naming rule, and then check the names by hand against that rule) and fix every error. Review the open items (section 20) with the user and ask which are resolved. When a step recurred without a script, propose a new script (rule R-021).
+Run `vlsit_spec_tool.py check` (add `--existing-rtl` when the IP keeps an existing hierarchy whose top holds logic, R-089; add `--naming user` when the user supplied their own naming rule, and then check the names by hand against that rule) and fix every error. Review the open items (section 20) with the user and ask which are resolved. When a step recurred without a script, propose a new script (rule R-021).
 
 ### 12. Export the selected deliverables
 

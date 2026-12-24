@@ -17,7 +17,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | Reference IP | R-010 .. R-012 | 3 |
 | Specification content | R-013 .. R-056 | 27 |
 | Diagrams and waveforms | R-017 .. R-024 | 11 |
-| Scripts and tools | R-021 .. R-088 | 34 |
+| Scripts and tools | R-021 .. R-089 | 35 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## General
@@ -418,7 +418,7 @@ MUST apply the top IP diagram's documentation structure to every required block 
 - Why: an isolated box cannot explain how the block participates in the design.
 - Check: run the block JSON check for each view and review its rendered connectors against the information tables and source. Apply the same check to the source data for a fallback figure.
 ### R-086 Propose the initial RTL hierarchy
-MUST apply the following architecture policy. For a new design, or a user-requested hierarchy redesign, analyze datapath, control, clock and reset domains, interfaces and reuse before drafting diagrams or module specs. The LLM must propose one initial hierarchy with the fewest modules that satisfy the design constraints. Keep non-shared logic estimated at fewer than 200 RTL code lines or fewer than 500 gates as a named function block inside its owning module, including the top when appropriate. Estimate from the design at spec time. Exclude blank and comment-only lines and use no line-counting, synthesis or gate measurement to make the decision. State why each separate module is needed. Retain required integration and technology boundaries. Put only actual modules in the hierarchy and map requirements to the owning modules. For bug fixes, modifications and rework of an existing design, preserve the existing hierarchy unless the user explicitly requests a hierarchy change.
+MUST apply the following architecture policy. For a new design, or a user-requested hierarchy redesign, analyze datapath, control, clock and reset domains, interfaces and reuse before drafting diagrams or module specs. The LLM must propose one initial hierarchy with the fewest modules that satisfy the design constraints. Keep non-shared logic estimated at fewer than 200 RTL code lines or fewer than 500 gates as a named function block inside its owning module, never in the IP top: the top holds connections only (R-089), so logic without another owner goes into one child module, for example `m_<ip>_core`, instead of several small ones. Estimate from the design at spec time. Exclude blank and comment-only lines and use no line-counting, synthesis or gate measurement to make the decision. State why each separate module is needed. Retain required integration and technology boundaries. Put only actual modules in the hierarchy and map requirements to the owning modules. For bug fixes, modifications and rework of an existing design, preserve the existing hierarchy unless the user explicitly requests a hierarchy change.
 - Why: early module ownership keeps the spec, diagrams and generated RTL consistent.
 - Check: review the initial module count and boundaries, function block owners, and requirement mappings before drawing or writing module specs.
 
@@ -451,3 +451,8 @@ MUST deliver a functional safety analysis with the specification when an ASIL or
 MUST link the analysis into section 18 with `scripts/vlsit_safety_link.py link`, trace every hardware safety requirement to a REQ-ID of section 3, show every selected mechanism in the architecture, port, register and FSM sections, and list a failed target in section 20.
 - Why: a mechanism that exists only in the safety report is never built, and its coverage is counted all the same.
 - Check: `scripts/vlsit_spec_tool.py check` reports missing files, a changed model, untraced requirements and a failed target without an open item; manual - find each selected mechanism in sections 5, 6, 11 and 14.2.
+
+### R-089 The IP top holds connections only
+MUST specify the top module of a new IP as a structural module with interface, parameters, interconnect and instances only: its row in section 14.2 says `Structural top`, each function block of section 5.1 has an owning child module in section 14.2, and the diagram of section 5.2 shows no `function` block. An existing IP whose hierarchy is kept (R-086) states the logic of its top in section 14.2 and records it in section 20.
+- Why: the RTL follows the specification, and logic that the specification leaves in the top has no module specification, no module test and no owner.
+- Check: `scripts/vlsit_spec_tool.py check` reports a top that is not structural, a top without child modules and a function block in 5.2; `--existing-rtl` turns these into warnings; manual - every block of section 5.1 names its module.

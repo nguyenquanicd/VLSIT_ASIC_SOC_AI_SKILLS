@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ---------------------------------------------------------------------------
 # File     : vlsit_test_spec_tool.py
-# Function : unit tests for the content checks of vlsit_spec_tool.py check (R-005, R-013, R-015, R-031, R-079, R-080)
+# Function : unit tests for the content checks of vlsit_spec_tool.py check (R-005, R-013, R-015, R-031, R-079, R-080, R-089)
 # Author   : VLSI Technology
 # GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 # ---------------------------------------------------------------------------
@@ -133,6 +133,42 @@ class ContentChecks(unittest.TestCase):
         e = []
         T.check_timing_targets("## 7. Clock, reset, and power\n## 13. Performance, power, and area\nText.\n", e)
         self.assertEqual(len(e), 2, e)
+
+
+class TopHoldsConnectionsOnly(unittest.TestCase):
+    """R-089"""
+    HEAD = ("### 14.2 RTL hierarchy\n\n| Module | Responsibility | Parent / instance | Domains | Interface | Source | Module specification |\n"
+            "|---|---|---|---|---|---|---|\n")
+    CHILD = "| m_x_core | Counter | u_core | CLK | bus | new | [M01](modules/M01_m_x_core.md) |\n"
+
+    def spec(self, role="Structural top: interface, interconnect and instances only", child=CHILD, block="instance"):
+        return ('### 5.2 Block diagram\n\n```json\n{"blocks": [{"key": "core", "block_type": "%s", "row": 0}]}\n```\n\n' % block
+                + self.HEAD + "| m_x_top | %s | Parent of all | CLK | bus | top | N/A: this file |\n" % role + child)
+
+    def test_structural_top_passes(self):
+        self.assertEqual(T.top_findings(self.spec()), [])
+
+    def test_top_with_logic(self):
+        e = T.top_findings(self.spec(role="Counter and register decode"))
+        self.assertEqual(len(e), 1, e)
+        self.assertIn("m_x_top", e[0])
+
+    def test_top_without_child(self):
+        e = T.top_findings(self.spec(child=""))
+        self.assertTrue(any("no child module" in x for x in e), e)
+
+    def test_function_block_in_the_top_diagram(self):
+        e = T.top_findings(self.spec(block="function"))
+        self.assertEqual(len(e), 1, e)
+        self.assertIn("core", e[0])
+
+    def test_no_top_row(self):
+        self.assertEqual(len(T.top_findings(self.HEAD + self.CHILD)), 1)
+
+    def test_check_uses_it_unless_the_rtl_exists(self):
+        text = self.spec(role="Counter")
+        self.assertTrue(any("R-089" in x for x in T.findings_for(text)))
+        self.assertFalse(any("R-089" in x for x in T.findings_for(text, existing=True)))
 
 
 if __name__ == "__main__":
