@@ -27,7 +27,7 @@ The specification source is Markdown. Write inline equations in TeX as `$...$` a
 | 15 Verification | Strategy, test plan, assertions, coverage, formal, CDC | Which levels and which protocol checkers? |
 | 16 DFT | Scan, MBIST, test ports, clock-gating test enable | Which test methods apply? |
 | 17 Physical, timing | Clocks, I/O budgets, exceptions, physical assumptions | Who owns constraints? Any exceptions? |
-| 18 Security, safety | Each topic Required, Not required (confirmed) or TBD | Is there a threat model or safety goal? |
+| 18 Security, safety | Each topic Required, Not required (confirmed) or TBD | Is there a threat model or safety goal? With an ASIL, do step 8b of SKILL.md: the analysis is linked as a subsection of 18 (R-087, R-088) |
 | 19 Traceability | Every REQ to module, test, method, configuration | Generated from sections 3 and 15 |
 | 20 Assumptions, decisions | Assumptions, dependencies, decisions, open items, TBD with impact | Which points remain open? |
 | 21 Glossary, 22 References | Terms and the sources actually used | Not applicable |

@@ -1,0 +1,498 @@
+#!/usr/bin/env python3
+# ---------------------------------------------------------------------------
+# File     : vlsit_fusa_model.py
+# Function : Load, check and compute the functional safety model (failure rates, SPFM, LFM, PMHF, gates, score)
+# Author   : VLSI Technology
+# GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
+# ---------------------------------------------------------------------------
+"""Safety model shared by the workbook, diagram and report writers.
+
+All failure rates are in FIT (failures per 1e9 hours). Formulas are documented in
+reference/vlsit_fmeda_method.md.
+"""
+import json
+from pathlib import Path
+
+# ISO 26262-5:2018 target values: SPFM, LFM, PMHF in FIT. ASIL A has none.
+TARGETS = {
+    "A": None,
+    "B": (0.90, 0.60, 100.0),
+    "C": (0.97, 0.80, 100.0),
+    "D": (0.99, 0.90, 10.0),
+}
+WEIGHTS = {"SPFM": 30, "LFM": 20, "PMHF": 30, "FTTI": 10, "Area": 10}
+FAULT_TYPES = ("permanent", "transient")
+FIT_KEYS = ("logic_permanent_per_mgate", "memory_permanent_per_mbit",
+            "flop_transient_per_mflop", "memory_transient_per_mbit")
+CONFIDENCE = ("measured", "supplier", "literature", "assumed")
+MBIT = 1048576.0
+
+
+class ModelError(Exception):
+    pass
+
+
+def load(path):
+    p = Path(path)
+    if not p.is_file():
+        raise ModelError("model file not found: %s" % p)
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ModelError("invalid JSON in %s: %s" % (p, exc))
+
+
+def index(model, key):
+    return {x.get("id"): x for x in model.get(key, [])}
+
+
+def children(model, parent):
+    return [b for b in model["blocks"] if b.get("parent") == parent]
+
+
+def leaves(model):
+    parents = {b.get("parent") for b in model["blocks"]}
+    return [b for b in model["blocks"] if b["id"] not in parents and b.get("kind") != "external"]
+
+
+def lineage(blocks, bid):
+    """[top ancestor, ..., bid]"""
+    out = []
+    while bid is not None and bid not in out:
+        out.insert(0, bid)
+        bid = blocks[bid].get("parent")
+    return out
+
+
+def related(blocks, a, b):
+    return a in lineage(blocks, b) or b in lineage(blocks, a)
+
+
+def block_fit(model, b):
+    f = {k: model["fit_basis"][k]["value"] for k in FIT_KEYS}
+    gates, flops, bits = b.get("gates", 0), b.get("flops", 0), b.get("mem_bits", 0)
+    return {
+        "permanent": gates / 1e6 * f[FIT_KEYS[0]] + bits / MBIT * f[FIT_KEYS[1]],
+        "transient": flops / 1e6 * f[FIT_KEYS[2]] + bits / MBIT * f[FIT_KEYS[3]],
+    }
+
+
+def coverage(model, row, cfg, which):
+    """Highest coverage among the active mechanisms; coverages are never multiplied."""
+    sms = index(model, "mechanisms")
+    key = "dc_rf" if which == "rf" else "dc_latent"
+    best = 0.0
+    for e in row.get("sm_" + which, []):
+        if e["sm"] in cfg["mechanisms"]:
+            best = max(best, e.get("dc", sms[e["sm"]].get(key, 0.0)))
+    return best
+
+
+def exists(block, cfg):
+    return block.get("sm") is None or block["sm"] in cfg["mechanisms"]
+
+
+def compute_row(model, row, cfg):
+    b = index(model, "blocks")[row["block"]]
+    lam = block_fit(model, b)[row["type"]] * row["share"] if exists(b, cfg) else 0.0
+    ns = lam * (1 - row["f_safe"])
+    dc = coverage(model, row, cfg, "rf")
+    dcl = coverage(model, row, cfg, "latent")
+    rf = ns * (1 - dc) if row["violation"] == "single" else 0.0
+    latent = (ns - rf) * (1 - dcl) if row["type"] == "permanent" else 0.0
+    return {"lambda": lam, "ns": ns, "dc": dc, "rf": rf, "dcl": dcl, "latent": latent}
+
+
+def sm_ftti(model, sm_id):
+    """Smallest FTTI among the goals of the rows this mechanism protects."""
+    goals = index(model, "safety_goals")
+    v = [goals[g]["ftti_ms"] for r in model["fmeda"] for e in r.get("sm_rf", [])
+         if e["sm"] == sm_id for g in r["goals"]]
+    return min(v) if v else None
+
+
+def attainment(value, target):
+    """1.0 when the uncovered fraction is within the allowance, falling as it exceeds it."""
+    miss = 1 - value
+    return 1.0 if miss <= 1 - target else (1 - target) / miss
+
+
+def compute_config(model, cfg, asil=None):
+    asil = asil or model["meta"]["asil"]
+    target = TARGETS[asil]
+    blocks = index(model, "blocks")
+    sums = {t: {"lambda": 0.0, "rf": 0.0, "latent": 0.0, "ns": 0.0} for t in FAULT_TYPES}
+    worst = (0.0, None)
+    for row in model["fmeda"]:
+        v = compute_row(model, row, cfg)
+        for k in sums[row["type"]]:
+            sums[row["type"]][k] += v[k]
+        if v["rf"] > worst[0]:
+            worst = (v["rf"], row["id"])
+    p, t = sums["permanent"], sums["transient"]
+    res = {"id": cfg["id"], "name": cfg["name"], "sums": sums, "worst": worst}
+    res["spfm_p"] = 1 - p["rf"] / p["lambda"] if p["lambda"] else 1.0
+    res["spfm_t"] = 1 - t["rf"] / t["lambda"] if t["lambda"] else 1.0
+    res["spfm"] = min(res["spfm_p"], res["spfm_t"])
+    rest = p["lambda"] - p["rf"]
+    res["lfm"] = 1 - p["latent"] / rest if rest else 1.0
+    hours = model["budget"]["lifetime_h"]
+    # Upper bound of the dual-point term: every latent fault pairs with every dangerous fault.
+    res["dual"] = p["latent"] * (p["ns"] + t["ns"]) * hours * 1e-9
+    res["pmhf"] = p["rf"] + t["rf"] + res["dual"]
+    late = []
+    used = {e["sm"] for r in model["fmeda"] for e in r.get("sm_rf", [])} & set(cfg["mechanisms"])
+    sms = index(model, "mechanisms")
+    for s in sorted(used):
+        lim = sm_ftti(model, s)
+        if sms[s]["fdti_ms"] + sms[s]["frti_ms"] > lim:
+            late.append(s)
+    res["late"], res["timed"] = late, len(used)
+    base = sum(b.get("gates", 0) for b in leaves(model) if not b.get("sm"))
+    extra = sum(b.get("gates", 0) for b in leaves(model) if b.get("sm") in cfg["mechanisms"])
+    base_bits = sum(b.get("mem_bits", 0) for b in leaves(model) if not b.get("sm"))
+    extra_bits = sum(b.get("mem_bits", 0) for b in leaves(model) if b.get("sm") in cfg["mechanisms"])
+    gpb = model["budget"].get("gates_per_mem_bit", 0.0)
+    res["area"] = (extra + extra_bits * gpb) / (base + base_bits * gpb) if base + base_bits * gpb else 0.0
+    area_lim = model["budget"]["area_overhead_limit"]
+    res["area_ok"] = res["area"] <= area_lim
+    gates = {}
+    if target:
+        limit = target[2] * model["budget"]["pmhf_share"]
+        res["limits"] = {"spfm": target[0], "lfm": target[1], "pmhf": limit}
+        gates = {"SPFM permanent": res["spfm_p"] >= target[0], "SPFM transient": res["spfm_t"] >= target[0],
+                 "LFM": res["lfm"] >= target[1], "PMHF": res["pmhf"] < limit}
+        parts = {"SPFM": attainment(res["spfm"], target[0]), "LFM": attainment(res["lfm"], target[1]),
+                 "PMHF": min(1.0, limit / res["pmhf"]) if res["pmhf"] else 1.0}
+    else:
+        res["limits"] = None
+        parts = {"SPFM": 1.0, "LFM": 1.0, "PMHF": 1.0}
+    gates["FTTI"] = not late
+    parts["FTTI"] = 1 - len(late) / float(len(used)) if used else 0.0
+    parts["Area"] = 1.0 if res["area_ok"] else area_lim / res["area"]
+    res["gates"], res["parts"] = gates, parts
+    res["score"] = sum(WEIGHTS[k] * parts[k] for k in WEIGHTS)
+    res["pass"] = all(gates.values())
+    return res
+
+
+def evidence_level(model):
+    """ESTIMATE unless every FIT basis value and every coverage has supplier or measured evidence."""
+    items = list(model["fit_basis"].values()) + model["mechanisms"]
+    weak = [i for i in items if i.get("confidence") not in ("measured", "supplier")]
+    weak_size = [b for b in leaves(model) if b.get("size_confidence", "assumed") not in ("measured", "supplier")]
+    return "ESTIMATE" if weak or weak_size else "EVIDENCED"
+
+
+def selected(model, cfg_id=None):
+    cfg_id = cfg_id or model["meta"]["selected_config"]
+    cfgs = index(model, "configs")
+    if cfg_id not in cfgs:
+        raise ModelError("configuration not found: %s" % cfg_id)
+    return cfgs[cfg_id]
+
+
+def as_built(model):
+    """The configuration that describes the RTL as it is, or None."""
+    return next((c for c in model["configs"] if c.get("as_built")), None)
+
+
+def with_mechanisms(cfg, add):
+    return {"id": "+".join([cfg["id"]] + list(add)), "name": cfg["name"],
+            "mechanisms": list(cfg["mechanisms"]) + [s for s in add if s not in cfg["mechanisms"]]}
+
+
+def suggest(model, base, asil=None):
+    """Effect of each further mechanism alone, and a shortest-first path to a passing configuration.
+
+    Return (base result, [(mechanism, result alone)], [(mechanism, result of the path so far)]).
+    """
+    start = compute_config(model, base, asil)
+    rest = [s["id"] for s in model["mechanisms"] if s["id"] not in base["mechanisms"]]
+    alone = [(s, compute_config(model, with_mechanisms(base, [s]), asil)) for s in rest]
+    alone.sort(key=lambda x: (x[1]["pmhf"], -x[1]["score"]))
+    path, cur, chosen = [], start, []
+    while rest and not cur["pass"]:
+        trial = [(compute_config(model, with_mechanisms(base, chosen + [s]), asil), s) for s in rest]
+        best, s = min(trial, key=lambda x: (-sum(x[0]["gates"].values()), -round(x[0]["score"], 9), x[0]["pmhf"]))
+        if best["score"] <= cur["score"] and best["pmhf"] >= cur["pmhf"] and sum(best["gates"].values()) <= sum(
+                cur["gates"].values()):
+            break
+        chosen.append(s)
+        rest.remove(s)
+        path.append((s, best))
+        cur = best
+    return start, alone, path
+
+
+def compare(old, new):
+    """Changes between two models: [(section, id, change)]."""
+    out = []
+    for sec in ("assumptions", "malfunctions", "safety_goals", "requirements", "blocks", "mechanisms", "routes", "fmeda",
+                "configs", "dfa", "recommendations", "open_issues"):
+        a, b = index(old, sec), index(new, sec)
+        out += [(sec, i, "removed") for i in a if i not in b] + [(sec, i, "added") for i in b if i not in a]
+        for i in a:
+            if i in b and a[i] != b[i]:
+                keys = sorted(k for k in set(a[i]) | set(b[i]) if a[i].get(k) != b[i].get(k))
+                out.append((sec, i, "changed: " + ", ".join(keys)))
+    for sec in ("meta", "budget", "fit_basis"):
+        for k in sorted(set(old.get(sec, {})) | set(new.get(sec, {}))):
+            if old.get(sec, {}).get(k) != new.get(sec, {}).get(k):
+                out.append((sec, k, "changed"))
+    return out
+
+
+def active_spans(route, cfg):
+    return [s for s in route.get("spans", []) if s["sm"] in cfg["mechanisms"]]
+
+
+def route_hops(route, cfg):
+    """For each hop i -> i+1 of the route, the list of mechanisms that protect it (empty = gap)."""
+    path = route["path"]
+    out = []
+    for i in range(len(path) - 1):
+        out.append([s["sm"] for s in active_spans(route, cfg)
+                    if path.index(s["from"]) <= i and path.index(s["to"]) >= i + 1])
+    return out
+
+
+# ------------------------------------------------------------------ checks
+REQUIRED = ("meta", "budget", "fit_basis", "assumptions", "malfunctions", "safety_goals", "requirements",
+            "blocks", "connections", "mechanisms", "routes", "fmeda", "configs", "dfa", "fault_reaction")
+
+
+def check_recommendations(model, blocks, sms, cfgs):
+    """An RTL model has an as-built configuration, and each missing mechanism has a recommendation."""
+    err = []
+    recs = model.get("recommendations", [])
+    for x in recs:
+        for k in ("id", "finding", "change", "verification"):
+            if not x.get(k):
+                err.append("%s.%s is empty" % (x.get("id", "recommendation"), k))
+        if x.get("priority") not in ("must", "should", "could"):
+            err.append("%s.priority must be must, should or could" % x.get("id"))
+        if x.get("status", "proposed") not in ("proposed", "accepted", "rejected", "done"):
+            err.append("%s.status must be proposed, accepted, rejected or done" % x.get("id"))
+        for i in x.get("mechanisms", []):
+            if i not in sms:
+                err.append("%s refers to unknown mechanism %s" % (x.get("id"), i))
+        for i in x.get("blocks", []):
+            if i not in blocks:
+                err.append("%s refers to unknown block %s" % (x.get("id"), i))
+    if not model["meta"].get("source_rtl"):
+        return err
+    built = [c for c in cfgs.values() if c.get("as_built")]
+    if len(built) != 1:
+        return err + ["an RTL analysis needs exactly one configuration with as_built true (%d found)" % len(built)]
+    for i in built[0]["mechanisms"]:
+        if sms[i].get("rtl_status") == "absent":
+            err.append("%s is as built but %s is absent in the RTL" % (built[0]["id"], i))
+    asked = {i for x in recs for i in x.get("mechanisms", [])}
+    for i, s in sms.items():
+        if s.get("rtl_status") in ("absent", "partial") and i not in asked:
+            err.append("%s is %s in the RTL but no recommendation names it" % (i, s["rtl_status"]))
+    return err
+
+
+def check(model):
+    """Return (errors, warnings)."""
+    err, warn = [], []
+    for k in REQUIRED:
+        if k not in model:
+            err.append("missing section: %s" % k)
+    if err:
+        return err, warn
+    meta = model["meta"]
+    for k in ("ip", "version", "date", "asil", "source_spec", "selected_config"):
+        if not meta.get(k):
+            err.append("meta.%s is empty" % k)
+    if meta.get("asil") not in TARGETS:
+        err.append("meta.asil must be A, B, C or D")
+    for k in ("pmhf_share", "lifetime_h", "area_overhead_limit"):
+        if not model["budget"].get(k):
+            err.append("budget.%s is missing" % k)
+    if not 0 < model["budget"].get("pmhf_share", 0) <= 1:
+        err.append("budget.pmhf_share must be in (0, 1]")
+    for k in FIT_KEYS:
+        e = model["fit_basis"].get(k, {})
+        if "value" not in e or not e.get("source") or e.get("confidence") not in CONFIDENCE:
+            err.append("fit_basis.%s needs value, source and confidence (%s)" % (k, "/".join(CONFIDENCE)))
+
+    seen = {}
+    for sec in ("assumptions", "malfunctions", "safety_goals", "requirements", "blocks", "mechanisms",
+                "routes", "fmeda", "configs", "dfa", "recommendations", "open_issues"):
+        for x in model.get(sec, []):
+            i = x.get("id")
+            if not i:
+                err.append("%s: entry without id" % sec)
+            elif i in seen:
+                err.append("duplicate id %s in %s and %s" % (i, seen[i], sec))
+            seen[i] = sec
+    if err:
+        return err, warn
+
+    for b in model["blocks"]:
+        for k in ("gates", "flops", "mem_bits"):
+            if not isinstance(b.get(k, 0), (int, float)):
+                err.append("%s.%s is not a number" % (b["id"], k))
+    for f in model["fmeda"]:
+        for k in ("share", "f_safe"):
+            if not isinstance(f.get(k), (int, float)):
+                err.append("%s.%s is not filled in" % (f["id"], k))
+    todo = sum(json.dumps(model[sec], ensure_ascii=False).count("TODO") for sec in REQUIRED)
+    if todo:
+        err.append("%d TODO text(s) of the draft are left" % todo)
+    if err:
+        return err, warn
+    blocks, sms = index(model, "blocks"), index(model, "mechanisms")
+    goals, reqs = index(model, "safety_goals"), index(model, "requirements")
+    malf, cfgs = index(model, "malfunctions"), index(model, "configs")
+    if meta["selected_config"] not in cfgs:
+        err.append("meta.selected_config %s is not in configs" % meta["selected_config"])
+
+    def ref(owner, ids, table, what):
+        for i in ids:
+            if i not in table:
+                err.append("%s refers to unknown %s %s" % (owner, what, i))
+
+    for b in blocks.values():
+        if b.get("parent") is not None:
+            ref(b["id"], [b["parent"]], blocks, "block")
+        if b.get("sm"):
+            ref(b["id"], [b["sm"]], sms, "mechanism")
+    for b in blocks.values():
+        cur, hops = b, 0
+        while cur.get("parent") in blocks and hops <= len(blocks):
+            cur, hops = blocks[cur["parent"]], hops + 1
+        if hops > len(blocks):
+            err.append("%s: parent loop" % b["id"])
+    for g in goals.values():
+        ref(g["id"], g.get("malfunctions", []), malf, "malfunction")
+        if not g.get("malfunctions"):
+            err.append("%s traces to no malfunction" % g["id"])
+        if not g.get("safe_state") or not g.get("ftti_ms"):
+            err.append("%s needs safe_state and ftti_ms" % g["id"])
+        if g.get("status") not in ("assumed", "given"):
+            err.append("%s status must be assumed or given" % g["id"])
+    order = {"FSR": "SG", "TSR": "FSR", "HSR": "TSR"}
+    for r in reqs.values():
+        lvl = r.get("level")
+        if lvl not in order:
+            err.append("%s level must be FSR, TSR or HSR" % r["id"])
+            continue
+        table = goals if lvl == "FSR" else {k: v for k, v in reqs.items() if v.get("level") == order[lvl]}
+        if not r.get("parents"):
+            err.append("%s has no parent %s" % (r["id"], order[lvl]))
+        ref(r["id"], r.get("parents", []), table, order[lvl])
+        if lvl == "HSR":
+            if not r.get("mechanisms") and not r.get("blocks"):
+                err.append("%s is allocated to no mechanism or block" % r["id"])
+            ref(r["id"], r.get("mechanisms", []), sms, "mechanism")
+            ref(r["id"], r.get("blocks", []), blocks, "block")
+            if not r.get("verification"):
+                err.append("%s has no verification method" % r["id"])
+    for lvl, pool in (("FSR", goals), ("TSR", {k for k, v in reqs.items() if v.get("level") == "FSR"}),
+                      ("HSR", {k for k, v in reqs.items() if v.get("level") == "TSR"})):
+        used = {p for r in reqs.values() if r.get("level") == lvl for p in r.get("parents", [])}
+        for i in pool:
+            if i not in used:
+                err.append("%s is refined by no %s" % (i, lvl))
+    alloc = {s for r in reqs.values() for s in r.get("mechanisms", [])}
+    for s in sms.values():
+        if s["id"] not in alloc:
+            err.append("%s is required by no HSR" % s["id"])
+        for k in ("name", "type", "principle", "alarm", "dc_basis"):
+            if not s.get(k):
+                err.append("%s.%s is empty" % (s["id"], k))
+        if s.get("confidence") not in CONFIDENCE:
+            err.append("%s.confidence must be one of %s" % (s["id"], "/".join(CONFIDENCE)))
+        if "fdti_ms" not in s or "frti_ms" not in s:
+            err.append("%s needs fdti_ms and frti_ms" % s["id"])
+        for k in ("dc_rf", "dc_latent"):
+            if not 0 <= s.get(k, 0) <= 1:
+                err.append("%s.%s must be 0..1" % (s["id"], k))
+        if not s.get("effects"):
+            warn.append("%s has no own hardware block or explanation (effects)" % s["id"])
+    for c in cfgs.values():
+        ref(c["id"], c["mechanisms"], sms, "mechanism")
+    for c in model["connections"]:
+        ref("connection %s->%s" % (c.get("from"), c.get("to")), [c.get("from"), c.get("to")], blocks, "block")
+        if len(c.get("label", "")) > 28:
+            err.append("connection label longer than 28 characters: %s" % c["label"])
+
+    leaf = {b["id"]: b for b in leaves(model)}
+    shares = {}
+    for r in model["fmeda"]:
+        ref(r["id"], [r["block"]], leaf, "leaf block")
+        ref(r["id"], r.get("goals", []), goals, "safety goal")
+        if not r.get("goals"):
+            err.append("%s names no safety goal" % r["id"])
+        if r.get("type") not in FAULT_TYPES or r.get("violation") not in ("single", "multiple"):
+            err.append("%s: type must be permanent/transient and violation single/multiple" % r["id"])
+        for k in ("mode", "local_effect", "goal_effect"):
+            if not r.get(k):
+                err.append("%s.%s is empty" % (r["id"], k))
+        if not 0 <= r.get("f_safe", -1) <= 1 or not 0 < r.get("share", 0) <= 1:
+            err.append("%s: f_safe or share out of range" % r["id"])
+        elif r["f_safe"] > 0 and not r.get("f_safe_basis"):
+            err.append("%s claims safe faults without f_safe_basis" % r["id"])
+        for w in ("rf", "latent"):
+            for e in r.get("sm_" + w, []):
+                ref(r["id"], [e["sm"]], sms, "mechanism")
+                if "dc" in e and not 0 <= e["dc"] <= 1:
+                    err.append("%s: dc of %s out of range" % (r["id"], e["sm"]))
+                s = sms.get(e["sm"], {})
+                own = s.get("dc_rf" if w == "rf" else "dc_latent", 0)
+                if e.get("dc", 0) > own and not e.get("argument"):
+                    err.append("%s raises the coverage of %s above the catalog value without an argument" % (r["id"], e["sm"]))
+                elif e.get("dc", own) > 0.99 and not (
+                        e.get("argument") or s.get("argument")):
+                    err.append("%s claims more than 99 %% coverage by %s without an argument" % (r["id"], e["sm"]))
+        shares[(r["block"], r.get("type"))] = shares.get((r["block"], r.get("type")), 0) + r.get("share", 0)
+    if err:
+        return err, warn
+    for (b, t), v in sorted(shares.items()):
+        if abs(v - 1) > 1e-6:
+            err.append("%s %s failure mode shares add up to %.4f, not 1" % (b, t, v))
+    for b in leaf.values():
+        if not b.get("safety_related", True):
+            if not b.get("not_related_reason"):
+                err.append("%s is marked not safety related without a reason" % b["id"])
+            if any(k[0] == b["id"] for k in shares):
+                err.append("%s is not safety related but has FMEDA rows" % b["id"])
+            continue
+        fit = block_fit(model, b)
+        for t in FAULT_TYPES:
+            if fit[t] > 0 and (b["id"], t) not in shares:
+                err.append("%s has a %s failure rate but no %s failure mode" % (b["id"], t, t))
+        if fit["permanent"] == 0:
+            err.append("%s has no size (gates, flops, mem_bits)" % b["id"])
+    for r in model["routes"]:
+        ref(r["id"], r["path"], blocks, "block")
+        if len(set(r["path"])) != len(r["path"]):
+            err.append("%s visits a block twice; split it into two routes" % r["id"])
+        for s in r.get("spans", []):
+            ref(r["id"], [s["sm"]], sms, "mechanism")
+            if s["from"] not in r["path"] or s["to"] not in r["path"] or (
+                    r["path"].index(s["from"]) >= r["path"].index(s["to"])):
+                err.append("%s: span of %s must run forward between two blocks of the path" % (r["id"], s["sm"]))
+        if not err:
+            for a, b in zip(r["path"], r["path"][1:]):
+                if not any(related(blocks, c["from"], a) and related(blocks, c["to"], b)
+                           for c in model["connections"]):
+                    err.append("%s: no connection from %s to %s" % (r["id"], a, b))
+    for s in sms.values():
+        if not any(e["sm"] == s["id"] for r in model["fmeda"] for w in ("sm_rf", "sm_latent") for e in r.get(w, [])):
+            warn.append("%s covers no FMEDA row" % s["id"])
+    # A code left in a memory must be picked up by a span that ends in a real check.
+    ends = [(s["sm"], s["to"]) for r in model["routes"] for s in r.get("spans", []) if s.get("to_stored")]
+    starts = [(s["sm"], s["from"]) for r in model["routes"] for s in r.get("spans", []) if s.get("from_stored")]
+    for sm, b in sorted(set(ends) ^ set(starts)):
+        err.append("%s is stored in %s but the %s span is missing" % (sm, b, "reading" if (sm, b) in ends else "writing"))
+    err += check_recommendations(model, blocks, sms, cfgs)
+    if not model["dfa"]:
+        err.append("dfa is empty: list the dependent failure initiators that were examined")
+    if not err and evidence_level(model) == "ESTIMATE":
+        warn.append("evidence level is ESTIMATE: sizes, FIT or coverage values rest on assumptions")
+    return err, warn

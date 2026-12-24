@@ -40,6 +40,12 @@
 
 **VI** — Mục 11.2 mô tả trình tự khởi tạo, xử lý ngắt, truy cập bộ nhớ trực tiếp (DMA) và tối thiểu 5 chế độ sử dụng được hỗ trợ. Mỗi trình tự có một mục con riêng trong 11.2. Mỗi trình tự áp dụng có bảng riêng, ghi số bước, tên bước, giao diện, thanh ghi cần thao tác và mục đích của từng bước, cùng phạm vi, điều kiện và giới hạn sử dụng. Ghi rõ chức năng không hỗ trợ và lý do đã được duyệt nếu IP có ít hơn 5 chế độ.
 
+## Functional safety / An toàn chức năng
+
+**EN** - When the IP has an Automotive Safety Integrity Level (ASIL), the skill runs [`vlsit-functional-safety-analysis`](../vlsit-functional-safety-analysis/README.md) on the drafted architecture, stores the result in `safety/` beside the specification and links it into section 18: metrics of each configuration, mechanisms with their requirements, assumptions of use and recommendations. If that skill is not installed, the bundled copy of its method and scripts in `reference/safety_fallback/` does the same. `check` fails when the analysis is missing, out of date or not traced to section 3.
+
+**VI** - Khi IP có yêu cầu ASIL, skill chạy `vlsit-functional-safety-analysis` trên kiến trúc vừa soạn, lưu kết quả vào thư mục `safety/` cạnh HDS và link vào mục 18: chỉ số của từng cấu hình, cơ chế an toàn kèm yêu cầu, giả định sử dụng và đề xuất. Nếu máy không có skill đó, bản sao phương pháp và script trong `reference/safety_fallback/` làm việc tương đương. Lệnh `check` báo lỗi khi phân tích bị thiếu, đã cũ hoặc chưa được truy vết về mục 3.
+
 ## Requirements / Yêu cầu
 
 **EN** — Python 3.8 or later. Most scripts use the standard library. `openpyxl` is needed for CSR workbooks; PyMuPDF, Pandoc or Typst are optional for selected import/export paths. Every diagram is draw.io, drawn by the bundled scripts. The skill asks before installing packages or tools. Network access is used for reference research or downloads the user approves.

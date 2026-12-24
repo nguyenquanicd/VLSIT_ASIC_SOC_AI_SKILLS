@@ -17,7 +17,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | Reference IP | R-010 .. R-012 | 3 |
 | Specification content | R-013 .. R-056 | 27 |
 | Diagrams and waveforms | R-017 .. R-024 | 11 |
-| Scripts and tools | R-021 .. R-084 | 32 |
+| Scripts and tools | R-021 .. R-088 | 34 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## General
@@ -441,3 +441,13 @@ MUST draw, in section 4.2 of each module specification whose module has two or m
 MUST write each module specification from `reference/templates/VLSIT_Module_Specification_Template.md` with its 13 sections in order: overview, features, functions, function blocks and block diagram, interface with a complete port table, parameters, FSMs with state tables and figures (rules R-068 to R-070), waveforms covering every function and the success and error case of every interface group (rules R-017, R-058, R-073, R-074), registers used, PPA (frequency and depth target from TOP section 13.1, the deepest path of the module and the decision, an area and power estimate), reset and errors, verification notes and open items; refer to the TOP specification for anything it already defines instead of copying it, and trace every behavior to a TOP requirement.
 - Why: a module file that is shorter than the TOP format but complete on function, FSM, waveform, interface and PPA is what an RTL author implements and a verifier checks; copied text drifts from the TOP file.
 - Check: `scripts/vlsit_spec_tool.py check-module` reports missing or reordered sections, a template placeholder, a missing FSM figure or `None: <reason>` line and a missing waveform figure; manual - every function of section 3 has a waveform and every behavior names a TOP requirement.
+
+### R-087 Functional safety analysis when safety is required
+MUST deliver a functional safety analysis with the specification when an ASIL or another requirement to control hardware faults applies: with the skill `vlsit-functional-safety-analysis` when it is installed, otherwise with the bundled copy in `reference/safety_fallback/`, never by estimating the metrics by hand; ask the user when the application suggests a safety requirement that nobody stated.
+- Why: a safety mechanism changes blocks, ports, registers and latency, so a specification that adds it after the RTL is written has to be written twice.
+- Check: `scripts/vlsit_spec_tool.py check` reports an ASIL in section 18 without a linked, current analysis; manual - the conversation shows the question when the application is safety related.
+
+### R-088 Safety and specification describe the same hardware
+MUST link the analysis into section 18 with `scripts/vlsit_safety_link.py link`, trace every hardware safety requirement to a REQ-ID of section 3, show every selected mechanism in the architecture, port, register and FSM sections, and list a failed target in section 20.
+- Why: a mechanism that exists only in the safety report is never built, and its coverage is counted all the same.
+- Check: `scripts/vlsit_spec_tool.py check` reports missing files, a changed model, untraced requirements and a failed target without an open item; manual - find each selected mechanism in sections 5, 6, 11 and 14.2.

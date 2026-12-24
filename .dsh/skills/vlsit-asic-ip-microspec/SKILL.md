@@ -28,6 +28,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 6. Research reference IP (rules: R-011, R-010, R-009)
 - [ ] 7. Discuss the specification section by section (rules: R-014, R-025, R-076, R-077, R-043, R-060 to R-066)
 - [ ] 8. Write the specification (rules: see step 8)
+- [ ] 8b. Functional safety (rules: R-087, DEC-012, R-088)
 - [ ] 9. Registers (rules: see step 9)
 - [ ] 10. Waveform plan, block diagram and waveforms (rules: see step 10)
 - [ ] 10b. Module specifications (rules: R-081, R-082, R-084, R-083)
@@ -95,6 +96,31 @@ Before drafting the architecture, apply R-086. For a new design, or a user-reque
 `init` also adds the `Signal type` column to the port table of 6.2 and the waveform plan table to 10.3. Fill every section (rule R-013) with REQ-IDs; specify every remainder or wrap-around behavior by its bounds, signedness and bounded implementation, never as `%` (R-078, ARI-05); ask for the target frequency and the maximum combinational logic depth of every clock domain, telling the user why (the depth sizes the architecture before RTL so that no large combinational block misses the frequency), record them in 13.1 and check every deep path of the architecture against them in 13.2, putting each added pipeline stage into the cycle tables of section 10 (R-079, R-080); and add a verification method and a traceability row for each requirement (rule R-015). Do not copy reference code (rule R-012). A complete worked example is in [example/apb_tlul_bridge/](example/apb_tlul_bridge/README.md).
 
 Keep this Markdown file as the authoritative specification. Write inline equations as TeX `$...$`, display equations as `$$...$$`, and link figures with relative Markdown image paths under `figures/`. Use [reference/vlsit_document_formats.md](reference/vlsit_document_formats.md) for syntax examples and export behavior (rules R-044 and R-045).
+
+### 8b. Functional safety
+
+Do this step when the user, the application or the specification names an Automotive Safety Integrity Level (ASIL) A to D, or another requirement to detect or control hardware faults (R-087). If the application suggests one but nobody named it, for example a vehicle or a machine with people nearby, ask with question 12a. Without a safety requirement, mark the topic row of section 18 as not required and go on.
+
+1. Write the ASIL into the row `Safety goal / integrity level` of section 18, for example `ASIL B, assumed (DEC-012)`.
+2. Find the analysis to use:
+
+   ```powershell
+   <python> "<skill folder>/scripts/vlsit_safety_link.py" find --project "<project folder>"
+   ```
+
+   It prints the workflow of the skill `vlsit-functional-safety-analysis` when that skill is installed, otherwise the bundled copy [reference/safety_fallback/vlsit_safety_workflow.md](reference/safety_fallback/vlsit_safety_workflow.md) with the same method, rules and scripts. Read the printed workflow and its `rule.md`, and follow them completely, including their stops for the user.
+3. The input is the drafted HDS, and also the RTL when it exists. Save the model and its outputs in `<HDS folder>/safety/`, with the model named `safety.json`. Take block names from section 14.2.
+4. Bring the selected mechanisms back into the design: hierarchy and block diagram, ports and alarms, registers, FSMs, reset values, area and latency. The HDS and the safety model must describe the same hardware (R-088).
+5. Link the result:
+
+   ```powershell
+   <python> "<skill folder>/scripts/vlsit_safety_link.py" link "<HDS folder>/VLSIT_<DESIGN_FUNCTION>_HDS.md" "<HDS folder>/safety/safety.json"
+   ```
+
+   It writes one subsection of section 18 and prints a requirement row for each hardware safety requirement that section 3 does not have yet. Add these rows to section 3 and their tests to section 19, then run `link` again.
+6. Show the user the result, the open recommendations and the assumptions of use. A failed gate or an estimate that matters goes to section 20.
+
+Repeat points 3 to 5 when the architecture changes later; `check` reports a link that is out of date.
 
 ### 9. Registers
 
@@ -170,6 +196,7 @@ Read a file only when the step needs it.
 | [reference/drawio/vlsit_fsm_diagram_rules.md](reference/drawio/vlsit_fsm_diagram_rules.md) | Step 10: FSM shape, label and layout requirements (R-068 to R-071) |
 | [reference/drawio/vlsit_diagram_rules.md](reference/drawio/vlsit_diagram_rules.md) | Step 10 with draw.io: the block-diagram drawing rules that R-020 makes mandatory |
 | [reference/drawio/README.md](reference/drawio/README.md) | Step 10 with draw.io: the library and the reference diagram |
+| [reference/safety_fallback/vlsit_safety_workflow.md](reference/safety_fallback/vlsit_safety_workflow.md) | Step 8b, only when `find` reports the bundled copy: the functional safety analysis, with its own [rule.md](reference/safety_fallback/rule.md), `reference/` and `scripts/` |
 | [reference/templates/VLSIT_ASIC_IP_Design_Specification_Template.md](reference/templates/VLSIT_ASIC_IP_Design_Specification_Template.md) | Step 8: the template (copied by `vlsit_spec_tool.py init`) |
 | [reference/templates/VLSIT_RTL_Design_Rule.md](reference/templates/VLSIT_RTL_Design_Rule.md) | Steps 3, 7 and 8: naming and coding rules the specification must follow (R-026 and R-054 to R-056) |
 | [reference/templates/README.md](reference/templates/README.md) | Step 8: the original README of the spec_template folder (the bundled Markdown template includes the section 11.2 sequence requirements; the draw.io library is in `reference/drawio/`) |
@@ -185,6 +212,7 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>`.
 |---|---|
 | `scripts/vlsit_find_python.ps1` (Windows), `scripts/vlsit_find_python.sh` (Linux, macOS) | Before the first Python script, and again after Python was installed |
 | `scripts/vlsit_spec_tool.py` | Steps 2, 8, and 11: `env`, `init` (adds the signal-type column and the waveform plan table), `check` (also checks the port table, the waveform plan and the module links of 14.2), `sections`, `mark-not-required`; step 10b: `modules` (module count, R-082), `init-module`, `check-module` (R-083, R-084) |
+| `scripts/vlsit_safety_link.py` | Step 8b: `find` the safety analysis to use, `link` its result into section 18, `check` the link; `sync` is for maintainers after a change of the safety skill |
 | `scripts/vlsit_spec_export.py` | Step 12: export the Markdown source to selected DOCX/PDF formats with Pandoc |
 | `scripts/vlsit_protocol_docs.py` | Step 5: `list`, `toc`, `section`, `search`, `index`, `fetch` (only with approval) |
 | `scripts/vlsit_doc_to_md.py` | Step 5: convert DOCX, HTML, Markdown or text standards; `verify` the result |
@@ -202,7 +230,7 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>`.
 
 ## Output
 
-Save the authoritative specification as the folder `VLSIT_<DESIGN_FUNCTION>_HDS/` (R-081) holding the TOP file `VLSIT_<DESIGN_FUNCTION>_HDS.md` (uppercase function name, spaces and hyphens replaced by underscores; rule R-042), one module specification per `new` or `structural` module under `modules/` (each with its own `figures/` folder), and a `figures/` folder for the TOP file (diagram/FSM JSON and `.drawio` sources, waveform WaveJSON, and linked SVG images) and, when registers exist, the CSR workbook beside it, in the folder the user names; ask when no folder was named. Save only the DOCX/PDF formats the user selected. Report the paths, the module count with the status of each module file (R-082), the `vlsit_spec_tool.py check` and `check-module` results, the open items of section 20, the rules verified, and what is untested.
+Save the authoritative specification as the folder `VLSIT_<DESIGN_FUNCTION>_HDS/` (R-081) holding the TOP file `VLSIT_<DESIGN_FUNCTION>_HDS.md` (uppercase function name, spaces and hyphens replaced by underscores; rule R-042), one module specification per `new` or `structural` module under `modules/` (each with its own `figures/` folder), and a `figures/` folder for the TOP file (diagram/FSM JSON and `.drawio` sources, waveform WaveJSON, and linked SVG images) and, when registers exist, the CSR workbook beside it, and, when a safety requirement exists, `safety/` with the safety model, safety specification, FMEDA workbook and protection diagrams (R-087), in the folder the user names; ask when no folder was named. Save only the DOCX/PDF formats the user selected. Report the paths, the module count with the status of each module file (R-082), the `vlsit_spec_tool.py check` and `check-module` results, the open items of section 20, the ASIL result with its evidence level and open recommendations, the rules verified, and what is untested.
 
 ## FSM draw.io example
 

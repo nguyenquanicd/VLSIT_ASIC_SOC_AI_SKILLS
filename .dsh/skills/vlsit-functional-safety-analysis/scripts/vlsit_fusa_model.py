@@ -192,6 +192,57 @@ def selected(model, cfg_id=None):
     return cfgs[cfg_id]
 
 
+def as_built(model):
+    """The configuration that describes the RTL as it is, or None."""
+    return next((c for c in model["configs"] if c.get("as_built")), None)
+
+
+def with_mechanisms(cfg, add):
+    return {"id": "+".join([cfg["id"]] + list(add)), "name": cfg["name"],
+            "mechanisms": list(cfg["mechanisms"]) + [s for s in add if s not in cfg["mechanisms"]]}
+
+
+def suggest(model, base, asil=None):
+    """Effect of each further mechanism alone, and a shortest-first path to a passing configuration.
+
+    Return (base result, [(mechanism, result alone)], [(mechanism, result of the path so far)]).
+    """
+    start = compute_config(model, base, asil)
+    rest = [s["id"] for s in model["mechanisms"] if s["id"] not in base["mechanisms"]]
+    alone = [(s, compute_config(model, with_mechanisms(base, [s]), asil)) for s in rest]
+    alone.sort(key=lambda x: (x[1]["pmhf"], -x[1]["score"]))
+    path, cur, chosen = [], start, []
+    while rest and not cur["pass"]:
+        trial = [(compute_config(model, with_mechanisms(base, chosen + [s]), asil), s) for s in rest]
+        best, s = min(trial, key=lambda x: (-sum(x[0]["gates"].values()), -round(x[0]["score"], 9), x[0]["pmhf"]))
+        if best["score"] <= cur["score"] and best["pmhf"] >= cur["pmhf"] and sum(best["gates"].values()) <= sum(
+                cur["gates"].values()):
+            break
+        chosen.append(s)
+        rest.remove(s)
+        path.append((s, best))
+        cur = best
+    return start, alone, path
+
+
+def compare(old, new):
+    """Changes between two models: [(section, id, change)]."""
+    out = []
+    for sec in ("assumptions", "malfunctions", "safety_goals", "requirements", "blocks", "mechanisms", "routes", "fmeda",
+                "configs", "dfa", "recommendations", "open_issues"):
+        a, b = index(old, sec), index(new, sec)
+        out += [(sec, i, "removed") for i in a if i not in b] + [(sec, i, "added") for i in b if i not in a]
+        for i in a:
+            if i in b and a[i] != b[i]:
+                keys = sorted(k for k in set(a[i]) | set(b[i]) if a[i].get(k) != b[i].get(k))
+                out.append((sec, i, "changed: " + ", ".join(keys)))
+    for sec in ("meta", "budget", "fit_basis"):
+        for k in sorted(set(old.get(sec, {})) | set(new.get(sec, {}))):
+            if old.get(sec, {}).get(k) != new.get(sec, {}).get(k):
+                out.append((sec, k, "changed"))
+    return out
+
+
 def active_spans(route, cfg):
     return [s for s in route.get("spans", []) if s["sm"] in cfg["mechanisms"]]
 
@@ -209,6 +260,39 @@ def route_hops(route, cfg):
 # ------------------------------------------------------------------ checks
 REQUIRED = ("meta", "budget", "fit_basis", "assumptions", "malfunctions", "safety_goals", "requirements",
             "blocks", "connections", "mechanisms", "routes", "fmeda", "configs", "dfa", "fault_reaction")
+
+
+def check_recommendations(model, blocks, sms, cfgs):
+    """An RTL model has an as-built configuration, and each missing mechanism has a recommendation."""
+    err = []
+    recs = model.get("recommendations", [])
+    for x in recs:
+        for k in ("id", "finding", "change", "verification"):
+            if not x.get(k):
+                err.append("%s.%s is empty" % (x.get("id", "recommendation"), k))
+        if x.get("priority") not in ("must", "should", "could"):
+            err.append("%s.priority must be must, should or could" % x.get("id"))
+        if x.get("status", "proposed") not in ("proposed", "accepted", "rejected", "done"):
+            err.append("%s.status must be proposed, accepted, rejected or done" % x.get("id"))
+        for i in x.get("mechanisms", []):
+            if i not in sms:
+                err.append("%s refers to unknown mechanism %s" % (x.get("id"), i))
+        for i in x.get("blocks", []):
+            if i not in blocks:
+                err.append("%s refers to unknown block %s" % (x.get("id"), i))
+    if not model["meta"].get("source_rtl"):
+        return err
+    built = [c for c in cfgs.values() if c.get("as_built")]
+    if len(built) != 1:
+        return err + ["an RTL analysis needs exactly one configuration with as_built true (%d found)" % len(built)]
+    for i in built[0]["mechanisms"]:
+        if sms[i].get("rtl_status") == "absent":
+            err.append("%s is as built but %s is absent in the RTL" % (built[0]["id"], i))
+    asked = {i for x in recs for i in x.get("mechanisms", [])}
+    for i, s in sms.items():
+        if s.get("rtl_status") in ("absent", "partial") and i not in asked:
+            err.append("%s is %s in the RTL but no recommendation names it" % (i, s["rtl_status"]))
+    return err
 
 
 def check(model):
@@ -237,8 +321,8 @@ def check(model):
 
     seen = {}
     for sec in ("assumptions", "malfunctions", "safety_goals", "requirements", "blocks", "mechanisms",
-                "routes", "fmeda", "configs", "dfa"):
-        for x in model[sec]:
+                "routes", "fmeda", "configs", "dfa", "recommendations", "open_issues"):
+        for x in model.get(sec, []):
             i = x.get("id")
             if not i:
                 err.append("%s: entry without id" % sec)
@@ -248,6 +332,19 @@ def check(model):
     if err:
         return err, warn
 
+    for b in model["blocks"]:
+        for k in ("gates", "flops", "mem_bits"):
+            if not isinstance(b.get(k, 0), (int, float)):
+                err.append("%s.%s is not a number" % (b["id"], k))
+    for f in model["fmeda"]:
+        for k in ("share", "f_safe"):
+            if not isinstance(f.get(k), (int, float)):
+                err.append("%s.%s is not filled in" % (f["id"], k))
+    todo = sum(json.dumps(model[sec], ensure_ascii=False).count("TODO") for sec in REQUIRED)
+    if todo:
+        err.append("%d TODO text(s) of the draft are left" % todo)
+    if err:
+        return err, warn
     blocks, sms = index(model, "blocks"), index(model, "mechanisms")
     goals, reqs = index(model, "safety_goals"), index(model, "requirements")
     malf, cfgs = index(model, "malfunctions"), index(model, "configs")
@@ -393,6 +490,7 @@ def check(model):
     starts = [(s["sm"], s["from"]) for r in model["routes"] for s in r.get("spans", []) if s.get("from_stored")]
     for sm, b in sorted(set(ends) ^ set(starts)):
         err.append("%s is stored in %s but the %s span is missing" % (sm, b, "reading" if (sm, b) in ends else "writing"))
+    err += check_recommendations(model, blocks, sms, cfgs)
     if not model["dfa"]:
         err.append("dfa is empty: list the dependent failure initiators that were examined")
     if not err and evidence_level(model) == "ESTIMATE":

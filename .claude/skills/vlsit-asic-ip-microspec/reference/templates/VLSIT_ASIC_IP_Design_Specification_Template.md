@@ -604,7 +604,7 @@ Mark each topic Required, N/A with reason, or TBD.
 | Secure clearing / zeroization | <...> | <...> |
 | Information leakage / side channels | <...> | <...> |
 | ECC/parity and fault detection | <...> | <...> |
-| Safety goal / integrity level | <...> | <...> |
+| Safety goal / integrity level | <ASIL A to D or Not required; with an ASIL, vlsit_safety_link.py adds the analysis below this table> | <...> |
 | Diagnostics, fail-safe state, recovery | <...> | <...> |
 
 ## 19. Requirement-to-verification traceability

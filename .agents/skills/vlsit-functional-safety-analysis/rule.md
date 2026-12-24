@@ -2,7 +2,7 @@
 
 These rules are mandatory every time this skill runs. When this file, SKILL.md and a file in `reference/` differ, this file wins.
 
-Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is never reused or renumbered, a statement that starts with MUST or MUST NOT, a Why line and a Check line. No two rules may repeat or contradict each other. `check`, `score` and `all` are actions of `scripts/vlsit_functional_safety_analysis.py`. Terms are in [reference/vlsit_glossary.md](reference/vlsit_glossary.md).
+Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is never reused or renumbered, a statement that starts with MUST or MUST NOT, a Why line and a Check line. No two rules may repeat or contradict each other. `check`, `score`, `suggest`, `compare` and `all` are actions of `scripts/vlsit_functional_safety_analysis.py`; `scan` and `verify` are actions of `scripts/vlsit_fusa_rtl.py`. Terms are in [reference/vlsit_glossary.md](reference/vlsit_glossary.md).
 
 <!-- VLSIT_RULE_MAP_START -->
 **Rule map** (generated; the rules below are the authority)
@@ -12,7 +12,8 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | General | R-001 .. R-002 | 2 |
 | Inputs and assumptions | R-003 .. R-005 | 3 |
 | Analysis | R-006 .. R-012 | 7 |
-| Verdict and output | R-013 .. R-018 | 6 |
+| Analysis from RTL | R-019 .. R-025 | 6 |
+| Verdict and output | R-023 .. R-018 | 7 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## General
@@ -35,9 +36,9 @@ MUST mark a safety goal as `assumed` and add an Assumption of Use for its confir
 - Check: `check` rejects a goal without a status; manual - each assumed goal is named in an Assumption of Use.
 
 ### R-004 No invented design facts
-MUST take every block, interface, size and behaviour from the specification or the user, and record each remaining gap as an assumption or an open issue.
+MUST take every block, interface, size and behaviour from the specification, the RTL or the user, and record each remaining gap as an assumption or an open issue.
 - Why: an invented detail becomes a protected block or a failure rate that does not exist.
-- Check: manual - trace each block and route to a place in the specification or to an assumption ID.
+- Check: manual - trace each block and route to a place in the specification or the RTL, or to an assumption ID.
 
 ### R-005 Source for every number
 MUST give every failure rate, size, safe fraction and coverage a source and a confidence of `measured`, `supplier`, `literature` or `assumed`.
@@ -81,7 +82,44 @@ MUST evaluate at least three configurations, one of them without mechanisms.
 - Why: the user needs to see which mechanism reaches the target and what it costs.
 - Check: manual - count the configurations in the score table.
 
+## Analysis from RTL
+
+### R-019 Complete RTL
+MUST analyse every instance below the top module when the input contains RTL, take blocks and sizes from the scan, and list each part that could not be resolved as not analysed.
+- Why: the unprotected register in a small forgotten module decides the result as much as the large blocks.
+- Check: `verify` ends with PASS; manual - each item under `Not resolved` is cleared or reported.
+
+### R-020 Mechanisms proven in the code
+MUST confirm each mechanism by reading its generation, check and alarm in the RTL, and answer every candidate and finding of the scan, before giving it a coverage.
+- Why: a name such as `parity` or `safe` says nothing about what is covered or whether it is switched on.
+- Check: `verify` rejects missing evidence and unanswered items; manual - open the cited lines of each mechanism.
+
+### R-021 Rewritten from the RTL
+MUST rewrite an earlier safety analysis from the RTL in a new version, keep the IDs that are still valid, and list every changed claim.
+- Why: an analysis that was written before the RTL describes the intention, and reviewers need to see what changed.
+- Check: `compare` against the earlier model, or a manual comparison when there is none; the list is in the specification.
+
+### R-022 As built is separate
+MUST keep one configuration with only the mechanisms that exist in the analysed RTL, and mark all other mechanisms as `absent` or `partial`.
+- Why: a proposal that is mixed with the existing design makes it look safer than it is.
+- Check: `check` rejects an RTL model without this configuration or with an absent mechanism in it.
+
+### R-024 RTL is only read
+MUST NOT change the analysed RTL.
+- Why: an analysis that edits its subject has no baseline, and an RTL change needs its own approval and verification.
+- Check: `verify` compares the checksums of the files with the scan.
+
+### R-025 Specification against RTL
+MUST record each safety-relevant difference between the specification and the RTL as an open issue with both references.
+- Why: one of the two is wrong, and only the designer knows which.
+- Check: manual - each difference found while reading is in `open_issues`.
+
 ## Verdict and output
+
+### R-023 Recommendations
+MUST give a recommendation with priority, finding, change, alternative and verification for every failed gate, every unprotected route hop without an accepted reason and every absent or partial mechanism that the design needs.
+- Why: the user needs to know what to do next, not only that the target is missed.
+- Check: `check` rejects incomplete entries and, for RTL, mechanisms without a recommendation; manual - each failed gate is addressed.
 
 ### R-013 Gates decide
 MUST derive pass or fail only from the gates computed by the script.

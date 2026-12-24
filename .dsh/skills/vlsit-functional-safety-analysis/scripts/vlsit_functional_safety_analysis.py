@@ -14,6 +14,8 @@ Actions:
   drawio   write <ip>_safety.drawio
   spec     write <ip>_safety_spec.md
   all      check, then write the three files
+  suggest  rank further mechanisms by their effect and show a path to a passing configuration
+  compare  list the changes against an earlier model (--with OLD.json)
 
 Exit codes: 0 success, 1 error in the model or the arguments, 2 the selected
 configuration fails a gate (files are still written).
@@ -24,6 +26,8 @@ Examples:
   vlsit_functional_safety_analysis.py check safety.json
   vlsit_functional_safety_analysis.py score safety.json --asil D
   vlsit_functional_safety_analysis.py all safety.json --out output
+  vlsit_functional_safety_analysis.py suggest safety.json --config CFG-RTL
+  vlsit_functional_safety_analysis.py compare safety.json --with safety_v1.json
 """
 import argparse
 import sys
@@ -61,6 +65,41 @@ def score_rows(model, asil=None):
     return out
 
 
+def metric_cells(r):
+    fails = [k for k, ok in r["gates"].items() if not ok]
+    return [pct(r["spfm_p"]), pct(r["spfm_t"]), pct(r["lfm"]), "%.4f" % r["pmhf"], pct(r["area"]), "%.1f" % r["score"],
+            ", ".join(fails) or "none"]
+
+
+METRIC_HEAD = ["SPFM perm.", "SPFM trans.", "LFM", "PMHF (FIT)", "Area", "Score", "Failed gates"]
+
+
+def suggest_text(model, cfg):
+    """Effect tables of the mechanisms that cfg does not have, and the failure modes that remain."""
+    start, alone, path = m.suggest(model, cfg)
+    names, blocks = m.index(model, "mechanisms"), m.index(model, "blocks")
+    o = ["Start: %s %s\n" % (cfg["id"], cfg["name"]), table(METRIC_HEAD, [metric_cells(start)])]
+    if alone:
+        o.append("Each further mechanism alone:\n")
+        o.append(table(["Add", "Name"] + METRIC_HEAD, [[s, names[s]["name"]] + metric_cells(r) for s, r in alone]))
+    end = start
+    if path:
+        o.append("Step by step, largest gain first:\n")
+        o.append(table(["Step", "Add", "Name"] + METRIC_HEAD, [
+            [k, s, names[s]["name"]] + metric_cells(r) for k, (s, r) in enumerate(path, 1)]))
+        end = path[-1][1]
+    last = m.with_mechanisms(cfg, [s for s, _ in path])
+    if end["pass"]:
+        o.append("%s reaches every gate%s.\n" % (last["id"], " (estimate)" if m.evidence_level(model) == "ESTIMATE" else ""))
+    else:
+        o.append("No combination on this path reaches every gate; the model needs further mechanisms or a design change.\n")
+    rk = sorted(((m.compute_row(model, r, last), r) for r in model["fmeda"]), key=lambda x: -x[0]["rf"])[:8]
+    o.append("Largest residual failure modes that remain at the end of the path:\n")
+    o.append(table(["Row", "Block", "Type", "Failure mode", "DC RF", "Residual (FIT)"], [
+        [r["id"], blocks[r["block"]]["name"], r["type"], r["mode"], pct(v["dc"]), "%.6f" % v["rf"]] for v, r in rk if v["rf"] > 0]))
+    return "\n".join(o)
+
+
 SCORE_HEAD = ["Config", "Name", "SPFM perm.", "SPFM trans.", "LFM", "PMHF (FIT)", "Area", "Score", "Verdict",
               "Failed gates", "Worst row"]
 
@@ -89,6 +128,13 @@ def spec_text(model, files):
         if key and sec.get(key):
             o.append(sec[key] + "\n")
     head(1, "Scope and element description", "scope")
+    src = meta.get("source_rtl")
+    if src:
+        o.append("This analysis describes the RTL below `%s` (%s files, inventory `%s`). Blocks, sizes and mechanisms come from "
+                 "the RTL; %s is the design as built.\n" % (src["top"], src.get("files", "?"), src.get("inventory", "-"),
+                                                            m.as_built(model)["id"]))
+        if src.get("parameters"):
+            o.append(table(["Top parameter", "Value"], [[k, v] for k, v in src["parameters"].items()]))
     o.append(table(["Block", "Name", "Parent", "Function", "Gates", "Flops", "Memory bits", "Safety related"], [
         [b["id"], b["name"], b.get("parent") or "-", b.get("function", ""), b.get("gates", "-"), b.get("flops", "-"),
          b.get("mem_bits", "-"), "external" if b.get("kind") == "external" else
@@ -120,6 +166,16 @@ def spec_text(model, files):
         [s["id"], s["name"], s["type"], s["principle"], s["alarm"], pct(s.get("dc_rf", 0)), pct(s.get("dc_latent", 0)),
          "%g" % (s["fdti_ms"] + s["frti_ms"]), m.sm_ftti(model, s["id"]) or "n/a", s["dc_basis"], s["confidence"]]
         for s in model["mechanisms"]]))
+    if src:
+        o.append("### Mechanisms found in the RTL\n")
+        o.append(table(["ID", "Name", "State in the RTL", "Evidence", "Note"], [
+            [s["id"], s["name"], s.get("rtl_status", "?"), ", ".join(s.get("rtl_evidence", [])) or "-", s.get("rtl_note", "")]
+            for s in model["mechanisms"]]))
+        for key, title in (("rtl_findings", "Answers to the findings of the RTL scan"),
+                           ("rtl_candidates", "Answers to the mechanism candidates of the RTL scan")):
+            if model.get(key):
+                o.append("### %s\n" % title)
+                o.append(table(["ID", "Answer"], sorted(model[key].items())))
     o.append("### Protection of each block (%s)\n" % cfg["id"])
     words = {"full": "covered", "part": "partly covered", "none": "NOT covered", "sm": "safety mechanism", "nsr": "not safety related"}
     rows = []
@@ -165,7 +221,26 @@ def spec_text(model, files):
     if model.get("open_issues"):
         o.append(table(["ID", "Issue", "Owner", "Impact"], [[x["id"], x["text"], x.get("owner", ""), x.get("impact", "")]
                                                            for x in model["open_issues"]]))
-    head(12, "Abbreviations")
+    head(12, "Improvement recommendations", "recommendations")
+    base = m.as_built(model) or cfg
+    if model.get("recommendations"):
+        rank = {"must": 0, "should": 1, "could": 2}
+        rows = []
+        for x in sorted(model["recommendations"], key=lambda x: (rank[x["priority"]], x["id"])):
+            r = m.compute_config(model, m.with_mechanisms(base, x.get("mechanisms", [])))
+            b = m.compute_config(model, base)
+            gain = "%.4f -> %.4f FIT, score %.1f -> %.1f, area %s" % (
+                b["pmhf"], r["pmhf"], b["score"], r["score"], pct(r["area"])) if set(x.get("mechanisms", [])) - set(
+                    base["mechanisms"]) else "not visible in the metrics"
+            rows.append([x["id"], x["priority"], x["finding"], x["change"], ", ".join(x.get("mechanisms", [])) or "-",
+                         ", ".join(blocks[i]["name"] for i in x.get("blocks", [])) or "-", gain, x.get("alternative", "-"),
+                         x["verification"], x.get("status", "proposed")])
+        o.append("The effect is that of the recommendation alone, added to %s.\n" % base["id"])
+        o.append(table(["ID", "Priority", "Finding", "Change", "Mechanisms", "Blocks", "Effect", "Alternative", "Verification",
+                        "Status"], rows))
+    o.append("### Effect of further mechanisms\n")
+    o.append(suggest_text(model, base))
+    head(13, "Abbreviations")
     o.append(table(["Term", "Meaning"], [list(x) for x in drawio.ABBR] + [
         ["DFA", "Dependent Failure Analysis"], ["FMEDA", "Failure Modes, Effects and Diagnostic Analysis"]]
         + [list(x) for x in meta.get("abbreviations", [])]))
@@ -186,15 +261,24 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("action", choices=["check", "score", "fmeda", "drawio", "spec", "all"])
+    ap.add_argument("action", choices=["check", "score", "fmeda", "drawio", "spec", "all", "suggest", "compare"])
     ap.add_argument("model", help="safety model JSON")
     ap.add_argument("--out", help="output folder (default: folder of the model)")
     ap.add_argument("--config", help="configuration to draw and report instead of meta.selected_config")
     ap.add_argument("--asil", choices=list("ABCD"), help="evaluate against another ASIL")
+    ap.add_argument("--with", dest="old", help="earlier model for compare")
     ap.add_argument("--force", action="store_true", help="overwrite existing output files")
     a = ap.parse_args()
     try:
         model = m.load(a.model)
+        if a.action == "compare":
+            if not a.old:
+                print("ERROR: compare needs --with OLD.json")
+                return 1
+            rows = m.compare(m.load(a.old), model)
+            print(table(["Section", "ID", "Change"], rows), end="")
+            print("COMPARE: %d change(s)" % len(rows))
+            return 0
         if a.asil:
             model.setdefault("meta", {})["asil"] = a.asil
         if a.config:
@@ -202,6 +286,9 @@ def main():
         if not run_check(model):
             return 1
         if a.action == "check":
+            return 0
+        if a.action == "suggest":
+            print(suggest_text(model, m.selected(model) if a.config else m.as_built(model) or m.selected(model)))
             return 0
         cfg = m.selected(model)
         res = m.compute_config(model, cfg)
@@ -223,6 +310,10 @@ def main():
             for b in bad[:20]:
                 print("ERROR: diagram " + b)
             print("DIAGRAM: %d tabs (%s), %d layout defects" % (len(pages), ", ".join(p.name for p in pages), len(bad)))
+            for p in pages:
+                if len(p.wires) > drawio.MAX_WIRES:
+                    print("WARN: tab %s has %d connections and is hard to read; group blocks or set draw to false on minor "
+                          "connections" % (p.name, len(p.wires)))
             if bad:
                 return 1
         if "spec" in todo:

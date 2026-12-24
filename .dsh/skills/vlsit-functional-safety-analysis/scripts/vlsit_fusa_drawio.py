@@ -27,6 +27,7 @@ STATE = {"full": (PURPLE, BLACK), "part": (PURPLE, BLACK), "none": (WHITE, BLACK
          "nsr": (PALE, GREY), "sm": (MID, BLACK), "ext": (WHITE, GREY)}
 BORDER = {"part": "gradientColor=#FFFFFF;gradientDirection=east;strokeWidth=2;", "none": "strokeWidth=3;"}
 DOUBLE = "shape=ext;double=1;strokeWidth=2;"
+MAX_WIRES = 40      # above this number a tab is hard to read
 
 
 def esc(s):
@@ -277,7 +278,7 @@ def block_page(model, cfg, parent, title, pages):
             na, nb = at_level(a), at_level(b)
             if na and nb and na != nb:
                 hop.setdefault((na, nb), []).append((a, b, r["id"], sm))
-    wires, seen = [], set()
+    wires, seen, left_out = [], set(), set()
     alarms = {}
     for s in model["mechanisms"]:
         alarms[s["alarm"]] = alarms.get(s["alarm"], False) or s["id"] in cfg["mechanisms"]
@@ -292,7 +293,17 @@ def block_page(model, cfg, parent, title, pages):
             continue
         seen.add(key)
         on = [(rid, sm) for x, y, rid, sm in hop.get((a, b), []) if m.related(blocks, x, c["from"]) and m.related(blocks, y, c["to"])]
+        if c.get("draw", True) is False and not on:
+            left_out.add((a, b))
+            continue
         wires.append({"a": a, "b": b, "label": c.get("label", ""), "kind": c.get("kind", "data"), "routes": on})
+    if len(wires) > MAX_WIRES:
+        # One wire for each pair of blocks and kind; the label keeps the first name and the number of the others.
+        groups = {}
+        for w in wires:
+            groups.setdefault((w["a"], w["b"], w["kind"], str(w["routes"])), []).append(w)
+        wires = [dict(g[0], label=g[0]["label"] + (" (and %d more)" % (len(g) - 1) if len(g) > 1 else "")) for g in groups.values()]
+    left_out -= {(w["a"], w["b"]) for w in wires}
     # An external block that both drives and receives is drawn once on each side.
     for w in wires:
         if w["a"][0] == "@":
@@ -349,7 +360,8 @@ def block_page(model, cfg, parent, title, pages):
                 for s in sms:
                     lines += wrap("%s %s" % (s, m.index(model, "mechanisms")[s]["name"]), BW - 16)
             if opened:
-                lines += wrap("NOT protected: " + ", ".join(opened), BW - 16)
+                more = "" if len(opened) <= 6 else " and %d more rows of the FMEDA" % (len(opened) - 6)
+                lines += wrap("NOT protected: " + ", ".join(opened[:6]) + more, BW - 16)
             if state == "nsr":
                 lines.append("not safety related")
             for r in model["routes"]:
@@ -431,7 +443,8 @@ def block_page(model, cfg, parent, title, pages):
     page.text(40, 10, 1100, 22, "%s - configuration %s %s - ASIL %s" % (
         title, cfg["id"], cfg["name"], model["meta"]["asil"]), "fontSize=16;fontStyle=1;", check=False)
     where = " / ".join(blocks[k]["name"] for k in m.lineage(blocks, parent)) if parent else "whole design"
-    page.text(40, 34, 1100, 18, "Hierarchy: %s. Symbols and colours are explained in tab LEGEND." % where, check=False)
+    page.text(40, 34, 1100, 18, "Hierarchy: %s. Symbols and colours are explained in tab LEGEND.%s" % (
+        where, " Not drawn: %d minor connections between blocks." % len(left_out) if left_out else ""), check=False)
     if parent:
         up = blocks[parent].get("parent")
         page.box(40, 56, 190, 22, ["Back to the parent tab"], WHITE, GREY, page_id(up) if up in pages else "top")

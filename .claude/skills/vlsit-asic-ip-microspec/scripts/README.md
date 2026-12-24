@@ -5,6 +5,7 @@ All scripts in this directory support the workflows in `../SKILL.md`. Run Python
 | Script | Function |
 |---|---|
 | `vlsit_spec_tool.py` | Initialize, check and query the specification; verify sections, ports, waveform plan, diagram sources, and FSM figures. |
+| `vlsit_safety_link.py` | Find the functional safety skill or its bundled copy, link the analysis into section 18 and check the link. |
 | `vlsit_spec_diagram.py` | Build and insert VLSIT-library block diagrams and their JSON specification. |
 | `vlsit_fsm_diagram.py` | Check, lay out, build and insert VLSIT-library FSM diagrams and their JSON specification. |
 | `vlsit_waveform_svg.py` | Check WaveJSON label fit (`check`, honours `config.hscale` and `--cell`) and render waveforms to SVG. |

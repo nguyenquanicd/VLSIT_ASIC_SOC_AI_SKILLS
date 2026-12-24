@@ -39,7 +39,8 @@ Checks  : all 22 sections present in order with the template titles; leftover te
           section 15 and every REQ row of section 19 names one (R-015); when a CSR workbook sits beside the
           specification, 11.1, 11.3 and 11.4 are filled (R-031); section 13.1 gives a frequency and a depth
           target for every clock domain of 7.1 (R-079) and every path of 13.2 has a target and a decision
-          (R-080). Not checked: 6.1 interfaces against 6.2 ports.
+          (R-080); when section 18 names an ASIL, the functional safety analysis is linked, current and
+          traced (R-087, R-088). Not checked: 6.1 interfaces against 6.2 ports.
 Exit    : 0 success, 1 findings or error, 3 prerequisite missing.
 Standard library only; text is read and written as UTF-8.
 Examples:
@@ -57,6 +58,8 @@ import subprocess
 import sys
 from datetime import date
 from pathlib import Path
+
+import vlsit_safety_link
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "reference" / "templates" / "VLSIT_ASIC_IP_Design_Specification_Template.md"
@@ -682,6 +685,7 @@ def findings_for(text, base=None, naming="default"):
     check_csr_sections(text, base, errors)
     check_applications(text, errors)
     check_timing_targets(text, errors)
+    errors.extend(vlsit_safety_link.findings(text, base))
     if base is not None and hierarchy_rows(text) is not None:
         errors.extend(module_spec_findings(text, base)[1])
     tbd_secs = [n for n, _, s, e in secs if n != 20 and re.search(r"\bTBD\b", strip_code("\n".join(lines[s + 1:e])))]
