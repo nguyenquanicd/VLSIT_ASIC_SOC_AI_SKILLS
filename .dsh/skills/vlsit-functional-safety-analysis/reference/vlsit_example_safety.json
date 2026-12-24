@@ -1,0 +1,1892 @@
+{
+ "meta": {
+  "ip": "DEMO_SRAMC",
+  "version": "0.1",
+  "date": "2026-12-24",
+  "asil": "D",
+  "source_spec": "vlsit_example_spec.md (synthetic example)",
+  "selected_config": "CFG-3",
+  "abbreviations": [
+   [
+    "EDC",
+    "Error Detecting Code"
+   ],
+   [
+    "SECDED",
+    "Single Error Correction, Double Error Detection"
+   ]
+  ]
+ },
+ "budget": {
+  "pmhf_share": 0.1,
+  "pmhf_share_source": "assumed 10 % of the item target; the integrator must confirm",
+  "lifetime_h": 10000,
+  "lifetime_h_source": "assumed 10 000 operating hours",
+  "area_overhead_limit": 0.35,
+  "area_overhead_limit_source": "assumed project limit",
+  "gates_per_mem_bit": 0.25,
+  "gates_per_mem_bit_source": "assumed density ratio"
+ },
+ "fit_basis": {
+  "logic_permanent_per_mgate": {
+   "value": 2.0,
+   "confidence": "assumed",
+   "source": "placeholder; replace with foundry reliability data"
+  },
+  "memory_permanent_per_mbit": {
+   "value": 1.0,
+   "confidence": "assumed",
+   "source": "placeholder; replace with memory supplier data"
+  },
+  "flop_transient_per_mflop": {
+   "value": 500.0,
+   "confidence": "assumed",
+   "source": "placeholder; replace with foundry soft error data"
+  },
+  "memory_transient_per_mbit": {
+   "value": 700.0,
+   "confidence": "assumed",
+   "source": "placeholder; replace with memory soft error data"
+  }
+ },
+ "assumptions": [
+  {
+   "id": "AOU-01",
+   "topic": "Goals",
+   "status": "open",
+   "text": "The integrator confirms SG-01, SG-02, their ASIL and FTTI against the item HARA."
+  },
+  {
+   "id": "AOU-02",
+   "topic": "Clock, reset, supply",
+   "status": "open",
+   "text": "The SoC monitors clock, reset, voltage and temperature of this IP."
+  },
+  {
+   "id": "AOU-03",
+   "topic": "AXI manager",
+   "status": "open",
+   "text": "The manager generates the bus code on writes and checks it on reads."
+  },
+  {
+   "id": "AOU-04",
+   "topic": "Reaction",
+   "status": "open",
+   "text": "The system fault manager reaches the safe state within 5 ms after fault_o."
+  },
+  {
+   "id": "AOU-05",
+   "topic": "Self-test",
+   "status": "open",
+   "text": "Software runs SM-07 and SM-08 at every power-up."
+  }
+ ],
+ "malfunctions": [
+  {
+   "id": "MF-01",
+   "function": "Store and return data",
+   "guide_word": "incorrect",
+   "text": "Returned data differs from written data without an indication.",
+   "effect": "consumer uses wrong data"
+  },
+  {
+   "id": "MF-02",
+   "function": "Access control",
+   "guide_word": "unintended",
+   "text": "A write changes an address that was not requested.",
+   "effect": "other data is destroyed"
+  },
+  {
+   "id": "MF-03",
+   "function": "Transfer completion",
+   "guide_word": "no / late",
+   "text": "A transfer does not finish.",
+   "effect": "manager stalls"
+  }
+ ],
+ "safety_goals": [
+  {
+   "id": "SG-01",
+   "text": "The IP shall not deliver or store wrong data without an indication.",
+   "status": "assumed",
+   "asil": "D",
+   "safe_state": "fault_o active and SLVERR returned; consumer discards the data",
+   "ftti_ms": 10,
+   "malfunctions": [
+    "MF-01",
+    "MF-02"
+   ]
+  },
+  {
+   "id": "SG-02",
+   "text": "The IP shall not block a transfer without an indication.",
+   "status": "assumed",
+   "asil": "D",
+   "safe_state": "fault_o active; the manager aborts the transfer",
+   "ftti_ms": 10,
+   "malfunctions": [
+    "MF-03"
+   ]
+  }
+ ],
+ "requirements": [
+  {
+   "id": "FSR-01",
+   "level": "FSR",
+   "text": "Wrong data or a wrong address shall be detected and indicated within the FTTI.",
+   "parents": [
+    "SG-01"
+   ]
+  },
+  {
+   "id": "FSR-02",
+   "level": "FSR",
+   "text": "A stalled transfer shall be detected and indicated within the FTTI.",
+   "parents": [
+    "SG-02"
+   ]
+  },
+  {
+   "id": "FSR-03",
+   "level": "FSR",
+   "text": "Loss of a safety mechanism shall be found before the next drive cycle.",
+   "parents": [
+    "SG-01",
+    "SG-02"
+   ]
+  },
+  {
+   "id": "TSR-01",
+   "level": "TSR",
+   "text": "Data shall carry a code from the manager to the array and back.",
+   "parents": [
+    "FSR-01"
+   ]
+  },
+  {
+   "id": "TSR-02",
+   "level": "TSR",
+   "text": "Control and configuration shall be redundant.",
+   "parents": [
+    "FSR-01",
+    "FSR-02"
+   ]
+  },
+  {
+   "id": "TSR-03",
+   "level": "TSR",
+   "text": "Every transfer shall be time limited.",
+   "parents": [
+    "FSR-02"
+   ]
+  },
+  {
+   "id": "TSR-04",
+   "level": "TSR",
+   "text": "Every mechanism and its alarm shall be tested at power-up.",
+   "parents": [
+    "FSR-03"
+   ]
+  },
+  {
+   "id": "HSR-01",
+   "level": "HSR",
+   "text": "SECDED ECC shall cover data and address of every SRAM word.",
+   "parents": [
+    "TSR-01"
+   ],
+   "mechanisms": [
+    "SM-01"
+   ],
+   "verification": "fault injection and directed test"
+  },
+  {
+   "id": "HSR-02",
+   "level": "HSR",
+   "text": "The bus code shall be checked before it is removed.",
+   "parents": [
+    "TSR-01"
+   ],
+   "mechanisms": [
+    "SM-02",
+    "SM-03"
+   ],
+   "verification": "fault injection and directed test"
+  },
+  {
+   "id": "HSR-03",
+   "level": "HSR",
+   "text": "All control outputs shall be compared every cycle.",
+   "parents": [
+    "TSR-02"
+   ],
+   "mechanisms": [
+    "SM-04"
+   ],
+   "verification": "fault injection and directed test"
+  },
+  {
+   "id": "HSR-04",
+   "level": "HSR",
+   "text": "Every configuration register shall have a compared copy.",
+   "parents": [
+    "TSR-02"
+   ],
+   "mechanisms": [
+    "SM-05"
+   ],
+   "verification": "fault injection and directed test"
+  },
+  {
+   "id": "HSR-05",
+   "level": "HSR",
+   "text": "A transfer longer than 1024 cycles shall raise alm_timeout.",
+   "parents": [
+    "TSR-03"
+   ],
+   "mechanisms": [
+    "SM-06"
+   ],
+   "verification": "fault injection and directed test"
+  },
+  {
+   "id": "HSR-06",
+   "level": "HSR",
+   "text": "LBIST and MBIST shall run before the first access.",
+   "parents": [
+    "TSR-04"
+   ],
+   "mechanisms": [
+    "SM-07"
+   ],
+   "verification": "fault injection and directed test"
+  },
+  {
+   "id": "HSR-07",
+   "level": "HSR",
+   "text": "Each alarm shall be testable by error injection.",
+   "parents": [
+    "TSR-04"
+   ],
+   "mechanisms": [
+    "SM-08"
+   ],
+   "verification": "fault injection and directed test"
+  }
+ ],
+ "blocks": [
+  {
+   "id": "HOST",
+   "name": "AXI manager",
+   "function": "issues reads and writes",
+   "parent": null,
+   "kind": "external"
+  },
+  {
+   "id": "SYS",
+   "name": "System fault manager",
+   "function": "receives the fault output",
+   "parent": null,
+   "kind": "external"
+  },
+  {
+   "id": "AXI_IF",
+   "name": "u_axi_slv",
+   "function": "AXI4 subordinate, write and read buffers",
+   "parent": null,
+   "gates": 18000,
+   "flops": 2600,
+   "mem_bits": 0,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed"
+  },
+  {
+   "id": "CTRL",
+   "name": "u_ctrl",
+   "function": "Access sequencing",
+   "parent": null
+  },
+  {
+   "id": "FSM",
+   "name": "u_fsm",
+   "function": "Command FSM and address generator",
+   "parent": "CTRL",
+   "gates": 6000,
+   "flops": 420,
+   "mem_bits": 0,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed"
+  },
+  {
+   "id": "LSC",
+   "name": "u_lockstep",
+   "function": "Redundant control and comparison",
+   "parent": "CTRL"
+  },
+  {
+   "id": "FSM_DUP",
+   "name": "u_fsm_dup",
+   "function": "Second copy of u_fsm, two cycles late",
+   "parent": "LSC",
+   "gates": 6400,
+   "flops": 460,
+   "mem_bits": 0,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed",
+   "sm": "SM-04"
+  },
+  {
+   "id": "CMP",
+   "name": "u_cmp",
+   "function": "Compares both control outputs",
+   "parent": "LSC",
+   "gates": 700,
+   "flops": 40,
+   "mem_bits": 0,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed",
+   "sm": "SM-04"
+  },
+  {
+   "id": "DP",
+   "name": "u_dp",
+   "function": "Data path",
+   "parent": null
+  },
+  {
+   "id": "WPIPE",
+   "name": "u_wpipe",
+   "function": "Write data pipeline",
+   "parent": "DP",
+   "gates": 5000,
+   "flops": 700,
+   "mem_bits": 0,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed"
+  },
+  {
+   "id": "ENC",
+   "name": "u_ecc_enc",
+   "function": "SECDED encoder over data and address",
+   "parent": "DP",
+   "gates": 1300,
+   "flops": 80,
+   "mem_bits": 0,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed",
+   "sm": "SM-01"
+  },
+  {
+   "id": "DEC",
+   "name": "u_ecc_dec",
+   "function": "SECDED checker and corrector",
+   "parent": "DP",
+   "gates": 2600,
+   "flops": 90,
+   "mem_bits": 0,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed",
+   "sm": "SM-01"
+  },
+  {
+   "id": "RPIPE",
+   "name": "u_rpipe",
+   "function": "Read data pipeline",
+   "parent": "DP",
+   "gates": 5000,
+   "flops": 700,
+   "mem_bits": 0,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed"
+  },
+  {
+   "id": "EDC",
+   "name": "u_bus_edc",
+   "function": "Bus EDC checker and generator",
+   "parent": "DP",
+   "gates": 2400,
+   "flops": 60,
+   "mem_bits": 0,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed",
+   "sm": "SM-03"
+  },
+  {
+   "id": "SRAM",
+   "name": "u_sram",
+   "function": "Data array, 512 Kbit plus check bits",
+   "parent": null,
+   "gates": 3000,
+   "flops": 120,
+   "mem_bits": 524288,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed"
+  },
+  {
+   "id": "CSR",
+   "name": "u_csr",
+   "function": "Configuration and status registers",
+   "parent": null,
+   "gates": 4000,
+   "flops": 640,
+   "mem_bits": 0,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed"
+  },
+  {
+   "id": "PERF",
+   "name": "u_perf",
+   "function": "Performance counters, read by debug software only",
+   "parent": null,
+   "gates": 2500,
+   "flops": 300,
+   "mem_bits": 0,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed",
+   "safety_related": false,
+   "not_related_reason": "no path to data, address or control; read only by debug software"
+  },
+  {
+   "id": "FAULT",
+   "name": "u_fault",
+   "function": "Alarm collector and fault output",
+   "parent": null,
+   "gates": 1500,
+   "flops": 120,
+   "mem_bits": 0,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed",
+   "sm": "SM-08"
+  },
+  {
+   "id": "WDT",
+   "name": "u_timeout",
+   "function": "Transaction timeout monitor",
+   "parent": null,
+   "gates": 900,
+   "flops": 70,
+   "mem_bits": 0,
+   "size_basis": "estimated from the port list and buffer depth in the specification",
+   "size_confidence": "assumed",
+   "sm": "SM-06"
+  }
+ ],
+ "connections": [
+  {
+   "from": "HOST",
+   "to": "AXI_IF",
+   "label": "AW/W/AR",
+   "kind": "data"
+  },
+  {
+   "from": "AXI_IF",
+   "to": "HOST",
+   "label": "R/B",
+   "kind": "data"
+  },
+  {
+   "from": "AXI_IF",
+   "to": "WPIPE",
+   "label": "wdata + edc",
+   "kind": "data"
+  },
+  {
+   "from": "WPIPE",
+   "to": "ENC",
+   "label": "wdata + edc",
+   "kind": "data"
+  },
+  {
+   "from": "ENC",
+   "to": "SRAM",
+   "label": "data + ecc",
+   "kind": "data"
+  },
+  {
+   "from": "SRAM",
+   "to": "DEC",
+   "label": "data + ecc",
+   "kind": "data"
+  },
+  {
+   "from": "DEC",
+   "to": "RPIPE",
+   "label": "rdata + edc",
+   "kind": "data"
+  },
+  {
+   "from": "RPIPE",
+   "to": "AXI_IF",
+   "label": "rdata + edc",
+   "kind": "data"
+  },
+  {
+   "from": "WPIPE",
+   "to": "EDC",
+   "label": "wdata + edc",
+   "kind": "data"
+  },
+  {
+   "from": "EDC",
+   "to": "RPIPE",
+   "label": "redc",
+   "kind": "data"
+  },
+  {
+   "from": "AXI_IF",
+   "to": "FSM",
+   "label": "cmd",
+   "kind": "control"
+  },
+  {
+   "from": "AXI_IF",
+   "to": "FSM_DUP",
+   "label": "cmd",
+   "kind": "control"
+  },
+  {
+   "from": "FSM",
+   "to": "SRAM",
+   "label": "addr, we",
+   "kind": "control"
+  },
+  {
+   "from": "FSM",
+   "to": "CMP",
+   "label": "ctrl_a",
+   "kind": "control"
+  },
+  {
+   "from": "FSM_DUP",
+   "to": "CMP",
+   "label": "ctrl_b",
+   "kind": "control"
+  },
+  {
+   "from": "CSR",
+   "to": "FSM",
+   "label": "cfg",
+   "kind": "control"
+  },
+  {
+   "from": "AXI_IF",
+   "to": "WDT",
+   "label": "valid/ready",
+   "kind": "control"
+  },
+  {
+   "from": "CMP",
+   "to": "FAULT",
+   "label": "alm_lockstep",
+   "kind": "alarm"
+  },
+  {
+   "from": "DEC",
+   "to": "FAULT",
+   "label": "alm_ecc",
+   "kind": "alarm"
+  },
+  {
+   "from": "EDC",
+   "to": "FAULT",
+   "label": "alm_edc",
+   "kind": "alarm"
+  },
+  {
+   "from": "CSR",
+   "to": "FAULT",
+   "label": "alm_csr",
+   "kind": "alarm"
+  },
+  {
+   "from": "WDT",
+   "to": "FAULT",
+   "label": "alm_timeout",
+   "kind": "alarm"
+  },
+  {
+   "from": "FAULT",
+   "to": "SYS",
+   "label": "fault_o",
+   "kind": "alarm"
+  },
+  {
+   "from": "CSR",
+   "to": "PERF",
+   "label": "perf_en",
+   "kind": "control"
+  }
+ ],
+ "mechanisms": [
+  {
+   "id": "SM-01",
+   "name": "SECDED ECC",
+   "type": "information redundancy",
+   "principle": "Corrects one and detects two wrong bits per word; the address is part of the code word.",
+   "alarm": "alm_ecc",
+   "dc_rf": 0.99,
+   "dc_latent": 0,
+   "fdti_ms": 0.001,
+   "frti_ms": 0.01,
+   "dc_basis": "ISO 26262-5 Annex D, memory EDC with redundancy: high",
+   "confidence": "literature",
+   "effects": "u_ecc_enc, u_ecc_dec, check bits"
+  },
+  {
+   "id": "SM-02",
+   "name": "Bus byte parity",
+   "type": "information redundancy",
+   "principle": "One parity bit per byte from the AXI manager to the encoder and back.",
+   "alarm": "alm_edc",
+   "dc_rf": 0.6,
+   "dc_latent": 0,
+   "fdti_ms": 0.001,
+   "frti_ms": 0.01,
+   "dc_basis": "ISO 26262-5 Annex D, one-bit redundancy: low",
+   "confidence": "literature",
+   "effects": "a few xor trees in the data path; size neglected in this example"
+  },
+  {
+   "id": "SM-03",
+   "name": "Bus EDC",
+   "type": "information redundancy",
+   "principle": "Multi-bit error detecting code carried with the data, checked on the encoded word.",
+   "alarm": "alm_edc",
+   "dc_rf": 0.99,
+   "dc_latent": 0,
+   "fdti_ms": 0.001,
+   "frti_ms": 0.01,
+   "dc_basis": "8-bit code: about 1 in 256 random errors is missed, so 99 % is claimed; above the usual class for multi-bit redundancy, to be confirmed by fault injection",
+   "confidence": "assumed",
+   "effects": "u_bus_edc"
+  },
+  {
+   "id": "SM-04",
+   "name": "Control lockstep",
+   "type": "hardware redundancy",
+   "principle": "A second, delayed FSM runs the same commands; every control output is compared.",
+   "alarm": "alm_lockstep",
+   "dc_rf": 0.99,
+   "dc_latent": 0,
+   "fdti_ms": 0.001,
+   "frti_ms": 0.01,
+   "dc_basis": "ISO 26262-5 Annex D, hardware redundancy: high",
+   "confidence": "literature",
+   "effects": "u_fsm_dup, u_cmp"
+  },
+  {
+   "id": "SM-05",
+   "name": "CSR parity with shadow copy",
+   "type": "information redundancy",
+   "principle": "Each register has an inverted copy that is compared every cycle.",
+   "alarm": "alm_csr",
+   "dc_rf": 0.99,
+   "dc_latent": 0,
+   "fdti_ms": 0.001,
+   "frti_ms": 0.01,
+   "dc_basis": "ISO 26262-5 Annex D, block replication: high",
+   "confidence": "literature",
+   "effects": "registers inside u_csr"
+  },
+  {
+   "id": "SM-06",
+   "name": "Transaction timeout",
+   "type": "temporal monitoring",
+   "principle": "Raises an alarm when a transfer does not finish in 1024 cycles.",
+   "alarm": "alm_timeout",
+   "dc_rf": 0.9,
+   "dc_latent": 0,
+   "fdti_ms": 0.01,
+   "frti_ms": 0.01,
+   "dc_basis": "ISO 26262-5 Annex D, time monitoring: medium",
+   "confidence": "literature",
+   "effects": "u_timeout"
+  },
+  {
+   "id": "SM-07",
+   "name": "Start-up LBIST and MBIST",
+   "type": "self-test",
+   "principle": "Tests logic and memory at every power-up before the first access.",
+   "alarm": "bist_fail",
+   "dc_rf": 0.9,
+   "dc_latent": 0.9,
+   "fdti_ms": 100,
+   "frti_ms": 1,
+   "dc_basis": "stuck-at coverage target of the test insertion",
+   "confidence": "assumed",
+   "effects": "test controller of the SoC, outside this IP"
+  },
+  {
+   "id": "SM-08",
+   "name": "Alarm path self-test",
+   "type": "self-test",
+   "principle": "Software injects one error per mechanism at power-up and reads the alarm back.",
+   "alarm": "alm_selftest",
+   "dc_rf": 0.9,
+   "dc_latent": 0.95,
+   "fdti_ms": 50,
+   "frti_ms": 1,
+   "dc_basis": "one injection per mechanism and per alarm",
+   "confidence": "assumed",
+   "effects": "u_fault"
+  }
+ ],
+ "routes": [
+  {
+   "id": "R1",
+   "name": "Write data",
+   "path": [
+    "HOST",
+    "AXI_IF",
+    "WPIPE",
+    "ENC",
+    "SRAM"
+   ],
+   "spans": [
+    {
+     "sm": "SM-02",
+     "from": "HOST",
+     "to": "ENC"
+    },
+    {
+     "sm": "SM-03",
+     "from": "HOST",
+     "to": "ENC"
+    },
+    {
+     "sm": "SM-01",
+     "from": "ENC",
+     "to": "SRAM",
+     "to_stored": true
+    }
+   ]
+  },
+  {
+   "id": "R2",
+   "name": "Read data",
+   "path": [
+    "SRAM",
+    "DEC",
+    "RPIPE",
+    "AXI_IF",
+    "HOST"
+   ],
+   "spans": [
+    {
+     "sm": "SM-01",
+     "from": "SRAM",
+     "to": "DEC",
+     "from_stored": true
+    },
+    {
+     "sm": "SM-02",
+     "from": "DEC",
+     "to": "HOST"
+    },
+    {
+     "sm": "SM-03",
+     "from": "DEC",
+     "to": "HOST"
+    }
+   ]
+  }
+ ],
+ "fmeda": [
+  {
+   "id": "FM-001",
+   "block": "AXI_IF",
+   "subpart": "write/read buffer",
+   "type": "permanent",
+   "mode": "Data or strobe bit wrong",
+   "share": 0.6,
+   "local_effect": "buffer holds wrong data",
+   "goal_effect": "Wrong data written or returned",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-02"
+    },
+    {
+     "sm": "SM-03"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-002",
+   "block": "AXI_IF",
+   "subpart": "command buffer",
+   "type": "permanent",
+   "mode": "Address or ID wrong",
+   "share": 0.25,
+   "local_effect": "wrong command",
+   "goal_effect": "Access to the wrong address",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-02"
+    },
+    {
+     "sm": "SM-03"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-003",
+   "block": "AXI_IF",
+   "subpart": "handshake",
+   "type": "permanent",
+   "mode": "Handshake stuck",
+   "share": 0.15,
+   "local_effect": "no VALID or READY",
+   "goal_effect": "Transfer never completes",
+   "goals": [
+    "SG-02"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-06",
+     "dc": 0.99,
+     "argument": "a stuck VALID or READY always exceeds the 1024 cycle limit; only a fault that heals in time is missed"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-004",
+   "block": "FSM",
+   "subpart": "",
+   "type": "permanent",
+   "mode": "Wrong address or write enable",
+   "share": 0.7,
+   "local_effect": "wrong SRAM control",
+   "goal_effect": "Access to the wrong address",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-04"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-005",
+   "block": "FSM",
+   "subpart": "",
+   "type": "permanent",
+   "mode": "Illegal or stuck state",
+   "share": 0.3,
+   "local_effect": "sequence stops",
+   "goal_effect": "Transfer never completes",
+   "goals": [
+    "SG-02"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-04"
+    },
+    {
+     "sm": "SM-06"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-006",
+   "block": "WPIPE",
+   "subpart": "",
+   "type": "permanent",
+   "mode": "Data bit wrong",
+   "share": 1,
+   "local_effect": "wrong word to encoder",
+   "goal_effect": "Wrong data written or returned",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-02"
+    },
+    {
+     "sm": "SM-03"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-007",
+   "block": "RPIPE",
+   "subpart": "",
+   "type": "permanent",
+   "mode": "Data bit wrong",
+   "share": 1,
+   "local_effect": "wrong word to AXI",
+   "goal_effect": "Wrong data written or returned",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-02"
+    },
+    {
+     "sm": "SM-03"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-008",
+   "block": "SRAM",
+   "subpart": "array",
+   "type": "permanent",
+   "mode": "Cell bit error",
+   "share": 0.9,
+   "local_effect": "wrong bit in a word",
+   "goal_effect": "Wrong data written or returned",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-01"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-009",
+   "block": "SRAM",
+   "subpart": "periphery",
+   "type": "permanent",
+   "mode": "Address decoder or periphery fault",
+   "share": 0.1,
+   "local_effect": "wrong or several rows",
+   "goal_effect": "Access to the wrong address",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-01"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-010",
+   "block": "CSR",
+   "subpart": "",
+   "type": "permanent",
+   "mode": "Configuration bit flips",
+   "share": 1,
+   "local_effect": "wrong mode or region",
+   "goal_effect": "Access to the wrong address",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0.5,
+   "f_safe_basis": "half of the registers do not affect data or address",
+   "sm_rf": [
+    {
+     "sm": "SM-05"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-011",
+   "block": "FSM_DUP",
+   "subpart": "",
+   "type": "permanent",
+   "mode": "Redundant copy diverges or is stuck",
+   "share": 1,
+   "local_effect": "mechanism lost",
+   "goal_effect": "Only together with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-012",
+   "block": "CMP",
+   "subpart": "",
+   "type": "permanent",
+   "mode": "Comparator stuck at no error",
+   "share": 1,
+   "local_effect": "mechanism lost",
+   "goal_effect": "Only together with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-013",
+   "block": "DEC",
+   "subpart": "",
+   "type": "permanent",
+   "mode": "Checker misses an error",
+   "share": 1,
+   "local_effect": "mechanism lost",
+   "goal_effect": "Only together with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-014",
+   "block": "EDC",
+   "subpart": "",
+   "type": "permanent",
+   "mode": "Checker misses an error",
+   "share": 1,
+   "local_effect": "mechanism lost",
+   "goal_effect": "Only together with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-015",
+   "block": "FAULT",
+   "subpart": "",
+   "type": "permanent",
+   "mode": "Alarm not forwarded",
+   "share": 1,
+   "local_effect": "mechanism lost",
+   "goal_effect": "Only together with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-016",
+   "block": "WDT",
+   "subpart": "",
+   "type": "permanent",
+   "mode": "Timeout never fires",
+   "share": 1,
+   "local_effect": "mechanism lost",
+   "goal_effect": "Only together with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-017",
+   "block": "ENC",
+   "subpart": "",
+   "type": "permanent",
+   "mode": "Wrong check bits",
+   "share": 0.9,
+   "local_effect": "code word inconsistent",
+   "goal_effect": "Detected on read; only with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-018",
+   "block": "ENC",
+   "subpart": "input stage",
+   "type": "permanent",
+   "mode": "Data altered before encoding",
+   "share": 0.1,
+   "local_effect": "consistent code of wrong data",
+   "goal_effect": "Wrong data written or returned",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-02"
+    },
+    {
+     "sm": "SM-03"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-019",
+   "block": "AXI_IF",
+   "subpart": "write/read buffer",
+   "type": "transient",
+   "mode": "Data or strobe bit wrong",
+   "share": 0.6,
+   "local_effect": "buffer holds wrong data",
+   "goal_effect": "Wrong data written or returned",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0.3,
+   "f_safe_basis": "flops idle between transfers, assumed 30 %",
+   "sm_rf": [
+    {
+     "sm": "SM-02"
+    },
+    {
+     "sm": "SM-03"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-020",
+   "block": "AXI_IF",
+   "subpart": "command buffer",
+   "type": "transient",
+   "mode": "Address or ID wrong",
+   "share": 0.25,
+   "local_effect": "wrong command",
+   "goal_effect": "Access to the wrong address",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0.3,
+   "f_safe_basis": "flops idle between transfers, assumed 30 %",
+   "sm_rf": [
+    {
+     "sm": "SM-02"
+    },
+    {
+     "sm": "SM-03"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-021",
+   "block": "AXI_IF",
+   "subpart": "handshake",
+   "type": "transient",
+   "mode": "Handshake stuck",
+   "share": 0.15,
+   "local_effect": "no VALID or READY",
+   "goal_effect": "Transfer never completes",
+   "goals": [
+    "SG-02"
+   ],
+   "violation": "single",
+   "f_safe": 0.3,
+   "f_safe_basis": "flops idle between transfers, assumed 30 %",
+   "sm_rf": [
+    {
+     "sm": "SM-06",
+     "dc": 0.99,
+     "argument": "a stuck VALID or READY always exceeds the 1024 cycle limit; only a fault that heals in time is missed"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-022",
+   "block": "FSM",
+   "subpart": "",
+   "type": "transient",
+   "mode": "Wrong address or write enable",
+   "share": 0.7,
+   "local_effect": "wrong SRAM control",
+   "goal_effect": "Access to the wrong address",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0.3,
+   "f_safe_basis": "flops idle between transfers, assumed 30 %",
+   "sm_rf": [
+    {
+     "sm": "SM-04"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-023",
+   "block": "FSM",
+   "subpart": "",
+   "type": "transient",
+   "mode": "Illegal or stuck state",
+   "share": 0.3,
+   "local_effect": "sequence stops",
+   "goal_effect": "Transfer never completes",
+   "goals": [
+    "SG-02"
+   ],
+   "violation": "single",
+   "f_safe": 0.3,
+   "f_safe_basis": "flops idle between transfers, assumed 30 %",
+   "sm_rf": [
+    {
+     "sm": "SM-04"
+    },
+    {
+     "sm": "SM-06"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-024",
+   "block": "WPIPE",
+   "subpart": "",
+   "type": "transient",
+   "mode": "Data bit wrong",
+   "share": 1,
+   "local_effect": "wrong word to encoder",
+   "goal_effect": "Wrong data written or returned",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0.3,
+   "f_safe_basis": "flops idle between transfers, assumed 30 %",
+   "sm_rf": [
+    {
+     "sm": "SM-02"
+    },
+    {
+     "sm": "SM-03"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-025",
+   "block": "RPIPE",
+   "subpart": "",
+   "type": "transient",
+   "mode": "Data bit wrong",
+   "share": 1,
+   "local_effect": "wrong word to AXI",
+   "goal_effect": "Wrong data written or returned",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0.3,
+   "f_safe_basis": "flops idle between transfers, assumed 30 %",
+   "sm_rf": [
+    {
+     "sm": "SM-02"
+    },
+    {
+     "sm": "SM-03"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-026",
+   "block": "SRAM",
+   "subpart": "array",
+   "type": "transient",
+   "mode": "Cell bit error",
+   "share": 0.98,
+   "local_effect": "wrong bit in a word",
+   "goal_effect": "Wrong data written or returned",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-01",
+     "dc": 0.999,
+     "argument": "physical column interleaving of 8 keeps one particle strike to one bit per word; to be confirmed with the memory supplier"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-027",
+   "block": "SRAM",
+   "subpart": "periphery",
+   "type": "transient",
+   "mode": "Address decoder or periphery fault",
+   "share": 0.02,
+   "local_effect": "wrong or several rows",
+   "goal_effect": "Access to the wrong address",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-01"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-028",
+   "block": "CSR",
+   "subpart": "",
+   "type": "transient",
+   "mode": "Configuration bit flips",
+   "share": 1,
+   "local_effect": "wrong mode or region",
+   "goal_effect": "Access to the wrong address",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0.5,
+   "f_safe_basis": "half of the registers do not affect data or address",
+   "sm_rf": [
+    {
+     "sm": "SM-05"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-029",
+   "block": "FSM_DUP",
+   "subpart": "",
+   "type": "transient",
+   "mode": "Redundant copy diverges or is stuck",
+   "share": 1,
+   "local_effect": "mechanism lost",
+   "goal_effect": "Only together with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-030",
+   "block": "CMP",
+   "subpart": "",
+   "type": "transient",
+   "mode": "Comparator stuck at no error",
+   "share": 1,
+   "local_effect": "mechanism lost",
+   "goal_effect": "Only together with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-031",
+   "block": "DEC",
+   "subpart": "",
+   "type": "transient",
+   "mode": "Checker misses an error",
+   "share": 1,
+   "local_effect": "mechanism lost",
+   "goal_effect": "Only together with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-032",
+   "block": "EDC",
+   "subpart": "",
+   "type": "transient",
+   "mode": "Checker misses an error",
+   "share": 1,
+   "local_effect": "mechanism lost",
+   "goal_effect": "Only together with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-033",
+   "block": "FAULT",
+   "subpart": "",
+   "type": "transient",
+   "mode": "Alarm not forwarded",
+   "share": 1,
+   "local_effect": "mechanism lost",
+   "goal_effect": "Only together with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-034",
+   "block": "WDT",
+   "subpart": "",
+   "type": "transient",
+   "mode": "Timeout never fires",
+   "share": 1,
+   "local_effect": "mechanism lost",
+   "goal_effect": "Only together with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-035",
+   "block": "ENC",
+   "subpart": "",
+   "type": "transient",
+   "mode": "Wrong check bits",
+   "share": 0.9,
+   "local_effect": "code word inconsistent",
+   "goal_effect": "Detected on read; only with a second fault",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "multiple",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    },
+    {
+     "sm": "SM-08"
+    }
+   ]
+  },
+  {
+   "id": "FM-036",
+   "block": "ENC",
+   "subpart": "input stage",
+   "type": "transient",
+   "mode": "Data altered before encoding",
+   "share": 0.1,
+   "local_effect": "consistent code of wrong data",
+   "goal_effect": "Wrong data written or returned",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-02"
+    },
+    {
+     "sm": "SM-03"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  }
+ ],
+ "configs": [
+  {
+   "id": "CFG-0",
+   "name": "No mechanism",
+   "mechanisms": [],
+   "note": "reference point"
+  },
+  {
+   "id": "CFG-1",
+   "name": "ECC only",
+   "mechanisms": [
+    "SM-01",
+    "SM-07",
+    "SM-08"
+   ],
+   "note": "protects the array only"
+  },
+  {
+   "id": "CFG-2",
+   "name": "ECC and parity",
+   "mechanisms": [
+    "SM-01",
+    "SM-02",
+    "SM-05",
+    "SM-06",
+    "SM-07",
+    "SM-08"
+   ],
+   "note": "no redundancy of the control path"
+  },
+  {
+   "id": "CFG-3",
+   "name": "ECC, EDC, lockstep",
+   "mechanisms": [
+    "SM-01",
+    "SM-03",
+    "SM-04",
+    "SM-05",
+    "SM-06",
+    "SM-07",
+    "SM-08"
+   ],
+   "note": "every route and the control path"
+  }
+ ],
+ "dfa": [
+  {
+   "id": "DFI-01",
+   "initiator": "Common clock",
+   "elements": "u_fsm, u_fsm_dup",
+   "coupling": "shared clock tree",
+   "measure": "two cycles of delay, external clock monitor (AOU-02)",
+   "residual": "low"
+  },
+  {
+   "id": "DFI-02",
+   "initiator": "Common reset",
+   "elements": "u_fsm, u_fsm_dup",
+   "coupling": "shared reset",
+   "measure": "separate synchronisers",
+   "residual": "low"
+  },
+  {
+   "id": "DFI-03",
+   "initiator": "Placement",
+   "elements": "u_fsm, u_fsm_dup",
+   "coupling": "adjacent cells",
+   "measure": "physical separation in the floorplan",
+   "residual": "to be verified in layout"
+  }
+ ],
+ "fault_reaction": {
+  "collector": "u_fault alarm collector",
+  "reaction": "latches every alarm, drives fault_o",
+  "output": "fault_o"
+ },
+ "decomposition": [],
+ "fault_injection": [
+  {
+   "id": "FI-01",
+   "target": "u_sram word",
+   "fault_model": "one and two bit flips",
+   "sm": "SM-01",
+   "criterion": "alarm within FDTI and measured coverage not below the FMEDA value"
+  },
+  {
+   "id": "FI-02",
+   "target": "u_wpipe, u_rpipe",
+   "fault_model": "bit flip and stuck-at",
+   "sm": "SM-03",
+   "criterion": "alarm within FDTI and measured coverage not below the FMEDA value"
+  },
+  {
+   "id": "FI-03",
+   "target": "u_fsm state and address",
+   "fault_model": "bit flip and stuck-at",
+   "sm": "SM-04",
+   "criterion": "alarm within FDTI and measured coverage not below the FMEDA value"
+  },
+  {
+   "id": "FI-04",
+   "target": "u_csr",
+   "fault_model": "bit flip",
+   "sm": "SM-05",
+   "criterion": "alarm within FDTI and measured coverage not below the FMEDA value"
+  },
+  {
+   "id": "FI-05",
+   "target": "AXI READY",
+   "fault_model": "stuck at 0",
+   "sm": "SM-06",
+   "criterion": "alarm within FDTI and measured coverage not below the FMEDA value"
+  }
+ ],
+ "open_issues": [
+  {
+   "id": "OI-01",
+   "text": "All FIT values are placeholders.",
+   "owner": "foundry contact",
+   "impact": "absolute PMHF is not usable for sign-off"
+  },
+  {
+   "id": "OI-02",
+   "text": "The array interleaving factor is not confirmed.",
+   "owner": "memory supplier",
+   "impact": "SRAM transient coverage"
+  }
+ ],
+ "sections": {
+  "summary_vi": "Đây là ví dụ tổng hợp của skill, dựa trên một IP giả định. Số FIT là giá trị giữ chỗ, chỉ dùng để so sánh các cấu hình, không dùng cho sign-off.",
+  "scope": "A synthetic AXI4 SRAM controller that shows every feature of the model format."
+ }
+}

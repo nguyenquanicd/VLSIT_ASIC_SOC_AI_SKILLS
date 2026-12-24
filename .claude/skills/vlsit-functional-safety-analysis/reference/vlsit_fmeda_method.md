@@ -1,0 +1,85 @@
+# FMEDA method, gates and score
+
+Guidance only; the mandatory requirements are in [rule.md](../rule.md). The formulas are those of `scripts/vlsit_fusa_model.py`, and the workbook repeats them as live formulas.
+
+## Failure rate of a block
+
+```
+permanent = gates/1e6 * logic_permanent_per_mgate + mem_bits/2^20 * memory_permanent_per_mbit
+transient = flops/1e6 * flop_transient_per_mflop + mem_bits/2^20 * memory_transient_per_mbit
+```
+
+`gates` includes the flops as gate equivalents. The four base values are inputs with a source. The skill ships none, because they depend on process, supply, temperature and mission profile: ask the foundry or memory supplier, or state an assumption. Transient faults in combinational logic are not counted; add them to the flop value if the supplier gives them.
+
+## One FMEDA row
+
+```
+lambda  = block failure rate * share
+notsafe = lambda * (1 - f_safe)
+rf      = notsafe * (1 - DC_RF)              violation "single"
+rf      = 0                                  violation "multiple" (hardware of a mechanism)
+latent  = (notsafe - rf) * (1 - DC_L)        permanent faults only
+```
+
+- When several mechanisms cover a row, the highest coverage counts. Coverages are not multiplied, because that needs proof of independence.
+- `rf` covers both cases: a single-point fault (no mechanism, DC_RF = 0) and a residual fault.
+- Transient faults are left out of the latent metric, since they do not persist until a second fault.
+- A block with `sm` exists only in configurations that contain this mechanism.
+
+## Metrics and gates
+
+```
+SPFM = 1 - sum(rf) / sum(lambda)             separately for permanent and transient faults
+LFM  = 1 - sum(latent) / (sum(lambda) - sum(rf))
+PMHF = sum(rf permanent) + sum(rf transient) + dual
+dual = sum(latent) * sum(notsafe) * lifetime_h * 1e-9
+```
+
+`dual` is an upper bound: it lets every latent fault combine with every dangerous fault for the whole life. Replace it with a fault tree if it dominates.
+
+| Gate | ASIL B | ASIL C | ASIL D |
+|---|---|---|---|
+| SPFM, permanent and transient each | >= 90 % | >= 97 % | >= 99 % |
+| LFM | >= 60 % | >= 80 % | >= 90 % |
+| PMHF, item target times `pmhf_share` | < 100 FIT | < 100 FIT | < 10 FIT |
+| FTTI | FDTI + FRTI <= FTTI for every mechanism against single-point faults | same | same |
+
+ASIL A has no quantitative target in the standard; only the FTTI gate applies. Requiring the SPFM for each fault type is stricter than one combined figure; it stops a large, well protected memory from hiding unprotected logic. A combined figure is the user's decision.
+
+The metrics are defined for each safety goal. The skill computes them over all goals together. When goals have very different ASIL or hardware, make one model for each goal.
+
+## Score
+
+| Part | Points | Full points when |
+|---|---:|---|
+| SPFM | 30 | the lower of the two values reaches the target |
+| LFM | 20 | target reached |
+| PMHF | 30 | below the limit |
+| FTTI | 10 | no mechanism is too slow; 0 without any mechanism |
+| Area | 10 | within `area_overhead_limit` |
+
+Below the target the points fall as allowed miss divided by actual miss: 98 % SPFM against 99 % gives half. The verdict comes from the gates alone. A score of 95 with one failed gate is a FAIL. A design without mechanisms has no controlled faults, so its LFM is 100 % and has no meaning.
+
+## Evidence level
+
+`ESTIMATE` as long as any base failure rate, block size or coverage is `assumed` or `literature`; `EVIDENCED` when all are `supplier` or `measured`. Numbers in an estimate compare configurations. They are not sign-off evidence.
+
+## Workbook
+
+| Sheet | Content |
+|---|---|
+| Summary | identification, evidence level, verdict of each configuration |
+| Assumptions | numeric inputs (yellow) with source, assumptions of use |
+| Block_FIT | size and failure rates of each leaf block |
+| SM_Catalog | coverage, timing, basis, and the matrix that switches a mechanism in a configuration (1 or 0) |
+| FMEDA_Permanent, FMEDA_Transient | one row for each failure mode; common columns, then one column group for each configuration, the selected one first |
+| Config_Compare | metrics, gates, points, score, verdict |
+| Traceability | malfunction to hardware requirement |
+
+FMEDA columns: ID, block, sub-part, failure mode, local effect, effect on the safety goal, goals, violation, block FIT, share, lambda, F_safe and its basis, mechanisms against single-point and latent faults; for each configuration lambda, DC_RF, lambda SPF/RF, DC_L, lambda MPF,L and lambda not safe.
+
+## Credible coverage
+
+- Start from the class in the [mechanism catalog](vlsit_safety_mechanism_catalog.md). Going above it, or above 99 %, needs an `argument`: code distance, exhaustive analysis or fault injection.
+- Ask what the mechanism misses: address faults under data-only ECC, faults between two codes, faults in the shared comparator, multi-bit upsets without interleaving.
+- Plan a fault injection campaign for each value that decides a gate.
