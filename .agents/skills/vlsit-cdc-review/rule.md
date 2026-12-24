@@ -17,6 +17,7 @@ Keywords: MUST and MUST NOT admit no waiver. SHOULD is followed by default and m
 | C. Mechanisms | R-017 .. R-019 | 3 |
 | D. Violations | R-020 .. R-025 | 6 |
 | E. Report and delivery | R-026 .. R-038 | 13 |
+| Bug report | R-039 | 1 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## A. Foundations
@@ -218,3 +219,10 @@ MUST analyse in depth at most the first ten findings of each group, aggregate th
 MUST put every finding in one findings register table with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, write `Pending` in `Engineer Confirmation` and leave `Engineer`, `Date` and `Resolution` for the named engineer, who replaces `Pending` with `Fix RTL`, `Fix SDC`, `Waive` or `Need more info`; a decided row without the engineer name or a `YYYY-MM-DD` date is invalid, and sign-off requires no `Pending` row.
 - Why: the verdict of the review is a proposal, and only a named and dated engineer decision makes it an accountable sign-off.
 - Check: `vlsit_cdc_check.py` reports a finding missing from the register or a decided row without name or date, and `--require-confirmation` (also on `vlsit_review_gate.py metrics`) fails every `Pending` row at sign-off.
+
+## Bug report
+
+### R-039 Bug report of the step and overall bug report
+MUST record every finding that needs a change or an answer in `bug_report/vlsit_<ip>_cdc_review.md` below the IP root before the run is declared complete, in the format of `reference/vlsit_bug_report_standard.md`, or state there that no bug was found, and then update `spec/VLSIT_<IP>_BUG_REPORT.md` with `vlsit_bug_report.py summary`.
+- Why: a bug that stays inside one report is missed when bugs are fixed and closed, and the overall report is the only place that shows the history of all steps.
+- Check: `vlsit_bug_report.py check` with `--source <review report>` and `vlsit_bug_report.py summary` print `RESULT: PASS`.

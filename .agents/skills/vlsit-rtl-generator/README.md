@@ -26,9 +26,9 @@ Tạo RTL SystemVerilog tổng hợp được từ specification theo mẫu ASIC
 
 **VI** — Bàn giao RTL kèm ít nhất 10 testcase tích hợp bao phủ mọi chức năng chính. Testcase được viết từ đặc tả đã duyệt, có header mô tả luồng phần mềm, ít nhất 5 điểm kiểm tra thực thi được, bằng chứng bắt lỗi và waveform riêng để kỹ sư review. Báo PASS giả hoặc trình bày test yếu như đã đạt sẽ chặn sign-off.
 
-**EN** — The testbench is described in one design verification specification, `dv_spec.md` (boundary and interface signals, diagrams, components, independent build flow, testcase structure, assertions and checkers with hit counting, scoreboard, coverage strategy, regression branches, traceability) (R-105). Every defect goes to one `bug_report.md`, one table per bug with its analysis and the columns `Engineer Confirmation` (`Pending` until the designer chooses `Fix RTL`, `Update document`, `Ignore (waive)` or `Need more info`), Engineer, Date and Resolution (R-106).
+**EN** — The testbench is described in one design verification specification, `dv_spec.md` (boundary and interface signals, diagrams, components, independent build flow, testcase structure, assertions and checkers with hit counting, scoreboard, coverage strategy, regression branches, traceability) (R-105). Every defect goes to one `bug_report/vlsit_<ip>_rtl_generation.md`, one table per bug with its analysis and the columns `Engineer Confirmation` (`Pending` until the designer chooses `Fix RTL`, `Update document`, `Waive` or `Need more info`), Engineer, Date and Resolution (R-106).
 
-**VI** — Testbench được mô tả trong một tài liệu đặc tả kiểm chứng duy nhất `dv_spec.md` (ranh giới DUT và tín hiệu interface, sơ đồ, component, luồng build độc lập, cấu trúc testcase, assertion/checker có đếm số lần kích hoạt, scoreboard, chiến lược coverage, các nhánh regression, truy vết yêu cầu) (R-105). Mọi lỗi ghi vào một `bug_report.md`, mỗi bug một bảng kèm phân tích và các cột `Engineer Confirmation` (`Pending` cho tới khi người thiết kế chọn `Fix RTL`, `Update document`, `Ignore (waive)` hoặc `Need more info`), Engineer, Date và Resolution (R-106).
+**VI** — Testbench được mô tả trong một tài liệu đặc tả kiểm chứng duy nhất `dv_spec.md` (ranh giới DUT và tín hiệu interface, sơ đồ, component, luồng build độc lập, cấu trúc testcase, assertion/checker có đếm số lần kích hoạt, scoreboard, chiến lược coverage, các nhánh regression, truy vết yêu cầu) (R-105). Mọi lỗi ghi vào một `bug_report/vlsit_<ip>_rtl_generation.md`, mỗi bug một bảng kèm phân tích và các cột `Engineer Confirmation` (`Pending` cho tới khi người thiết kế chọn `Fix RTL`, `Update document`, `Waive` hoặc `Need more info`), Engineer, Date và Resolution (R-106).
 
 **EN / VI:** ARI-05 forbids `%` and `%=` in synthesizable RTL. Choose the smallest equivalent combinational logic for the specified bounds. / Cấm `%` và `%=` trong RTL tổng hợp. Chọn mạch tổ hợp tương đương nhỏ nhất theo miền giá trị đã đặc tả.
 
@@ -57,3 +57,9 @@ Claude Code: `/vlsit-rtl-generator`; Codex: `$vlsit-rtl-generator`; DeepSeek Har
 ## FSM draw.io example / Ví dụ FSM bằng draw.io
 
 Open the editable [Moore transfer controller](reference/examples/vlsit_fsm_moore_transfer.drawio) example to see reset entry, hold loops and labeled transitions. / Mở ví dụ để xem đường vào do reset, vòng lặp giữ trạng thái và các điều kiện chuyển trạng thái. Tệp có thể chỉnh sửa trực tiếp trong draw.io.
+
+## Bug report / Báo cáo bug
+
+**EN** — The bugs of this step go to `bug_report/vlsit_<ip>_rtl_generation.md` below the IP root, and `spec/VLSIT_<IP>_BUG_REPORT.md` lists the bugs of all steps with status, history and links. See [the standard](reference/vlsit_bug_report_standard.md).
+
+**VI** — Bug của bước này ghi vào `bug_report/vlsit_<ip>_rtl_generation.md` dưới thư mục gốc của IP; `spec/VLSIT_<IP>_BUG_REPORT.md` tổng hợp bug của mọi bước kèm trạng thái, lịch sử và link. Xem [tài liệu chuẩn](reference/vlsit_bug_report_standard.md).

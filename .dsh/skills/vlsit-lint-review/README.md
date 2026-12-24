@@ -35,3 +35,9 @@
 Claude Code: `/vlsit-lint-review`; Codex: `$vlsit-lint-review`; or ask: *"Run lint on this RTL with Verilator and review the violations."* After the designer fixes the RTL: *"The RTL is updated, run the next lint phase."* / Hoặc yêu cầu: *"Chạy lint RTL này bằng Verilator và phân tích violation."* Sau khi designer sửa RTL: *"RTL đã sửa, chạy phase lint tiếp theo."*
 
 Read [SKILL.md](SKILL.md) for the workflow and [rule.md](rule.md) for the mandatory rules (R-001 to R-024). Run `tests/vlsit_test_lint.py` after changing a script. / Đọc [SKILL.md](SKILL.md) để xem quy trình và [rule.md](rule.md) để xem các rule bắt buộc. Chạy `tests/vlsit_test_lint.py` sau khi sửa script.
+
+## Bug report / Báo cáo bug
+
+**EN** — The bugs of this step go to `bug_report/vlsit_<ip>_lint_review.md` below the IP root, and `spec/VLSIT_<IP>_BUG_REPORT.md` lists the bugs of all steps with status, history and links. See [the standard](reference/vlsit_bug_report_standard.md).
+
+**VI** — Bug của bước này ghi vào `bug_report/vlsit_<ip>_lint_review.md` dưới thư mục gốc của IP; `spec/VLSIT_<IP>_BUG_REPORT.md` tổng hợp bug của mọi bước kèm trạng thái, lịch sử và link. Xem [tài liệu chuẩn](reference/vlsit_bug_report_standard.md).

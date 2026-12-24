@@ -19,6 +19,7 @@ Each rule has a permanent ID (R-NNN) that is never reused or renumbered.
 | Implementation evidence | R-019 .. R-029 | 11 |
 | Item-by-item review and potential bugs | R-030 .. R-033 | 4 |
 | Engineer confirmation | R-034 | 1 |
+| Bug report | R-035 | 1 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## Evidence and truth
@@ -250,3 +251,10 @@ MUST write in the final report a "Review items" section with every item and a "P
 MUST put every finding (`F-NN`) and every potential bug (`PB-NN`) in one findings register table with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, write `Pending` in `Engineer Confirmation` and leave `Engineer`, `Date` and `Resolution` empty; only the named engineer replaces `Pending` with `Fix RTL`, `Update document`, `Waive` or `Need more info` and fills the name, the `YYYY-MM-DD` date and the resolution (commit, document revision or waiver ID). A decided row without the engineer name or an ISO date is invalid, and sign-off requires that no row is `Pending`.
 - Why: the verdict of the review is a proposal; the engineer who owns the design makes the decision, and the register records who decided what and when.
 - Check: `vlsit_review_report.py check` and `vlsit_report_check.py` fail a finding missing from the register, a value outside the allowed set and a decided row without a name or a `YYYY-MM-DD` date; at sign-off `vlsit_review_report.py check --require-confirmation` and `vlsit_review_gate.py metrics --require-confirmation` fail every row still `Pending`.
+
+## Bug report
+
+### R-035 Bug report of the step and overall bug report
+MUST record every finding that needs a change or an answer in `bug_report/vlsit_<ip>_impl_review.md` below the IP root before the run is declared complete, in the format of `reference/vlsit_bug_report_standard.md`, or state there that no bug was found, and then update `spec/VLSIT_<IP>_BUG_REPORT.md` with `vlsit_bug_report.py summary`.
+- Why: a bug that stays inside one report is missed when bugs are fixed and closed, and the overall report is the only place that shows the history of all steps.
+- Check: `vlsit_bug_report.py check` with `--source <review report>` and `vlsit_bug_report.py summary` print `RESULT: PASS`.

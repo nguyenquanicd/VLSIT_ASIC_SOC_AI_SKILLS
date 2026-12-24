@@ -2,7 +2,7 @@
 
 Guidance only; the mandatory requirements are in [rule.md](../rule.md).
 
-The skill reads the unified bug report written by the `vlsit-rtl-generator` and `vlsit-verification-generator` skills, usually `sim/docs/bug_report.md`. That skill owns the template; this file lists what the bug fix reads and writes.
+The skill reads one step report, `bug_report/vlsit_<ip>_<step>.md`, written by any VLSIT review, verification or RTL skill. [vlsit_bug_report_standard.md](vlsit_bug_report_standard.md) owns the format; this file lists what the bug fix reads and writes. An older single `bug_report.md` with the same tables can still be read.
 
 ## Structure
 
@@ -22,11 +22,12 @@ ID, Title, Testcase, Seed, Reproduction, Symptom, Expected, Root-cause analysis,
 |---|---|
 | `Fix RTL` | The whole workflow |
 | `Update document` | No RTL edit; the documents may be fixed in a separate task |
-| `Ignore (waive)` | Nothing; the waiver closes the bug |
+| `Waive` (older spelling `Ignore (waive)`) | Nothing; the waiver closes the bug |
+| `Fix SDC`, `Fix setup` | No RTL edit; the constraint or setup owner makes the change |
 | `Need more info` | Nothing; answer the open question first |
 | `Pending` | Nothing; the engineer has not decided |
 
-Allowed Classification values: `RTL defect`, `Specification defect`, `Specification ambiguity`, `Testbench defect`, `Tool or flow issue`, `Not a defect`. Allowed Status values: `Open`, `Fixed - awaiting regression`, `Closed`.
+Allowed Classification values: `RTL defect`, `Specification defect`, `Specification ambiguity`, `Constraint defect`, `Testbench defect`, `Tool or flow issue`, `Not a defect`. Allowed Status values: `Open`, `Fixed - awaiting regression`, `Closed`.
 
 ## What the fix writes
 
@@ -37,7 +38,7 @@ Allowed Classification values: `RTL defect`, `Specification defect`, `Specificat
 | Status | `Closed` only after `close-check` passes; otherwise `Fixed - awaiting regression` or `Open` |
 | Index row, summary counts, Version, Date | Kept consistent with the bug tables |
 
-New bugs found by the similar-bug sweep get their own table with `Engineer Confirmation` = `Pending` and `Status` = `Open`.
+New bugs found by the similar-bug sweep go to `bug_report/vlsit_<ip>_bug_fix.md`, each in its own table with `Engineer Confirmation` = `Pending` and `Status` = `Open`.
 
 ## Closing rule for `Fix RTL`
 

@@ -123,6 +123,12 @@ For an existing design, start at the step matching the request: inspect RTL, ver
 
 Git ignores local artifacts under `test_output/` at the repository root. / Git bỏ qua kết quả kiểm tra cục bộ trong thư mục `test_output/` ở gốc repo.
 
+## Bug reports / Báo cáo bug
+
+**EN** — Every skill that finds, records or fixes a bug uses one standard. Each step writes `bug_report/vlsit_<ip>_<step>.md` below the IP root (steps such as `spec_review`, `impl_review`, `cdc_review`, `lint_review`, `verification`), and then updates the overall report `spec/VLSIT_<IP>_BUG_REPORT.md`, which lists all bugs with status, history and links. A `BUG-NNN` number is unique over all steps of the IP. The script `vlsit_bug_report.py`, the template and `vlsit_bug_report_standard.md` are identical in the 13 skills that use them; the master copy is in [`vlsit-verification-generator`](.claude/skills/vlsit-verification-generator/reference/vlsit_bug_report_standard.md).
+
+**VI** — Mọi skill tìm, ghi hoặc sửa bug dùng chung một chuẩn. Mỗi bước ghi `bug_report/vlsit_<ip>_<step>.md` dưới thư mục gốc của IP (ví dụ `spec_review`, `impl_review`, `cdc_review`, `lint_review`, `verification`), sau đó cập nhật báo cáo tổng `spec/VLSIT_<IP>_BUG_REPORT.md` gồm mọi bug kèm trạng thái, lịch sử và link. Mã `BUG-NNN` là duy nhất trong mọi bước của IP. Script `vlsit_bug_report.py`, template và `vlsit_bug_report_standard.md` giống hệt nhau ở 13 skill sử dụng; bản gốc nằm trong [`vlsit-verification-generator`](.claude/skills/vlsit-verification-generator/reference/vlsit_bug_report_standard.md).
+
 ## Skills / Danh sách skill
 
 | Skill | Function / Chức năng | Main output / Đầu ra chính |

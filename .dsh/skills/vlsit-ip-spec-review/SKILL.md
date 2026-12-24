@@ -53,6 +53,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 8b. Review item by item and hunt potential bugs (rules: R-023, R-024, R-025)
 - [ ] 9. Score
 - [ ] 10. Write the report and check it (rules: R-013, F-001, F-002, R-027)
+- [ ] 10b. Publish the bugs and update the overall report (rules: R-028)
 - [ ] 11. Verify against the rules and report (rules: R-002, R-003, R-012, R-013, R-014, R-023 to R-027)
 <!-- VLSIT_CHECKLIST_END -->
 
@@ -179,6 +180,20 @@ row without the engineer name or a `YYYY-MM-DD` date (R-027). Fix and re-run unt
 `RESULT: PASS`. The same run writes `findings.json`, the machine-readable form of the findings,
 with `engineer_confirmation`, `engineer` and `date` copied from the register.
 
+### 10b. Publish the bugs and update the overall report
+
+Publish every register row that needs a change or an answer as a bug and cite its ID in `Source ID` (R-028). Read [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md) for the folder, the names, the field mapping and the case where another step already recorded the bug. Ask for the IP root folder when it is not clear.
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_bug_report.py" init --root <IP root> --ip <ip> --step spec_review
+<python> "<skill folder>/scripts/vlsit_bug_report.py" add <IP root>/bug_report/vlsit_<ip>_spec_review.md --title "<title>"
+<python> "<skill folder>/scripts/vlsit_bug_report.py" sync <IP root>/bug_report/vlsit_<ip>_spec_review.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" check <IP root>/bug_report/vlsit_<ip>_spec_review.md --source <vlsit_spec_<YYYY-MM-DD>.md>
+<python> "<skill folder>/scripts/vlsit_bug_report.py" summary --root <IP root> --ip <ip> --step spec_review
+```
+
+Run `add` once per bug and fill its table before `sync`. When nothing was found, run `init`, `check` and `summary` only. Fix every `ERROR`, and give the user the links of both reports.
+
 ### 11. Verify against the rules and report
 
 Check every rule ID of [rule.md](rule.md): R-002, R-003, R-012, R-013 and R-014 through the two
@@ -199,6 +214,7 @@ must decide before sign-off), what could not be assessed and why, and where the 
 | [`scripts/vlsit_review_report.py`](scripts/vlsit_review_report.py) | Final report `vlsit_spec_<date>.md`: `build` creates it, `check` verifies the review items, the potential bugs and the verdict and fix proposal of every finding |
 | [`tests/vlsit_test_review_report.py`](tests/vlsit_test_review_report.py) | After changing `vlsit_review_report.py` |
 | [`tests/vlsit_test_report_check.py`](tests/vlsit_test_report_check.py) | After changing `vlsit_report_check.py` or `vlsit_scorecard.py` (findings register) |
+| `scripts/vlsit_bug_report.py` | Step 10b: `init`, `add`, `sync`, `check` and `summary` of the bug reports |
 
 ## Reference
 
@@ -210,6 +226,7 @@ must decide before sign-off), what could not be assessed and why, and where the 
 | [reference/vlsit_scorecard_schema.md](reference/vlsit_scorecard_schema.md) | Step 9: the areas, the weights, the score meaning and the verdict thresholds |
 | [reference/vlsit_item_review_guide.md](reference/vlsit_item_review_guide.md) | Step 8b: building the review items, walking through the specified behaviour and hunting potential bugs |
 | [reference/vlsit_report_template.md](reference/vlsit_report_template.md) | Step 10: the report skeleton and the bilingual block layout |
+| [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md), `reference/templates/vlsit_bug_report.md.tpl` | Step 10b: folder, file names, bug fields, decisions and the overall report |
 
 ## Environment
 

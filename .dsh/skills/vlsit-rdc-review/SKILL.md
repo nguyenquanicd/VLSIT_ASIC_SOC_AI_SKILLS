@@ -41,6 +41,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 11. Draw one figure per mechanism (rules: R-018)
 - [ ] 12. Write the report (rules: R-026, R-028, R-023, R-025, R-037)
 - [ ] 13. Verify, clean up and report (rules: R-031, R-032, R-037)
+- [ ] 14. Publish the bugs and update the overall report (rules: R-038)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -189,6 +190,20 @@ Then delete the work folder, confirm the input hashes are unchanged, and report 
 inputs, the counts, the check result, the artefacts, the verdict distribution, what was
 not analysed and why, and every question still open.
 
+### 14. Publish the bugs and update the overall report
+
+Publish every register row that needs a change or an answer as a bug and cite its ID in `Source ID` (R-038). Read [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md) for the folder, the names, the field mapping and the case where another step already recorded the bug. Ask for the IP root folder when it is not clear.
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_bug_report.py" init --root <IP root> --ip <ip> --step rdc_review
+<python> "<skill folder>/scripts/vlsit_bug_report.py" add <IP root>/bug_report/vlsit_<ip>_rdc_review.md --title "<title>"
+<python> "<skill folder>/scripts/vlsit_bug_report.py" sync <IP root>/bug_report/vlsit_<ip>_rdc_review.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" check <IP root>/bug_report/vlsit_<ip>_rdc_review.md --source <vlsit_rdc_<YYYY-MM-DD>.md>
+<python> "<skill folder>/scripts/vlsit_bug_report.py" summary --root <IP root> --ip <ip> --step rdc_review
+```
+
+Run `add` once per bug and fill its table before `sync`. When nothing was found, run `init`, `check` and `summary` only. Fix every `ERROR`, and give the user the links of both reports.
+
 ## Reference
 
 | File | Read it when |
@@ -198,6 +213,7 @@ not analysed and why, and every question still open.
 | [reference/vlsit_tool_reports.md](reference/vlsit_tool_reports.md) | Step 3 and 7: the report and waiver syntax of the three tools |
 | [reference/vlsit_report_template.md](reference/vlsit_report_template.md) | Step 12: the nine sections and their tables |
 | [reference/vlsit_verdicts.md](reference/vlsit_verdicts.md) | Step 9 and 12: grouping by root cause and the four verdicts |
+| [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md), `reference/templates/vlsit_bug_report.md.tpl` | Step 14: folder, file names, bug fields, decisions and the overall report |
 
 ## Scripts
 
@@ -215,5 +231,6 @@ not analysed and why, and every question still open.
 | `scripts/vlsit_rdc_mechanism.py` | Step 10: mechanism per crossing |
 | `scripts/vlsit_rdc_svg.py` | Step 11: one draw.io figure and its SVG per mechanism (uses `vlsit_drawio_page.py`, `vlsit_library_symbols.py`, `vlsit_drawio_to_svg.py` and the VLSIT library `reference/drawio/VLSIT_DRAWIO_LIB_V1.drawio.xml`; the last three are copies from `vlsit-asic-ip-microspec`, the converter without its PNG option) |
 | `scripts/vlsit_rdc_check.py` | Step 13: sections, counts, citations, figures, verdicts, findings register |
+| `scripts/vlsit_bug_report.py` | Step 14: `init`, `add`, `sync`, `check` and `summary` of the bug reports |
 
 `tests/vlsit_test_rdc_check.py` checks the findings register rules of `vlsit_rdc_check.py` on a minimal report; run it after changing that script.

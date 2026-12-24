@@ -41,6 +41,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 11. Write the report (rules: R-029, R-005, R-019, R-031, R-041)
 - [ ] 12. Ask before the next batch (rules: R-003, R-028)
 - [ ] 13. Verify, clean up and report (rules: R-034, R-035, R-041, R-036)
+- [ ] 14. Publish the bugs and update the overall report (rules: R-042)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -176,6 +177,20 @@ the inputs, the counts, the check result, the artefacts, the severity distributi
 five traced fails with their status, the findings register count (engineer confirmed and
 `Pending`), what was not analysed and why, and the question of step 12.
 
+### 14. Publish the bugs and update the overall report
+
+Publish every register row that needs a change or an answer as a bug and cite its ID in `Source ID` (R-042). Read [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md) for the folder, the names, the field mapping and the case where another step already recorded the bug. Ask for the IP root folder when it is not clear.
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_bug_report.py" init --root <IP root> --ip <ip> --step lec_review
+<python> "<skill folder>/scripts/vlsit_bug_report.py" add <IP root>/bug_report/vlsit_<ip>_lec_review.md --title "<title>"
+<python> "<skill folder>/scripts/vlsit_bug_report.py" sync <IP root>/bug_report/vlsit_<ip>_lec_review.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" check <IP root>/bug_report/vlsit_<ip>_lec_review.md --source <vlsit_lec_<YYYY-MM-DD>.md>
+<python> "<skill folder>/scripts/vlsit_bug_report.py" summary --root <IP root> --ip <ip> --step lec_review
+```
+
+Run `add` once per bug and fill its table before `sync`. When nothing was found, run `init`, `check` and `summary` only. Fix every `ERROR`, and give the user the links of both reports.
+
 ## Reference
 
 | File | Read it when |
@@ -185,6 +200,7 @@ five traced fails with their status, the findings register count (engineer confi
 | [reference/vlsit_log_causes.md](reference/vlsit_log_causes.md) | Step 6: the cause and the fix of each message class |
 | [reference/vlsit_report_template.md](reference/vlsit_report_template.md) | Step 11: the five sections and their tables |
 | [reference/vlsit_equivalence_method.md](reference/vlsit_equivalence_method.md) | Step 8 and 9: the cone trace and the proof method |
+| [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md), `reference/templates/vlsit_bug_report.md.tpl` | Step 14: folder, file names, bug fields, decisions and the overall report |
 
 ## Scripts
 
@@ -199,3 +215,4 @@ five traced fails with their status, the findings register count (engineer confi
 | `scripts/vlsit_lec_svg.py` | Step 10: one SVG cone per traced fail |
 | `scripts/vlsit_lec_check.py` | Step 13: sections, language blocks, severities, counts, figures, findings register |
 | `tests/vlsit_test_lec_check.py` | After changing `vlsit_lec_check.py` (findings register) |
+| `scripts/vlsit_bug_report.py` | Step 14: `init`, `add`, `sync`, `check` and `summary` of the bug reports |

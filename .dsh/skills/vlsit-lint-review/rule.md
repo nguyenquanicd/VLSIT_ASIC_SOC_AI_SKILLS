@@ -14,6 +14,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | C. Phases | R-011 .. R-013 | 3 |
 | D. Analysis | R-014 .. R-021 | 8 |
 | E. Delivery | R-022 .. R-024 | 3 |
+| Bug report | R-025 | 1 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## A. Foundations
@@ -145,3 +146,10 @@ MUST end each phase by telling the user the report path, the counts and the tren
 MUST put every violation group of a phase in the findings register table of section `.5` with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, write `Pending` in `Engineer Confirmation` and leave `Engineer`, `Date` and `Resolution` for the named designer, who replaces `Pending` with `Fix RTL`, `Fix lint setup`, `Waive` or `Need more info`; a decided row without the designer name or a `YYYY-MM-DD` date is invalid, and sign-off requires no `Pending` row in any phase.
 - Why: the handling options are proposals, and only a named and dated designer decision records which option was taken and by whom.
 - Check: `vlsit_lint_check.py check` reports a group missing from the register or a decided row without name or date, and `--require-confirmation` fails every `Pending` row at sign-off.
+
+## Bug report
+
+### R-025 Bug report of the step and overall bug report
+MUST record every finding that needs a change or an answer in `bug_report/vlsit_<ip>_lint_review.md` below the IP root before the run is declared complete, in the format of `reference/vlsit_bug_report_standard.md`, or state there that no bug was found, and then update `spec/VLSIT_<IP>_BUG_REPORT.md` with `vlsit_bug_report.py summary`.
+- Why: a bug that stays inside one report is missed when bugs are fixed and closed, and the overall report is the only place that shows the history of all steps.
+- Check: `vlsit_bug_report.py check` with `--source <review report>` and `vlsit_bug_report.py summary` print `RESULT: PASS`.

@@ -15,7 +15,7 @@ Read this file at step 5b and again at step 8b. It explains how to write each se
 `sim/docs/00_plan/dv_spec.md` from `templates/vlsit_dv_spec.md.tpl` so that a human verification
 engineer can review and approve it. Rules R-248, R-249, R-287 and R-290 to R-305 are the authority.
 It is the one narrative document of the environment (R-297); defects are written in the separate
-bug report `sim/docs/bug_report.md` (R-310 to R-312) and referred to here by bug ID.
+bug report `bug_report/vlsit_<ip>_verification.md` (R-310 to R-312) and referred to here by bug ID.
 A complete as-built example is [examples/vlsit_can_fd_dv_spec_example.md](examples/vlsit_can_fd_dv_spec_example.md)
 (CAN FD controller, version 0.1 of 2026-12-04); the section numbers of the example are given in
 brackets below.

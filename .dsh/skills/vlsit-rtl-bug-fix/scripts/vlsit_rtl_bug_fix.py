@@ -10,7 +10,7 @@
 
 Actions:
   check        report whether this machine is ready (read-only)
-  intake       read one bug table of bug_report.md and gate on the engineer decision
+  intake       read one bug table of a step bug report and gate on the engineer decision
   xref         list where each signal is declared, assigned, read and connected
   similar      search RTL for a regex outside comments, grouped by file
   sync         compare an RTL file with its copies by SHA-256
@@ -25,14 +25,14 @@ Exit codes: 0 success, 1 check failed or error (the reason is printed), 2 usage 
 Standard library only. Text files are read and written as UTF-8.
 
 Examples:
-  vlsit_rtl_bug_fix.py intake sim/docs/bug_report.md --bug BUG-002
+  vlsit_rtl_bug_fix.py intake bug_report/vlsit_demo_verification.md --bug BUG-002
   vlsit_rtl_bug_fix.py xref rtl --signal reg_sw_rst_pend --signal i_rst_n_sw
   vlsit_rtl_bug_fix.py similar rtl --pattern "ENUM_ST_REL"
   vlsit_rtl_bug_fix.py sync rtl/m_wr.sv sim/dut/m_wr.sv
   vlsit_rtl_bug_fix.py lint-diff lint_before.log lint_after.log
   vlsit_rtl_bug_fix.py runs add --ledger fix_runs.json --test TEST-010 --config CFG-BASE
       --seed 1 --rtl before --result FAIL --run-id r1
-  vlsit_rtl_bug_fix.py close-check sim/docs/bug_report.md --bug BUG-002 --ledger fix_runs.json
+  vlsit_rtl_bug_fix.py close-check bug_report/vlsit_demo_verification.md --bug BUG-002 --ledger fix_runs.json
 """
 import argparse
 import hashlib
@@ -44,7 +44,8 @@ from pathlib import Path
 
 MAX_TESTS = 5
 RTL_SUFFIXES = (".sv", ".v", ".svh", ".vh")
-DECISIONS = ("Pending", "Fix RTL", "Update document", "Ignore (waive)", "Need more info")
+DECISIONS = ("Pending", "Fix RTL", "Fix SDC", "Fix setup", "Update document", "Waive", "Need more info",
+             "Ignore (waive)")          # the last one is the older spelling of Waive
 REQUIRED = ("ID", "Title", "Testcase", "Seed", "Reproduction", "Symptom", "Expected",
             "Root-cause analysis", "Classification", "Proposed action",
             "Engineer Confirmation", "Status")

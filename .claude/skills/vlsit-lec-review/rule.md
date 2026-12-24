@@ -20,6 +20,7 @@ Keywords: MUST and MUST NOT admit no waiver. SHOULD is followed by default and m
 | F. FAIL analysis | R-024 .. R-028 | 5 |
 | G. Report | R-029 .. R-031 | 3 |
 | H. Tools and delivery | R-032 .. R-041 | 10 |
+| Bug report | R-042 | 1 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## A. Foundations
@@ -242,3 +243,10 @@ MUST analyse in depth at most the first ten findings of each group, aggregate th
 MUST put every finding of the report (each configuration risk `C-NN`, each traced fail `F-NN` and each entry of the `findings` list of `lec_data.json`) in one findings register table with the columns `ID`, `Severity`, `Title`, `Evidence`, `Proposed verdict`, `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`, write `Pending` in `Engineer Confirmation` and leave `Engineer`, `Date` and `Resolution` empty; only the named engineer replaces `Pending` with `Fix setup`, `Fix RTL`, `Waive` or `Need more info` and fills the name, the `YYYY-MM-DD` date and the resolution (commit, document revision or waiver ID). A decided row without the engineer name or an ISO date is invalid, and sign-off requires that no row is `Pending`.
 - Why: the verdict of the review is a proposal; the engineer who owns the design makes the decision, and the register records who decided what and when.
 - Check: `vlsit_review_report.py check` and `vlsit_lec_check.py` fail a finding missing from the register, a value outside the allowed set and a decided row without a name or a `YYYY-MM-DD` date; at sign-off `vlsit_review_report.py check --require-confirmation` and `vlsit_review_gate.py metrics --require-confirmation` fail every row still `Pending`.
+
+## Bug report
+
+### R-042 Bug report of the step and overall bug report
+MUST record every finding that needs a change or an answer in `bug_report/vlsit_<ip>_lec_review.md` below the IP root before the run is declared complete, in the format of `reference/vlsit_bug_report_standard.md`, or state there that no bug was found, and then update `spec/VLSIT_<IP>_BUG_REPORT.md` with `vlsit_bug_report.py summary`.
+- Why: a bug that stays inside one report is missed when bugs are fixed and closed, and the overall report is the only place that shows the history of all steps.
+- Check: `vlsit_bug_report.py check` with `--source <review report>` and `vlsit_bug_report.py summary` print `RESULT: PASS`.

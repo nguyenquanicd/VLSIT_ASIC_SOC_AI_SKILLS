@@ -158,9 +158,9 @@ def check(path, scan_path, stage_arg):
                 add("ERROR", "8.3 table lacks the `%s` column (RSC-221, RSC-222)" % col)
     if "8.9" in secs:
         body = secs["8.9"]
-        rows = [r for r in table_rows(body)[1:] if r and r[0].startswith("BUG-")]
+        rows = [r for r in table_rows(body)[1:] if r and r[0].startswith("PD-")]
         if not rows and "None found" not in body:
-            add("ERROR", "8.9 needs BUG-<NNN> rows or the sentence `None found.`")
+            add("ERROR", "8.9 needs PD-<NNN> rows or the sentence `None found.`")
         for r in rows:
             st = r[5] if len(r) > 5 else ""
             if st not in ("CONFIRMED", "REJECTED", "PENDING"):

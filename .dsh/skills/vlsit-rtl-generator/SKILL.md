@@ -168,7 +168,7 @@ When a check or assertion fails and the cause is unclear, give the designer the 
 
 Describe the testbench in one design verification specification, `<verification folder>/dv_spec.md`, from `reference/templates/vlsit_dv_spec.md.tpl` (R-105): scope and DUT boundary, the environment and testbench-structure diagrams in draw.io with SVG exports, every component with its function and its interface signals, the independent build flow with its own filelist and one command per configuration, the testcase structure and how to write a testcase (reusable tasks, replayable seed, self-checking), the assertion and checker architecture with hit counting, the scoreboard or reference model, the coverage strategy, the regression with the synthesis and metastability branches, and the traceability from requirement to testcase to check. Fold the test plan, the waveform comparison summary and the results into it; write "Not applicable" with the reason for a section a small testbench does not need. Check it with `vlsit_dv_spec_check.py --issue design` before the first run and `--issue as-built` after it.
 
-Record every defect and every R-026 analysis in one bug report, `<verification folder>/bug_report.md`, from `reference/templates/vlsit_bug_report.md.tpl` (R-106): one table per bug with reproduction, symptom, root cause at `file:line`, evidence, classification, proposed action and conclusion, and `Engineer Confirmation` = `Pending`. The designer decides `Fix RTL`, `Update document`, `Ignore (waive)` or `Need more info` and fills Engineer, Date and Resolution; make no change for a bug before that decision. Check it with `vlsit_bug_report_check.py`, and with `--require-confirmation` before declaring the delivery complete.
+Record every defect and every R-026 analysis in `bug_report/vlsit_<ip>_rtl_generation.md` below the IP root (R-106); [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md) holds the names, the fields and the commands: one table per bug with reproduction, symptom, root cause at `file:line`, evidence, classification, proposed action and conclusion, and `Engineer Confirmation` = `Pending`. The designer decides `Fix RTL`, `Update document`, `Waive` or `Need more info` and fills Engineer, Date and Resolution; make no change for a bug before that decision. Create it with `vlsit_bug_report.py init --step rtl_generation`, extend it with `add` and `sync`, and check it with `check`, and with `--require-confirmation` before declaring the delivery complete. Then run `vlsit_bug_report.py summary --step rtl_generation`, also when no bug was found, to update `spec/VLSIT_<IP>_BUG_REPORT.md`.
 
 ### 9. Verify against the rules and report
 
@@ -190,11 +190,11 @@ Read a file only when the step needs it.
 | [reference/vlsit_reuse_guide.md](reference/vlsit_reuse_guide.md) | Step 4c: how to judge a library candidate, the wording of the reuse question with its advantages, what to do after the answer |
 | [reference/vlsit_testbench_guide.md](reference/vlsit_testbench_guide.md) | Step 8b: source of checks, integrated testcase design and engineer review, coverage selection, assertions, failure analysis, waveform evidence, both branches of a crossing, the design verification specification and the bug report |
 | `reference/templates/vlsit_dv_spec.md.tpl` | Step 8b: writing the testbench's single design verification specification (R-105) |
-| `reference/templates/vlsit_bug_report.md.tpl` | Step 8b: starting the unified bug report with the Engineer Confirmation rows (R-106) |
 | `reference/rtl_example/m_moore_fsm_example.sv` | Step 5: example of a Moore FSM (current-state process, next-state process, state-only output process) |
 | `reference/rtl_example/m_mealy_fsm_example.sv` | Step 5: example of a Mealy FSM (outputs depend on the state and the inputs) |
 | `reference/rtl_example/m_cmd_pulse_example.sv` | Step 5: registers with a load in every build - command pulse with a per-clock default, optional counter, sticky status with its clear (R-100) |
 | [reference/vlsit_latch_examples.md](reference/vlsit_latch_examples.md) | Step 5, before the first `always_ff`: the forbidden forms that made a latch in delivered RTL and their correct forms (COM-07, R-100, R-101) |
+| [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md), `reference/templates/vlsit_bug_report.md.tpl` | Step 8b: folder, file names, bug fields, decisions and the overall report |
 
 When an example is added or changed, check it with `vlsit_rtl_check.py check reference/rtl_example` and lint it, and fix the example if it breaks a rule (R-021).
 
@@ -214,9 +214,9 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 | `scripts/vlsit_logic_depth.py` (`measure`, `parse`) | Step 6: synthesize to generic gates with yosys, measure the deepest combinational path and compare it with the section 13.1 target (R-104) |
 | `scripts/vlsit_sim_evidence.py` (`plan`, `check`, `cdc`) | Step 8b: list the waveform plan, check the waveform evidence folder and the logs of both simulation branches of a crossing |
 | `scripts/vlsit_dv_spec_check.py` | Step 8b: `--issue design` before the first run, `--issue as-built` after it; checks the structure and completeness of the testbench's `dv_spec.md` (R-105) |
-| `scripts/vlsit_bug_report_check.py` | Step 8b: checks the bug tables, the index and the engineer decisions of `bug_report.md`; `--require-confirmation` before delivery (R-106) |
-| `tests/vlsit_test_dv_spec_check.py`, `tests/vlsit_test_bug_report_check.py` | After changing either check script or its template |
+| `tests/vlsit_test_dv_spec_check.py`, `tests/vlsit_test_bug_report.py` | After changing either check script or its template |
 | `scripts/vlsit_approved_packages.txt` | Not run: the record of the third-party packages the user approved (openpyxl for `vlsit_csr_generate.py`); `vlsit_skillkit.py validate` reads it |
+| `scripts/vlsit_bug_report.py` | Step 8b: `init`, `add`, `sync`, `check` and `summary` of the bug reports |
 
 Exit codes: `vlsit_spec_gaps.py` 0 no BLOCK gap, 2 gaps; `vlsit_rtl_check.py` 0 pass, 1 errors, 2 bad input; `vlsit_lint_rtl.py` 0 pass, 1 lint errors, 2 bad input, 3 no lint tool; `vlsit_sim_evidence.py` 0 pass, 1 findings, 2 bad input; `vlsit_logic_depth.py` 0 within the target, 1 above, 2 bad input, 3 no yosys; `vlsit_csr_generate.py` 0 done, 1 findings, 2 generator or file not found, 3 openpyxl missing; `vlsit_reuse_scan.py` 0 done, 2 library or specification not found.
 

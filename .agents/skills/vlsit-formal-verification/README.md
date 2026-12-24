@@ -51,3 +51,9 @@
 ## Use / Cách dùng
 
 Claude Code: `/vlsit-formal-verification`; Codex: `$vlsit-formal-verification`; DeepSeek Harness: `/vlsit-formal-verification`; or describe the task naturally. / Claude Code: `/vlsit-formal-verification`; Codex: `$vlsit-formal-verification`; DeepSeek Harness: `/vlsit-formal-verification`; hoặc mô tả yêu cầu bằng ngôn ngữ tự nhiên.
+
+## Bug report / Báo cáo bug
+
+**EN** — The bugs of this step go to `bug_report/vlsit_<ip>_formal_verification.md` below the IP root, and `spec/VLSIT_<IP>_BUG_REPORT.md` lists the bugs of all steps with status, history and links. See [the standard](reference/vlsit_bug_report_standard.md).
+
+**VI** — Bug của bước này ghi vào `bug_report/vlsit_<ip>_formal_verification.md` dưới thư mục gốc của IP; `spec/VLSIT_<IP>_BUG_REPORT.md` tổng hợp bug của mọi bước kèm trạng thái, lịch sử và link. Xem [tài liệu chuẩn](reference/vlsit_bug_report_standard.md).

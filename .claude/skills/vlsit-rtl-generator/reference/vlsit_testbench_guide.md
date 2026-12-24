@@ -179,7 +179,7 @@ end
 
 ## 8. Report
 
-State which standards and which requirements the testbench was derived from, the number of assertions and the table of their hits, the functional traceability matrix, distinct integrated scenario count, per-check results, fault qualification and engineer review status, the seeds, the result of `vlsit_sim_evidence.py` for the waveform evidence and, for a crossing, the runs of both branches, the number of injected bugs caught, every failure with its bug ID and the engineer decision from `bug_report.md`, the results of `vlsit_dv_spec_check.py` and `vlsit_bug_report_check.py`, and what was not verified. When code coverage is requested, report its status, selected metric, measured baseline and final covered/coverable counts, target, DUT scope and exclusions, simulator/version, uncovered points, and whether the target was met. Use `not_requested`, `not_supported`, `baseline_only`, `target_met`, or `target_unmet` where applicable; distinguish code coverage from functional/requirement coverage and mutation score.
+State which standards and which requirements the testbench was derived from, the number of assertions and the table of their hits, the functional traceability matrix, distinct integrated scenario count, per-check results, fault qualification and engineer review status, the seeds, the result of `vlsit_sim_evidence.py` for the waveform evidence and, for a crossing, the runs of both branches, the number of injected bugs caught, every failure with its bug ID and the engineer decision from `bug_report/vlsit_<ip>_rtl_generation.md`, the results of `vlsit_dv_spec_check.py` and `vlsit_bug_report.py`, and what was not verified. When code coverage is requested, report its status, selected metric, measured baseline and final covered/coverable counts, target, DUT scope and exclusions, simulator/version, uncovered points, and whether the target was met. Use `not_requested`, `not_supported`, `baseline_only`, `target_met`, or `target_unmet` where applicable; distinguish code coverage from functional/requirement coverage and mutation score.
 
 ## 9. One design verification specification and one bug report (R-105, R-106)
 
@@ -197,9 +197,9 @@ The testbench is described in one file, `<verification folder>/dv_spec.md`, from
 | 6.4 Regression | The test list, seeds and the RTL, `VLSIT_SYNTHESIS` and metastability branches of section 7 |
 | 2.6 Traceability | Requirement to testcase to check ID to result, from the functional matrix of section 2 |
 
-Every defect goes to `<verification folder>/bug_report.md` from `templates/vlsit_bug_report.md.tpl`: one table per bug and an index row. The AI writes `Pending` in `Engineer Confirmation`; the designer chooses `Fix RTL`, `Update document`, `Ignore (waive)` or `Need more info` and fills Engineer, Date and Resolution. Check both files:
+Every defect goes to `bug_report/vlsit_<ip>_rtl_generation.md` below the IP root ([vlsit_bug_report_standard.md](vlsit_bug_report_standard.md)): one table per bug and an index row. The AI writes `Pending` in `Engineer Confirmation`; the designer chooses `Fix RTL`, `Update document`, `Waive` or `Need more info` and fills Engineer, Date and Resolution. Check both files:
 
 ```powershell
 <python> "<skill folder>/scripts/vlsit_dv_spec_check.py" <verification folder>/dv_spec.md --issue as-built
-<python> "<skill folder>/scripts/vlsit_bug_report_check.py" <verification folder>/bug_report.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" check <IP root>/bug_report/vlsit_<ip>_rtl_generation.md
 ```

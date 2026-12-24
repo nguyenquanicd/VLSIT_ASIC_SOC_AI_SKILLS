@@ -46,6 +46,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 10. Write the report (rules: R-027, R-028, R-005, R-036)
 - [ ] 11. Assemble the data file (rules: R-029, R-033)
 - [ ] 12. Verify, clean up and report (rules: R-030, R-031, R-036, R-033, R-032)
+- [ ] 13. Publish the bugs and update the overall report (rules: R-037)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -177,6 +178,20 @@ R-032), confirm the hashes and report: the inputs, the HAS gaps, the tree, the c
 the check result, the artefacts, the severity distribution, the inferred findings, what
 was not reviewed and every question open.
 
+### 13. Publish the bugs and update the overall report
+
+Publish every register row that needs a change or an answer as a bug and cite its ID in `Source ID` (R-037). Read [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md) for the folder, the names, the field mapping and the case where another step already recorded the bug. Ask for the IP root folder when it is not clear.
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_bug_report.py" init --root <IP root> --ip <ip> --step soc_review
+<python> "<skill folder>/scripts/vlsit_bug_report.py" add <IP root>/bug_report/vlsit_<ip>_soc_review.md --title "<title>"
+<python> "<skill folder>/scripts/vlsit_bug_report.py" sync <IP root>/bug_report/vlsit_<ip>_soc_review.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" check <IP root>/bug_report/vlsit_<ip>_soc_review.md --source <vlsit_soc_<YYYY-MM-DD>.md>
+<python> "<skill folder>/scripts/vlsit_bug_report.py" summary --root <IP root> --ip <ip> --step soc_review
+```
+
+Run `add` once per bug and fill its table before `sync`. When nothing was found, run `init`, `check` and `summary` only. Fix every `ERROR`, and give the user the links of both reports.
+
 ## Reference
 
 | File | Read it when |
@@ -184,6 +199,7 @@ was not reviewed and every question open.
 | [reference/vlsit_protocol_dictionary.md](reference/vlsit_protocol_dictionary.md) | Step 7: the role of each AXI, APB, AHB and TL-UL signal, and the fallback of rule R-021 |
 | [reference/vlsit_has_guide.md](reference/vlsit_has_guide.md) | Step 4 and 5: the sections of a HAS, the maps to extract and the figures to read |
 | [reference/vlsit_soc_report_template.md](reference/vlsit_soc_report_template.md) | Step 10: the nine sections and their tables |
+| [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md), `reference/templates/vlsit_bug_report.md.tpl` | Step 13: folder, file names, bug fields, decisions and the overall report |
 
 ## Scripts
 
@@ -197,5 +213,6 @@ was not reviewed and every question open.
 | `scripts/vlsit_soc_checks.py` | Step 8 and 9: `tie`, `pulse`, `limit` checks |
 | `scripts/vlsit_soc_check.py` | Step 12: report name, sections, findings, counts, artefacts, findings register |
 | `scripts/vlsit_review_report.py` | Optional shared helper: `build --review soc` creates the dated report, `check` verifies a finding's verdict and fix proposal |
+| `scripts/vlsit_bug_report.py` | Step 13: `init`, `add`, `sync`, `check` and `summary` of the bug reports |
 
 `tests/vlsit_test_soc_check.py` checks the findings register rules of `vlsit_soc_check.py` on a minimal report; run it after changing that script.

@@ -66,3 +66,9 @@ datapath `set_max_delay` coverage.
 
 **VI** — Chạy `vlsit_sdc_parse.py` và `vlsit_crosscheck_sdc.py` trên cầu APB bất đồng bộ: parser
 giải được biến Tcl và cross-check báo một cặp clock dựa vào phủ `set_max_delay` trên datapath.
+
+## Bug report / Báo cáo bug
+
+**EN** — The bugs of this step go to `bug_report/vlsit_<ip>_sdc_review.md` below the IP root, and `spec/VLSIT_<IP>_BUG_REPORT.md` lists the bugs of all steps with status, history and links. See [the standard](reference/vlsit_bug_report_standard.md).
+
+**VI** — Bug của bước này ghi vào `bug_report/vlsit_<ip>_sdc_review.md` dưới thư mục gốc của IP; `spec/VLSIT_<IP>_BUG_REPORT.md` tổng hợp bug của mọi bước kèm trạng thái, lịch sử và link. Xem [tài liệu chuẩn](reference/vlsit_bug_report_standard.md).

@@ -74,3 +74,9 @@ and `run_report.md`.
 
 **VI** — Chạy `scripts/vlsit_spec_inventory.py` trên đặc tả cầu APB4 sang TL-UL, rồi
 `vlsit_scorecard.py` và `vlsit_report_check.py` trên bản đánh giá đã điền.
+
+## Bug report / Báo cáo bug
+
+**EN** — The bugs of this step go to `bug_report/vlsit_<ip>_spec_review.md` below the IP root, and `spec/VLSIT_<IP>_BUG_REPORT.md` lists the bugs of all steps with status, history and links. See [the standard](reference/vlsit_bug_report_standard.md).
+
+**VI** — Bug của bước này ghi vào `bug_report/vlsit_<ip>_spec_review.md` dưới thư mục gốc của IP; `spec/VLSIT_<IP>_BUG_REPORT.md` tổng hợp bug của mọi bước kèm trạng thái, lịch sử và link. Xem [tài liệu chuẩn](reference/vlsit_bug_report_standard.md).

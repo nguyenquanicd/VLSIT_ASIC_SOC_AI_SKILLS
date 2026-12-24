@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document | `sim/docs/bug_report.md` |
+| Document | `bug_report/vlsit_demo_verification.md` |
 | Version | 0.2 |
 
 ## 1. Index

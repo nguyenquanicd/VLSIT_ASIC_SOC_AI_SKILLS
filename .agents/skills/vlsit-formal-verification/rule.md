@@ -10,13 +10,14 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | Section | Rules | Count |
 |---|---|---:|
 | General | R-001 .. R-002 | 2 |
-| Inputs and scope | R-003 .. R-006, R-038 | 5 |
+| Inputs and scope | R-003 .. R-038 | 5 |
 | Specification review | R-035 .. R-037 | 3 |
 | Industry standards | R-007 .. R-011 | 5 |
-| Test plan | R-012 .. R-016, R-043 | 6 |
-| Writing the SVA | R-017 .. R-027, R-040, R-042, R-046 .. R-047, R-049 .. R-050 | 17 |
-| Approval and execution | R-028 .. R-033, R-039, R-041, R-044 .. R-045, R-048 | 11 |
+| Test plan | R-012 .. R-043 | 6 |
+| Writing the SVA | R-017 .. R-050 | 17 |
+| Approval and execution | R-028 .. R-041 | 11 |
 | Language and terms | R-034 | 1 |
+| Bug report | R-051 | 1 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## General
@@ -284,3 +285,10 @@ MUST confine fault injection, which measures the strength of the properties, to 
 MUST write the plan, the SVA comments and the report in English, reply to the user in the language they use, and expand every domain abbreviation at its first use with a scoped glossary.
 - Why: the artifacts are reused by readers of one language, and an unexpanded abbreviation can mean several things.
 - Check: manual - read the first occurrence of each abbreviation and the glossary `reference/vlsit_glossary.md`.
+
+## Bug report
+
+### R-051 Bug report of the step and overall bug report
+MUST record every bug the run found in `bug_report/vlsit_<ip>_formal_verification.md` below the IP root before the run is declared complete, in the format of `reference/vlsit_bug_report_standard.md`, or state there that no bug was found, and then update `spec/VLSIT_<IP>_BUG_REPORT.md` with `vlsit_bug_report.py summary`.
+- Why: a bug that stays inside one report is missed when bugs are fixed and closed, and the overall report is the only place that shows the history of all steps.
+- Check: `vlsit_bug_report.py check` and `vlsit_bug_report.py summary` print `RESULT: PASS`.

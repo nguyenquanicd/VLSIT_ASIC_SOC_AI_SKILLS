@@ -14,7 +14,7 @@
 ## Inputs and outputs / Đầu vào và đầu ra
 
 - **Required / Bắt buộc:** the bug report and the bug ID, the RTL folder, the simulation and lint commands (from the bug's Reproduction field, the project README or the user). / Bug report và mã bug, thư mục RTL, lệnh mô phỏng và lint (lấy từ mục Reproduction, README dự án hoặc do user cung cấp).
-- **Output / Đầu ra:** fixed RTL and synchronized copies, updated specification, README and bug report, and `<bug report folder>/bug_fix/<BUG-ID>/` with `fix_plan.md`, `runs.json` and the tool outputs. / RTL đã sửa và các bản sao đồng bộ, spec, README và bug report đã cập nhật, và thư mục làm việc chứa kế hoạch sửa, ledger và kết quả các lệnh.
+- **Output / Đầu ra:** fixed RTL and synchronized copies, updated specification, README and bug report, and `<IP root>/bug_fix/<BUG-ID>/` with `fix_plan.md`, `runs.json` and the tool outputs. / RTL đã sửa và các bản sao đồng bộ, spec, README và bug report đã cập nhật, và thư mục làm việc chứa kế hoạch sửa, ledger và kết quả các lệnh.
 
 ## Scripts / Script
 
@@ -34,4 +34,10 @@ Self-test / Tự kiểm tra: `python scripts/vlsit_test_rtl_bug_fix.py`.
 
 ## Invoke / Cách gọi
 
-Ask in plain words, for example "fix BUG-002 in sim/docs/bug_report.md", or call the skill by its name `vlsit-rtl-bug-fix` with the tool's skill command. / Yêu cầu bằng lời, ví dụ "sửa BUG-002 trong sim/docs/bug_report.md", hoặc gọi skill theo tên `vlsit-rtl-bug-fix` bằng lệnh gọi skill của tool.
+Ask in plain words, for example "fix BUG-002 in bug_report/vlsit_demo_verification.md", or call the skill by its name `vlsit-rtl-bug-fix` with the tool's skill command. / Yêu cầu bằng lời, ví dụ "sửa BUG-002 trong bug_report/vlsit_demo_verification.md", hoặc gọi skill theo tên `vlsit-rtl-bug-fix` bằng lệnh gọi skill của tool.
+
+## Bug report / Báo cáo bug
+
+**EN** — The bugs of this step go to `bug_report/vlsit_<ip>_bug_fix.md` below the IP root, and `spec/VLSIT_<IP>_BUG_REPORT.md` lists the bugs of all steps with status, history and links. See [the standard](reference/vlsit_bug_report_standard.md).
+
+**VI** — Bug của bước này ghi vào `bug_report/vlsit_<ip>_bug_fix.md` dưới thư mục gốc của IP; `spec/VLSIT_<IP>_BUG_REPORT.md` tổng hợp bug của mọi bước kèm trạng thái, lịch sử và link. Xem [tài liệu chuẩn](reference/vlsit_bug_report_standard.md).

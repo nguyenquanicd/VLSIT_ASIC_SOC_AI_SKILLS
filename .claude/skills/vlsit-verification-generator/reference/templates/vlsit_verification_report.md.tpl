@@ -215,11 +215,11 @@ When no force is used, write "None: no internal design signal is forced in any t
 
 ## 11. Bugs and fixes
 
-The analysis of every bug is in `sim/docs/bug_report.md` (R-310, R-311); this section copies its index and does not repeat the analysis.
+The analysis of every bug is in `bug_report/vlsit_<ip>_verification.md` (R-310, R-311); this section copies its index and does not repeat the analysis.
 
 | Bug ID | Requirement or test | Classification | Proposed action | Engineer Confirmation | Engineer | Date | Resolution | Status |
 |---|---|---|---|---|---|---|---|---|
-| BUG-001 | <REQ-... or t_...> | <RTL defect / Specification defect / ...> | <Fix RTL / Update document / Ignore (waive) / Need more info> | <Pending, or the engineer decision> | <name or empty> | <YYYY-MM-DD or empty> | <commit, revision or waiver ID> | <Open / Fixed - awaiting regression / Closed> |
+| BUG-001 | <REQ-... or t_...> | <RTL defect / Specification defect / ...> | <Fix RTL / Update document / Waive / Need more info> | <Pending, or the engineer decision> | <name or empty> | <YYYY-MM-DD or empty> | <commit, revision or waiver ID> | <Open / Fixed - awaiting regression / Closed> |
 
 A bug closed without a test that reproduces it and proves the fix stays open in this report. A bug whose Engineer Confirmation is still `Pending` blocks sign-off (R-312).
 

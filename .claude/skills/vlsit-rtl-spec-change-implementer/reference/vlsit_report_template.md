@@ -129,7 +129,7 @@ Policy values: `unchanged`, `added-free`, `approved-change`. When the change tou
 ### 8.9 Pre-existing defects
 | ID | RTL evidence | Observed behavior | Required behavior | Evidence | Status | Decision date |
 |---|---|---|---|---|---|---|
-| BUG-001 | `<file>:<line>` | <...> | <...> | <...> | CONFIRMED / REJECTED / PENDING | YYYY-MM-DD |
+| PD-001 | `<file>:<line>` | <...> | <...> | <...> | CONFIRMED / REJECTED / PENDING | YYYY-MM-DD |
 
 When none was found: None found.
 

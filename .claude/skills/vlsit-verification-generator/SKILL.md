@@ -33,7 +33,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 5b. Write the design verification specification (rules: see step 5b)
 - [ ] 6. Produce the level artifacts (rules: R-248, R-287, R-241, R-254, R-256, R-286, R-281, R-282)
 - [ ] 7. Assemble the evidence bundle (rules: R-283)
-- [ ] 8. Run and close measured obligations (rules: R-243, R-278, R-283, R-282, R-208, R-205)
+- [ ] 8. Run and close measured obligations (rules: R-243, R-278, R-283, R-282, R-205 to R-208, R-205)
 - [ ] 8b. Issue the as-built design verification specification (rules: R-295)
 - [ ] 8c. Record every defect in the unified bug report (rules: R-310, R-311, R-312)
 - [ ] 9. Verify against the rules and report (rules: R-259, R-244, R-284, R-285, R-272 to R-280)
@@ -159,17 +159,21 @@ Ask the verification engineer to review it with the approver checklist and recor
 
 ### 8c. Record every defect in the unified bug report
 
-Copy `reference/templates/vlsit_bug_report.md.tpl` to `sim/docs/bug_report.md` at the first defect and keep it as the only list of defects of the IP, whatever found them: a test, a checker, a review or a tool run at any level (R-310). Write one table per bug and one index row. Analyse each bug before proposing an action (R-311): reproduction with test, seed, configuration, command and the first failing `log:line`; expected behaviour with its specification or standard reference; root cause traced to `file:line`; evidence with the waveform window, probe or assertion output; classification and confidence; proposed action with the test that will fail before and pass after; and a short conclusion. Write `Pending` in `Engineer Confirmation` and leave Engineer, Date and Resolution empty: only the named engineer decides `Fix RTL`, `Update document`, `Ignore (waive)` or `Need more info`, and a bug closes only with its resolution (R-312). The design verification specification (section 10.2) and the verification report refer to the bug IDs and do not repeat the analysis.
+Create `bug_report/vlsit_<ip>_verification.md` below the IP root with `init` and record in it every defect of the verification, whatever found it: a test, a checker, a review or a tool run at any level (R-310). Read [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md) for the names, the fields and a defect that another step already recorded. Write one table per bug and one index row. Analyse each bug before proposing an action (R-311): reproduction with test, seed, configuration, command and the first failing `log:line`; expected behaviour with its specification or standard reference; root cause traced to `file:line`; evidence with the waveform window, probe or assertion output; classification and confidence; proposed action with the test that will fail before and pass after; and a short conclusion. Write `Pending` in `Engineer Confirmation` and leave Engineer, Date and Resolution empty: only the named engineer decides `Fix RTL`, `Update document`, `Waive` or `Need more info`, and a bug closes only with its resolution (R-312). The design verification specification (section 10.2) and the verification report refer to the bug IDs and do not repeat the analysis.
 
 ```powershell
-<python> "<skill folder>/scripts/vlsit_bug_report_check.py" sim/docs/bug_report.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" init --root <IP root> --ip <ip> --step verification
+<python> "<skill folder>/scripts/vlsit_bug_report.py" add <IP root>/bug_report/vlsit_<ip>_verification.md --title "<title>"
+<python> "<skill folder>/scripts/vlsit_bug_report.py" sync <IP root>/bug_report/vlsit_<ip>_verification.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" check <IP root>/bug_report/vlsit_<ip>_verification.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" summary --root <IP root> --ip <ip> --step verification
 ```
 
-Fix every `ERROR`. Present the Pending bugs to the engineer as a decision list; at sign-off run the check again with `--require-confirmation`, which fails while any bug is still Pending.
+Run `add` once per bug and fill its table before `sync`. Run `summary` at the end of every run, also when no bug was found: it updates `spec/VLSIT_<IP>_BUG_REPORT.md`. Fix every `ERROR`. Present the Pending bugs to the engineer as a decision list; at sign-off run the check again with `--require-confirmation`, which fails while any bug is still Pending.
 
 ### 9. Verify against the rules and report
 
-Check the result against every applicable rule ID. Run the checks that name a script, and inspect the rest by hand. Write one report, `sim/docs/verification_report.md`, from `reference/templates/vlsit_verification_report.md.tpl` (R-259). It opens with a summary table and contains the rule-ID table, test purpose/quality/priority/checkpoint/checker evidence and every non-passing cause; the ten-test (or all-tests) waveform index; a per-test hardware-engineer review ledger with source/waveform hashes; failure analysis; coverage summary and a link to `coverage/coverage_report.md`; a related-files table with each file’s purpose; mutation, waivers, protocol deviations, VIP changes, force report, the bug index taken from `bug_report.md` with each engineer decision, AI provenance, strategy records, false-PASS integrity incidents and residual risk. Every test-result and failure-analysis row has review columns filled by an engineer or by an independent AI agent named with its model version (R-244); an AI review is advisory. R-284 specifically requires a named hardware verification engineer to inspect every testcase source/result and every waveform artifact produced for the campaign; an open or pending review blocks human-approved sign-off. Every exception has a reason. If an engineer identifies a false PASS or fabricated evidence, follow R-285: retract affected claims, stop closure and report the integrity issue plainly. Say what was not checked and what residual risk remains. Never report a human review or gate as approved unless the named human actually approved it.
+Check the result against every applicable rule ID. Run the checks that name a script, and inspect the rest by hand. Write one report, `sim/docs/verification_report.md`, from `reference/templates/vlsit_verification_report.md.tpl` (R-259). It opens with a summary table and contains the rule-ID table, test purpose/quality/priority/checkpoint/checker evidence and every non-passing cause; the ten-test (or all-tests) waveform index; a per-test hardware-engineer review ledger with source/waveform hashes; failure analysis; coverage summary and a link to `coverage/coverage_report.md`; a related-files table with each file’s purpose; mutation, waivers, protocol deviations, VIP changes, force report, the bug index taken from `bug_report/vlsit_<ip>_verification.md` with each engineer decision, AI provenance, strategy records, false-PASS integrity incidents and residual risk. Every test-result and failure-analysis row has review columns filled by an engineer or by an independent AI agent named with its model version (R-244); an AI review is advisory. R-284 specifically requires a named hardware verification engineer to inspect every testcase source/result and every waveform artifact produced for the campaign; an open or pending review blocks human-approved sign-off. Every exception has a reason. If an engineer identifies a false PASS or fabricated evidence, follow R-285: retract affected claims, stop closure and report the integrity issue plainly. Say what was not checked and what residual risk remains. Never report a human review or gate as approved unless the named human actually approved it.
 
 Before handoff, seal and check the retained workspace, verify generator inputs/outputs and the testcase-to-requirement/scenario trace, complete sim/README.md and the report retention table, and use execute/replay for actual subprocess execution and comparison in a fresh directory when tools are available. Handwritten cold_replay=pass is rejected; replay receipts must bind the reviewed case scope to the retained baseline and original execution. Preserve every environment/testbench source and failed/passing run. Report package integrity, actual simulation, resource use, closure and cold-replay outcomes separately; unavailable replay or resource measurements remain not_run/not_measured with a reason (R-272 to R-280).
 
@@ -184,7 +188,6 @@ Read a file only when the step needs it.
 | [reference/vlsit_dv_spec_guide.md](reference/vlsit_dv_spec_guide.md) | Steps 5b and 8b: how to write each section of the design verification specification for human review, the evidence rule and the approver checklist |
 | [reference/examples/vlsit_can_fd_dv_spec_example.md](reference/examples/vlsit_can_fd_dv_spec_example.md) | Steps 5b and 8b: a complete as-built design verification specification (CAN FD controller) showing the expected depth |
 | `reference/templates/vlsit_dv_spec.md.tpl` | Step 5b: writing the design verification specification - environment options and the user's choice, block diagram, interfaces and signals, build flow, methodology, coverage strategy, regression branches, reuse design, how to write a testcase, assertions and checkers, scoreboard and traceability |
-| `reference/templates/vlsit_bug_report.md.tpl` | Step 8c: starting the unified bug report with one table per bug and the Engineer Confirmation rows |
 | [reference/vlsit_sim_workspace.md](reference/vlsit_sim_workspace.md) | Standalone simulation structure, RAM/disk budgets, waveform capture, retained inputs, exact commands/environment and replay handoff |
 | [reference/vlsit_large_ip_verification.md](reference/vlsit_large_ip_verification.md) | Large IP/no-VIP workflow, C/C++/Python models and efficient scenario selection |
 | [reference/vlsit_closure_contract.md](reference/vlsit_closure_contract.md) | Normalized results, contract schemas, integrity limits and closure checks |
@@ -206,6 +209,7 @@ Read a file only when the step needs it.
 | `reference/templates/vlsit_evidence_manifest.json.tpl` | Writing or reviewing an evidence manifest |
 | `reference/templates/vlsit_ai_provenance.json.tpl` | Writing or reviewing an AI provenance record |
 | `reference/templates/` (`vlsit_closure_*`, `vlsit_model_*`, `vlsit_qualification*`, `vlsit_run_receipt`, `vlsit_scope_matrix`, `vlsit_waiver_record`, `vlsit_resource_*`, `vlsit_sim_*`, `vlsit_build_manifest`) | Step 8 and step 4b: starting the closure, model, receipt, waiver and simulation-workspace files described in `reference/vlsit_closure_contract.md` and `reference/vlsit_sim_workspace.md` |
+| [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md), `reference/templates/vlsit_bug_report.md.tpl` | Step 8c: folder, file names, bug fields, decisions and the overall report |
 
 ## Scripts
 
@@ -223,8 +227,8 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 | `scripts/vlsit_verify_evidence.py` | `manifest` to create a run manifest; `hash` to hash an artifact; `check` before a gate |
 | `scripts/vlsit_dv_spec_check.py` | Steps 5b and 8b: `--issue design` before gate G1, `--issue as-built` after a regression; checks the structure and completeness of `dv_spec.md` (R-248, R-249, R-290 to R-305) |
 | `tests/vlsit_test_dv_spec_check.py` | After changing `vlsit_dv_spec_check.py` or the DV specification template |
-| `scripts/vlsit_bug_report_check.py` | Step 8c and before every report: checks the bug tables, the analysis fields, the index and the engineer decisions (R-310 to R-312); `--require-confirmation` at sign-off |
-| `tests/vlsit_test_bug_report_check.py` | After changing `vlsit_bug_report_check.py` or the bug report template |
+| `tests/vlsit_test_bug_report.py` | After changing `vlsit_bug_report.py` or the bug report template |
+| `scripts/vlsit_bug_report.py` | Step 8c: `init`, `add`, `sync`, `check` and `summary` of the bug reports |
 
 Plan/evidence/package checks exit 0 for their own validation success, 1 for unmet checks and 2 for invalid input. Closure additionally uses exit 3 for conditional closure by default. Read each result label: none of these codes alone grants human sign-off.
 
@@ -237,7 +241,6 @@ sim/
   README.md                  detailed bilingual setup/run/replay guide
   docs/00_plan/              requirements, vplan, contracts and approvals
   docs/verification_report.md
-  docs/bug_report.md         the only list of defects, one table per bug with the engineer decision
   env/                      BFMs/monitors/checkers, variables, tool settings and filelists
   tb/                       top-level harness and component/block/system integration
   models/                   retained C/C++/Python model code and build settings

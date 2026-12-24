@@ -60,6 +60,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 9. Propose the patch (rules: R-016)
 - [ ] 10. Score (rules: R-019)
 - [ ] 11. Write the report and check it (rules: R-020, F-001, R-021, R-029)
+- [ ] 11b. Publish the bugs and update the overall report (rules: R-030)
 - [ ] 12. Verify against the rules and report (rules: see step 12)
 <!-- VLSIT_CHECKLIST_END -->
 
@@ -177,6 +178,20 @@ It also fails a finding missing from the findings register (section 1.2 of the t
 register value outside `Pending`, `Fix SDC`, `Fix RTL`, `Waive` and `Need more info`, and a decided
 row without the engineer name or a `YYYY-MM-DD` date (R-029). Re-run until `RESULT: PASS`.
 
+### 11b. Publish the bugs and update the overall report
+
+Publish every register row that needs a change or an answer as a bug and cite its ID in `Source ID` (R-030). Read [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md) for the folder, the names, the field mapping and the case where another step already recorded the bug. Ask for the IP root folder when it is not clear.
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_bug_report.py" init --root <IP root> --ip <ip> --step sdc_review
+<python> "<skill folder>/scripts/vlsit_bug_report.py" add <IP root>/bug_report/vlsit_<ip>_sdc_review.md --title "<title>"
+<python> "<skill folder>/scripts/vlsit_bug_report.py" sync <IP root>/bug_report/vlsit_<ip>_sdc_review.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" check <IP root>/bug_report/vlsit_<ip>_sdc_review.md --source <vlsit_sdc_<YYYY-MM-DD>.md>
+<python> "<skill folder>/scripts/vlsit_bug_report.py" summary --root <IP root> --ip <ip> --step sdc_review
+```
+
+Run `add` once per bug and fill its table before `sync`. When nothing was found, run `init`, `check` and `summary` only. Fix every `ERROR`, and give the user the links of both reports.
+
 ### 12. Verify against the rules and report
 
 Check every rule ID of [rule.md](rule.md): R-007, R-009, R-011 and R-012 through the cross-check,
@@ -197,6 +212,7 @@ the engineer must decide before sign-off), and what could not be analysed.
 | [`scripts/vlsit_sta_report_scan.py`](scripts/vlsit_sta_report_scan.py) | Step 8: violations, warnings and errors of a timing report |
 | [`scripts/vlsit_scorecard.py`](scripts/vlsit_scorecard.py) | Step 10: the weighted score and verdict |
 | [`scripts/vlsit_report_check.py`](scripts/vlsit_report_check.py) | Step 11 and after any edit of the report |
+| `scripts/vlsit_bug_report.py` | Step 11b: `init`, `add`, `sync`, `check` and `summary` of the bug reports |
 
 ## Reference
 
@@ -208,6 +224,7 @@ the engineer must decide before sign-off), and what could not be analysed.
 | [reference/vlsit_standards_catalog.md](reference/vlsit_standards_catalog.md) | Step 6: the protocol clause behind a clock or reset rule |
 | [reference/vlsit_scorecard_schema.md](reference/vlsit_scorecard_schema.md) | Step 10: areas, weights, score meaning and verdict |
 | [reference/vlsit_report_template.md](reference/vlsit_report_template.md) | Step 11: the bilingual report, the constraint matrix and the fix-owner table |
+| [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md), `reference/templates/vlsit_bug_report.md.tpl` | Step 11b: folder, file names, bug fields, decisions and the overall report |
 
 ## Environment
 

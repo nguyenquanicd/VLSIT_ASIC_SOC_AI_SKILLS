@@ -35,6 +35,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 8. Implement the minimal change (rules: RSC-002, RSC-040..048, RSC-130..135, RSC-044, RSC-135, RSC-134)
 - [ ] 9. Verify (rules: RSC-230..233, RSC-050)
 - [ ] 10. Complete the report, improve and audit (rules: RSC-051, RSC-060..063, RSC-090..097)
+- [ ] 11. Publish the bugs and update the overall report (rules: RSC-234)
 <!-- VLSIT_CHECKLIST_END -->
 
 ## Workflow
@@ -79,7 +80,7 @@ Create `rtl_ip_report.md` from [reference/vlsit_report_template.md](reference/vl
 
 ### 6. Modification analysis, section 8 (RSC-220..222, RSC-032, RSC-120, RSC-130..134)
 
-Write section 8 in the same file: the requirement, its mapping to the RTL, at most three ranked strategies with their software-flow impact and new-module need, the affected files, the style profile, the minimal-change rationale with the code deliberately left unchanged, the CSR delta, the software-sequence delta, the pre-existing defects (`BUG-<NNN>`, reported and never fixed silently), the test plan (`basic` and `feature` tests), and the change budget. Prefer a strategy that keeps the software sequence unchanged. Add a module only when nothing else fits, with the reason in 8.11.
+Write section 8 in the same file: the requirement, its mapping to the RTL, at most three ranked strategies with their software-flow impact and new-module need, the affected files, the style profile, the minimal-change rationale with the code deliberately left unchanged, the CSR delta, the software-sequence delta, the pre-existing defects (`PD-<NNN>`, reported and never fixed silently), the test plan (`basic` and `feature` tests), and the change budget. Prefer a strategy that keeps the software sequence unchanged. Add a module only when nothing else fits, with the reason in 8.11.
 
 ### 7. Approval gate (RSC-034..037)
 
@@ -111,6 +112,20 @@ A `basic` test must pass on both RTL trees and a `feature` test must fail on the
 ### 10. Complete the report, improve and audit (RSC-051, RSC-060..063, RSC-090..097)
 
 Add section 9 (traceability, changed files, change percentage with its counts, lint and test results, remaining risks, completion status), set `Status: Implemented`, and run the check with `--stage implemented`. Add or fix scripts and references, log the change in [reference/vlsit_improvement_log.md](reference/vlsit_improvement_log.md), and propose rule changes to the user. Before delivery, check every applicable RSC rule ID against evidence and mark PASS, FAIL, NOT RUN or NOT APPLICABLE. Do not claim completion while an unmet MUST is unresolved.
+
+### 11. Publish the bugs and update the overall report (RSC-234)
+
+Record every `CONFIRMED` defect of section 8.9 as a bug, with `rtl_ip_report.md#PD-<NNN>` in `Source ID` (RSC-234). Read [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md) for the folder, the names, the field mapping and the case where another step already recorded the bug. Ask for the IP root folder when it is not clear.
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_bug_report.py" init --root <IP root> --ip <ip> --step rtl_change
+<python> "<skill folder>/scripts/vlsit_bug_report.py" add <IP root>/bug_report/vlsit_<ip>_rtl_change.md --title "<title>"
+<python> "<skill folder>/scripts/vlsit_bug_report.py" sync <IP root>/bug_report/vlsit_<ip>_rtl_change.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" check <IP root>/bug_report/vlsit_<ip>_rtl_change.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" summary --root <IP root> --ip <ip> --step rtl_change
+```
+
+Run `add` once per bug and fill its table before `sync`. When nothing was found, run `init`, `check` and `summary` only. Fix every `ERROR`, and give the user the links of both reports.
 
 ## Outputs
 
@@ -145,6 +160,7 @@ Add section 9 (traceability, changed files, change percentage with its counts, l
 | `scripts/vlsit_csr_info.py` | Step 8: `diff` of the register map against the baseline (`info` and `check` only when the user asks for the INFO file) |
 | `scripts/vlsit_analyze_excel.py` | Whenever an Excel or CSV file is an input (RSC-097) |
 | `tests/vlsit_test_ip_tools.py`, `tests/vlsit_test_change_tools.py` | After changing a script: `<python> -m unittest discover -s tests -p "vlsit_test*.py" -v` |
+| `scripts/vlsit_bug_report.py` | Step 11: `init`, `add`, `sync`, `check` and `summary` of the bug reports |
 
 ## Reference
 
@@ -155,6 +171,7 @@ Add section 9 (traceability, changed files, change percentage with its counts, l
 | [reference/vlsit_csr_change_policy.md](reference/vlsit_csr_change_policy.md) | Steps 3 and 8: baseline map, free addresses, reserved fields, version register, workbook |
 | [reference/vlsit_glossary.md](reference/vlsit_glossary.md) | Before the first run: abbreviations and context |
 | [reference/vlsit_improvement_log.md](reference/vlsit_improvement_log.md) | Step 10: where each improvement is logged |
+| [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md), `reference/templates/vlsit_bug_report.md.tpl` | Step 11: folder, file names, bug fields, decisions and the overall report |
 
 ## Environment
 

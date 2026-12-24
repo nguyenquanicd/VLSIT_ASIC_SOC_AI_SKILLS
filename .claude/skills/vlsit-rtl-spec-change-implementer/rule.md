@@ -26,7 +26,7 @@ Precedence: this `rule.md` overrides `SKILL.md`, and `SKILL.md` overrides the re
 | I. Validation and report | RSC-050 .. RSC-063 | 6 |
 | K. Analysis and report | RSC-200 .. RSC-206 | 7 |
 | L. Modification method | RSC-220 .. RSC-222 | 3 |
-| M. Verification of the change | RSC-230 .. RSC-233 | 4 |
+| M. Verification of the change | RSC-230 .. RSC-234 | 5 |
 | N. Self-improvement | RSC-090 .. RSC-097 | 8 |
 <!-- VLSIT_RULE_MAP_END -->
 
@@ -57,7 +57,7 @@ Precedence: this `rule.md` overrides `SKILL.md`, and `SKILL.md` overrides the re
 
 A pre-existing defect is reported, never fixed silently. The user confirms each one before it enters the plan.
 
-- RSC-120 (MUST): Record every suspected pre-existing defect in section 8.9 of the report as `BUG-<NNN>` with the RTL `file:line`, the observed behavior, the required behavior, the evidence, and a status of `CONFIRMED`, `REJECTED` or `PENDING` before the implementation plan is presented.
+- RSC-120 (MUST): Record every suspected pre-existing defect in section 8.9 of the report as `PD-<NNN>` with the RTL `file:line`, the observed behavior, the required behavior, the evidence, and a status of `CONFIRMED`, `REJECTED` or `PENDING` before the implementation plan is presented.
 - RSC-121 (MUST): Ask the user to confirm or reject every reported defect in the approval gate message of RSC-034 and record the decision date and the user's reason for a rejection; no defect changes the plan or the RTL before that decision.
 - RSC-123 (MUST NOT): Correct, mask or hide a pre-existing defect inside an approved feature change; a confirmed defect becomes its own corrective item in the plan with its own approval and its own tests, and a rejected defect stays in section 8.9 with the user's reason.
 
@@ -127,6 +127,7 @@ The tests prove that the modification does what was approved and that nothing el
 - RSC-231 (MUST): Write the tests listed in section 8.10 and approved at the gate, in a verification directory outside the RTL tree: `feature` tests for the new behavior, and `basic` tests for the reset values, the default register reads and writes (when registers exist) and the existing functions that the change could affect. Do not write a test of unrelated behavior.
 - RSC-232 (MUST): Derive every expected value from the approved requirement, the specification or the observed baseline behavior; never from the output of the modified RTL. Each testbench prints `TB_RESULT: PASS <name>` or `TB_RESULT: FAIL <name>` for every check.
 - RSC-233 (MUST): Run every test on the baseline and on the modified RTL with `scripts/vlsit_ip_verify.py matrix`: a `basic` test must pass on both, and a `feature` test must fail on the baseline and pass on the modified RTL. An unmet expectation is reported as a finding; do not edit the expected value or extend the RTL change without returning to the gate.
+- RSC-234 (MUST): Before the task is declared complete, record every `CONFIRMED` defect of section 8.9, and every defect the tests found, in `bug_report/vlsit_<ip>_rtl_change.md` below the IP root in the format of `reference/vlsit_bug_report_standard.md`, or state there that no bug was found, and update `spec/VLSIT_<IP>_BUG_REPORT.md` with `scripts/vlsit_bug_report.py summary`. These two bug reports are the exception to the single document of RSC-200.
 
 ## N. Self-improvement
 

@@ -75,7 +75,7 @@ class BugFixTest(unittest.TestCase):
 
     def test_sync(self):
         copy = self.tmp / "copy.sv"
-        copy.write_bytes(self.rtl.read_bytes().replace(b"\n", b"\r\n"))
+        copy.write_bytes(self.rtl.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
         self.assertEqual(run("sync", self.rtl, copy)[0], 0)
         copy.write_text("module changed; endmodule\n", encoding="utf-8")
         code, out = run("sync", self.rtl, copy, self.tmp / "missing.sv")

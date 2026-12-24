@@ -14,7 +14,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | Analysis | R-005 .. R-008 | 4 |
 | Change | R-009 .. R-011 | 3 |
 | Verification | R-012 .. R-014 | 3 |
-| Closing | R-015 .. R-017 | 3 |
+| Closing | R-015 .. R-018 | 4 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## General
@@ -113,3 +113,8 @@ MUST ask the user before committing, because unrelated local work may be present
 MUST mark a bug Closed only when `close-check` passes: decision `Fix RTL`, a commit hash in the Resolution, the run IDs of a ledger pair in the Resolution or Evidence, and the same Status in the index and the bug table.
 - Why: the closing rules make a closed bug reproducible and traceable to the change that fixed it.
 - Check: `close-check` returns 0.
+
+### R-018 Overall bug report after the fix
+MUST record a new bug of the similar-bug sweep in `bug_report/vlsit_<ip>_bug_fix.md` in the format of `reference/vlsit_bug_report_standard.md`, keep the fixed bug in the step report that holds it, and update `spec/VLSIT_<IP>_BUG_REPORT.md` with `vlsit_bug_report.py summary --step bug_fix` after every change of a bug.
+- Why: the overall report shows which bugs are fixed and closed, and it is wrong as soon as a fix is recorded only in one step report.
+- Check: `vlsit_bug_report.py summary` prints `RESULT: PASS`, and its history has the status change of the bug.

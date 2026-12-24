@@ -29,11 +29,12 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 5. Review the specification in depth (rules: R-035, R-036, R-004, R-037)
 - [ ] 6. Standards and compliance (rules: R-007, R-008, R-011, R-009, R-010)
 - [ ] 7. Write the test plan and the SVA (rules: see step 7)
-- [ ] 8. Check the plan, the SVA and the inventory, and compile the SVA (rules: R-023, R-013, R-040, R-043, R-046, R-049)
-- [ ] 9. Load the project and get the plan approved (rules: R-027, R-048, R-028)
-- [ ] 10. Run the tool (rules: R-029, R-028, R-044, R-032, R-020)
-- [ ] 11. Report the result (rules: R-031, R-030, R-039, R-045)
-- [ ] 12. Measure the strength of the properties, when the user wants it (rules: R-041, R-028)
+- [ ] 8. Check the plan, the SVA and the inventory (rules: R-040, R-023, R-013, R-046, R-032, R-029)
+- [ ] 9. Load the project and get the plan approved (rules: R-027, R-048, R-028, R-046)
+- [ ] 10. Run the tool (rules: R-029, R-028, R-044, R-030, R-032, R-020)
+- [ ] 11. Report the result (rules: R-031, R-030, R-039, R-043, R-045)
+- [ ] 12. Measure the strength of the properties (rules: R-041, R-028)
+- [ ] 12b. Publish the bugs and update the overall report (rules: R-051)
 - [ ] 13. Verify against the rules
 <!-- VLSIT_CHECKLIST_END -->
 
@@ -211,6 +212,20 @@ Offer this after a run with passing assertions; run it only when the user wants 
 
 Read `mutation.md` in the work folder. For each `SURVIVED` or `COVER-ONLY` mutant decide with the user whether the specification states the behavior (then a property is missing: add it to the plan and ask for approval again), the specification is silent (a review finding) or the mutant is equivalent. The count is not verification evidence and does not change a verdict.
 
+### 12b. Publish the bugs and update the overall report
+
+Record every bug of this run (R-051). Read [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md) for the folder, the names, the field mapping and the case where another step already recorded the bug. Ask for the IP root folder when it is not clear.
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_bug_report.py" init --root <IP root> --ip <ip> --step formal_verification
+<python> "<skill folder>/scripts/vlsit_bug_report.py" add <IP root>/bug_report/vlsit_<ip>_formal_verification.md --title "<title>"
+<python> "<skill folder>/scripts/vlsit_bug_report.py" sync <IP root>/bug_report/vlsit_<ip>_formal_verification.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" check <IP root>/bug_report/vlsit_<ip>_formal_verification.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" summary --root <IP root> --ip <ip> --step formal_verification
+```
+
+Run `add` once per bug and fill its table before `sync`. When nothing was found, run `init`, `check` and `summary` only. Fix every `ERROR`, and give the user the links of both reports.
+
 ### 13. Verify against the rules
 
 Check the result against every rule ID in [rule.md](rule.md). Run the checks that name a script, and inspect the rest by hand. Report which rules were verified and how, and say plainly what could not be verified (for example, the SVA was not compiled, no tool was run, or a profile row was not probed).
@@ -234,6 +249,7 @@ Read a file only when the step needs it.
 | [reference/vlsit_report_template.md](reference/vlsit_report_template.md) | Steps 11 and 12: report sections, verdict words and cause classes |
 | [reference/vlsit_coverage_report.md.tpl](reference/vlsit_coverage_report.md.tpl) | Step 11: unified calculation, raw and adjusted metrics, reachability audit, exclusions and file index |
 | [reference/vlsit_glossary.md](reference/vlsit_glossary.md) | Defining abbreviations and terms |
+| [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md), `reference/templates/vlsit_bug_report.md.tpl` | Step 12b: folder, file names, bug fields, decisions and the overall report |
 
 ## Scripts
 
@@ -251,6 +267,7 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 | `scripts/vlsit_formal_run.py` | Steps 3, 9 and 10: `find-tool`, `probe`, `load`, `approve`, `run`, `tools` |
 | `scripts/vlsit_formal_report.py` | Step 11: `generate` and `check` the report, `compare` two result files |
 | `scripts/vlsit_formal_mutate.py` | Step 12: mutation check of the passing properties on copies of the RTL |
+| `scripts/vlsit_bug_report.py` | Step 12b: `init`, `add`, `sync`, `check` and `summary` of the bug reports |
 
 Exit codes: 0 success, 1 findings (a mismatch, a weaker result or a surviving mutant), 2 bad input, 3 prerequisite missing (no Python, no tool, or no valid approval).
 

@@ -247,7 +247,7 @@ class ReportCheckTest(unittest.TestCase):
         self.assertTrue(any("basic" in e for e in self.check(text)))
 
     def test_pending_defect_blocks_implementation(self):
-        text = good_report("Implemented").replace("None found.", "| ID | E | O | R | Ev | Status | Date |\n|---|---|---|---|---|---|---|\n| BUG-001 | a.sv:1 | x | y | z | PENDING | |") + IMPLEMENTED
+        text = good_report("Implemented").replace("None found.", "| ID | E | O | R | Ev | Status | Date |\n|---|---|---|---|---|---|---|\n| PD-001 | a.sv:1 | x | y | z | PENDING | |") + IMPLEMENTED
         self.assertTrue(any("PENDING" in e for e in self.check(text)))
 
     def test_implemented_report_passes(self):

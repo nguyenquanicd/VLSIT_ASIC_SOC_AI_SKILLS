@@ -27,6 +27,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 8. Group, read the RTL, write the skeleton (rules: R-017, R-014, R-024)
 - [ ] 9. Analyse every group (rules: R-015, R-019, R-016, R-018, R-024, R-002)
 - [ ] 10. Check and freeze the phase (rules: R-022, R-024)
+- [ ] 10b. Publish the bugs and update the overall report (rules: R-025)
 - [ ] 11. Hand the phase to the designer (rules: R-023, R-024)
 - [ ] 12. Verify against the rules (rules: R-002, R-010, R-011, R-013 to R-016, R-024)
 <!-- VLSIT_CHECKLIST_END -->
@@ -117,6 +118,20 @@ Read [reference/vlsit_lint_analysis_guide.md](reference/vlsit_lint_analysis_guid
 
 Fix every FAIL and run it again until `RESULT: PASS` (R-022). PASS freezes the phase section; the next `open` refuses if the section changes afterwards, except the four designer columns of the findings register, which stay editable (R-024).
 
+### 10b. Publish the bugs and update the overall report
+
+Publish every register row that needs a change or an answer as a bug and cite it in `Source ID` with its phase, for example `lint_review_report.md#P02-G03` (R-025). Read [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md) for the folder, the names, the field mapping and the case where another step already recorded the bug. Ask for the IP root folder when it is not clear.
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_bug_report.py" init --root <IP root> --ip <ip> --step lint_review
+<python> "<skill folder>/scripts/vlsit_bug_report.py" add <IP root>/bug_report/vlsit_<ip>_lint_review.md --title "<title>"
+<python> "<skill folder>/scripts/vlsit_bug_report.py" sync <IP root>/bug_report/vlsit_<ip>_lint_review.md
+<python> "<skill folder>/scripts/vlsit_bug_report.py" check <IP root>/bug_report/vlsit_<ip>_lint_review.md --source <lint_review_report.md>
+<python> "<skill folder>/scripts/vlsit_bug_report.py" summary --root <IP root> --ip <ip> --step lint_review
+```
+
+Run `add` once per bug and fill its table before `sync`. When nothing was found, run `init`, `check` and `summary` only. Fix every `ERROR`, and give the user the links of both reports.
+
 ### 11. Hand the phase to the designer
 
 Tell the user (R-023): the report path, the counts of this phase and the trend, the groups to fix first, the open questions, and that the review continues when the designer submits revised RTL. Ask the designer to decide every register row (`Fix RTL`, `Fix lint setup`, `Waive`, `Need more info`) with their name and the date (R-024). When the designer returns with revised RTL, go back to step 4. At lint sign-off run `vlsit_lint_check.py check --out <out> --require-confirmation`, which fails while any row of any phase is still `Pending`.
@@ -136,6 +151,7 @@ Read a file only when the step needs it.
 | [reference/vlsit_lint_tools.json](reference/vlsit_lint_tools.json) | Step 5: command templates used by `build-cmd` |
 | [reference/vlsit_lint_analysis_guide.md](reference/vlsit_lint_analysis_guide.md) | Step 9: who does what, verdicts, option catalogue, rule families |
 | [reference/VLSIT_RTL_Design_Rule.md](reference/VLSIT_RTL_Design_Rule.md) | Step 9: the RTL coding rules cited in the analysis (verbatim copy of the canonical file) |
+| [reference/vlsit_bug_report_standard.md](reference/vlsit_bug_report_standard.md), `reference/templates/vlsit_bug_report.md.tpl` | Step 10b: folder, file names, bug fields, decisions and the overall report |
 
 ## Scripts
 
@@ -149,6 +165,7 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 | `scripts/vlsit_lint_log_scan.py` | Step 6: `scan` |
 | `scripts/vlsit_lint_parse.py` | Step 7: `formats`, `parse` |
 | `scripts/vlsit_lint_check.py` | Step 10: `check` |
+| `scripts/vlsit_bug_report.py` | Step 10b: `init`, `add`, `sync`, `check` and `summary` of the bug reports |
 
 `tests/vlsit_test_lint.py` runs a two-phase review on the fixtures in `tests/fixtures/`; run it after changing a script.
 
