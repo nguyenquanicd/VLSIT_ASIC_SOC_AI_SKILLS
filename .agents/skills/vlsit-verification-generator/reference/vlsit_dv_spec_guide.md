@@ -244,6 +244,10 @@ This is the section the approver reads most carefully.
   the expected side and its source, the actual side and its sample point, the matching rule (in
   order, out of order by key, associative), the end-of-test check (queues empty, every expected item
   matched) and the error counter the pass rule reads.
+- **8.10 Independent verification model (R-320 to R-322):** one row per DUT interface and end-to-end
+  function with the self-written model that judges it, the clause it was derived from and the word
+  "no" for shared code. A second design or a VIP as peer does not replace the model. Details are in
+  [vlsit_independent_model.md](vlsit_independent_model.md).
 
 ### 9. Test inventory [example: 7]
 
@@ -312,6 +316,8 @@ the disposition in section 14.
 | 23 | Are the coverage targets, merge, waiver policy and closure tactics written before the results? | 6.3 |
 | 24 | Do the netlist and metastability branches run, or is the reason they do not apply stated? | 6.4 |
 | 25 | Does the traceability table come from the vplan, and is every requirement without a test, check or bin listed? | 2.6 |
+
+| 26 | Does every interface and end-to-end function have a self-written model that shares no code with a design, and does the user decide the differences that the specification leaves open? | 8.10 |
 
 ## 6. Check with the script
 

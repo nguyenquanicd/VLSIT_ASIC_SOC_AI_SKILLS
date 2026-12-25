@@ -21,6 +21,7 @@ The rules are grouped by verification level and by cross-cutting concern. The ru
 | Verification strategy | R-240–R-249 | Every run that plans, implements, runs, reviews or reports verification |
 | Design verification specification | R-290–R-305 | Every run that designs, builds, extends or reports a verification environment |
 | Bug report | R-310–R-312 | Every run that finds, analyses, fixes or reports a defect |
+| Independent verification model | R-320–R-322 | Every run that plans, builds, executes, reviews or reports a test environment |
 | Scalable verification | R-260–R-280 | Every run, with profile-specific applicability |
 | Coverage | R-200–R-208 | Every run that plans, measures or closes coverage |
 | Regression | R-215–R-222 | Every run that selects, executes or reports regression tests |
@@ -49,6 +50,7 @@ A rule is read in the slice of the selected level. `scripts/vlsit_verify_rules.p
 | Testcase quality and human-review rules (R-281–R-287) | R-281 .. R-287 | 7 |
 | Design verification specification rules (R-290–R-305) | R-290 .. R-305 | 16 |
 | Bug report rules (R-310–R-312) | R-310 .. R-312 | 3 |
+| Independent verification model rules (R-320–R-322) | R-320 .. R-322 | 3 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## Core rules (R-100–R-119)
@@ -384,7 +386,7 @@ MUST add a fault-injection test for every safety mechanism and error path named 
 - Check: manual - the vplan lists each safety mechanism, its injected fault, its checker and the expected error response.
 
 ### R-254 Reuse existing VIP
-MUST use an existing qualified VIP instead of writing new verification components when that VIP supports the required protocol, role and configuration.
+MUST use an existing qualified VIP instead of writing new agent components when that VIP supports the required protocol, role and configuration; the self-written verification model of R-320 is still required beside it.
 - Why: a new component duplicates qualification cost and introduces a second implementation of the same protocol.
 - Check: manual - the block or SoC plan names the VIP and version used, or states why no existing VIP fits.
 
@@ -852,3 +854,20 @@ MUST analyse every bug before proposing an action: the reproduction (test, seed,
 MUST give every bug the columns `Engineer Confirmation`, `Engineer`, `Date` and `Resolution`; the AI writes `Pending` and never fills the other three; only the named engineer sets the decision to `Fix RTL`, `Fix SDC`, `Fix setup`, `Update document`, `Waive` or `Need more info` with a name and a `YYYY-MM-DD` date; a bug is closed only when the decision is set and its resolution is recorded - the commit and the fail-before and pass-after runs for `Fix RTL`, the document and revision for `Update document`, the waiver ID with its reason and risk for `Waive` - and `Need more info` keeps the bug open with the question in the resolution.
 - Why: the AI can analyse a bug but cannot decide whether the RTL, the document or the test is wrong for the product; a decision without a name, a date or a resolution cannot be audited.
 - Check: `scripts/vlsit_bug_report.py check` fails a decision outside the list, a decision without a name or an ISO date, and a closed bug without its resolution; `--require-confirmation` fails while any bug is `Pending` (sign-off).
+
+## Independent verification model rules (R-320–R-322)
+
+### R-320 Self-written model for every link
+MUST build into every test environment at least one self-written verification model, derived from the protocol standard or the specification, that computes the expected behaviour and is compared with the RTL on every DUT interface and end-to-end function, at every level. An environment in which two RTL designs, or two instances of one design, only exchange traffic with each other is not accepted as verification, and its runs earn no pass.
+- Why: two designs that share a misunderstanding of the standard agree with each other perfectly, so their traffic passes while both are wrong.
+- Check: `scripts/vlsit_model_check.py check` fails a link without a model and an environment without a self-written model; `scripts/vlsit_dv_spec_check.py` fails a missing or unfilled table in 8.10.
+
+### R-321 Model shares nothing with the design
+MUST NOT instantiate, import, include, copy or translate RTL of the DUT or of its peer in the verification model, or read internal DUT signals to form an expected value.
+- Why: shared code carries the same defect to both sides of the comparison and the difference disappears.
+- Check: `scripts/vlsit_model_check.py check` reports RTL files, copies, instances, packages and headers used by a model; manual - the review of R-263 looks for a hand-made translation and for hierarchical references.
+
+### R-322 Undecided differences go to the user
+MUST record every difference between model and RTL, and when the specification does not clearly decide which side is right, keep both unchanged and give the user an analysis with the first difference, both behaviours, the specification text, the arguments for each side, and the change and impact of fixing the RTL and of fixing the model; the user chooses.
+- Why: whoever quietly adapts one side to the other removes the only evidence of a possible defect in the design, the model or the specification.
+- Check: `scripts/vlsit_model_check.py check` rejects an incomplete analysis, a verdict against an unclear specification and a decision without engineer, date and reason; `--sign-off` fails while a difference is open.

@@ -33,7 +33,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 5b. Write the design verification specification (rules: see step 5b)
 - [ ] 6. Produce the level artifacts (rules: R-248, R-287, R-241, R-254, R-256, R-286, R-281, R-282)
 - [ ] 7. Assemble the evidence bundle (rules: R-283)
-- [ ] 8. Run and close measured obligations (rules: R-243, R-278, R-283, R-282, R-205 to R-208, R-205)
+- [ ] 8. Run and close measured obligations (rules: R-243, R-278, R-283, R-282, R-205 to R-208, R-205, R-311, R-322)
 - [ ] 8b. Issue the as-built design verification specification (rules: R-295)
 - [ ] 8c. Record every defect in the unified bug report (rules: R-310, R-311, R-312)
 - [ ] 9. Verify against the rules and report (rules: R-259, R-244, R-284, R-285, R-272 to R-280)
@@ -97,6 +97,14 @@ Before any environment code, write `sim/docs/00_plan/dv_spec.md` from `reference
 
 Propose at least two environment options that fit those goals, for example a UVM layered environment, a lightweight SystemVerilog BFM environment, a Python (cocotb) testbench or a formal-heavy flow with a thin simulation harness. Give each one a block diagram, its methodology, what it reuses and how a new testcase is written; compare them in the table of section 3.2; recommend at most one with the reason; offer an open choice; and let the user choose. Record the choice and the user's reason verbatim before building anything (R-249).
 
+Every environment contains a self-written verification model, derived from the standard or the specification, that judges the RTL on each interface and end-to-end function (R-320, R-321). Two designs, or two instances of the DUT, that only talk to each other are not a test environment; a second design may serve as a source of stimulus with the model beside it. Read [reference/vlsit_independent_model.md](reference/vlsit_independent_model.md), write `sim/docs/00_plan/model_register.json` from `reference/templates/vlsit_model_register.json.tpl` with every RTL source, model and link, fill section 8.10 from it, and run before gate G1 and again when the model exists:
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_model_check.py" check sim/docs/00_plan/model_register.json --root <project root>
+```
+
+Before the model is written its missing sources are the only acceptable errors.
+
 Then specify the selected environment: the layered block diagram with its editable source, the layers and the components with their reuse class, the configuration, the methodology, the reuse design, and how to write a testcase (scenario API, template, a worked combined test from the functional verification matrix, checklist). Design it so that a new testcase only selects a configuration and composes library scenarios in a test file derived from the base test (R-287). Write the strategy with the scope, the numbered goals, the levels and the method allocation table (R-291); the architecture with its figures, file map, configuration and one description per component including its limitations (R-292); at least two figures with an editable source, the environment and the testbench structure (hierarchy from the top module through clocks, resets, interfaces, DUT wrapper and bind files to the test layer), plus an internal diagram for each complex component, each with the real names from the code, labelled connections, active and passive blocks marked and a legend (R-296); the test-writing guide with the file template, the rules for a test, the run commands and the review checklist (R-293); and how correctness is ensured: the oracle table with what each oracle cannot detect, the oracle qualification, the allowance rule, the pass rule, the evidence, fail-before and pass-after, and the residual risk (R-294). Keep this the one narrative document of the environment (R-297): when the IP already has scattered verification documents (a separate test plan narrative, result notes, a coverage plan, defect sections inside result files), fold their content into the matching sections and list each earlier file in the supersession table of 1.6; defects go to the bug report of step 8c, never into this file. Complete the sections that make the environment reusable, independent and fast to close: the DUT boundary and the signal-level interface table of every interface (R-298); the build flow from the environment's own filelists with one command per configuration and no scratch, temporary or personal path (R-299); the testcase structure with reusable sequences or tasks, one printed and replayable seed and the self-checking rule (R-300); the assertion and checker architecture - one bind-able, parameterized checker per protocol or interface, an assertion ID per requirement, explicit reset and disable, hit counting, and an unexercised checker reported as a failure or a gap (R-301); every scoreboard and reference model with its matching rule and end-of-test check (R-302); the coverage strategy with metrics, targets, merge over configurations and seeds, waiver policy and fast-closure tactics (R-303); the regression tiers and the RTL, netlist and metastability branches with their seeds (R-304); and the traceability from requirement to testcase, check, bin and result generated from `vplan.csv` (R-305). Sections 9 to 12 list the planned tests and say "Not run: design issue". Then check it:
 
 ```powershell
@@ -147,6 +155,13 @@ Measure code coverage on the final regression round and write `coverage/coverage
 
 Default return code 0 means source-bound evidence meets the reviewed contract without waivers; conditional closure returns 3. --allow-waivers is explicit and never hides the JSON verdict. No accepted execution means no closure. This does not establish exhaustive state-space coverage or human sign-off. Failed runs, unknown baselines, unmeasured obligations and missed targets block measured closure.
 
+Record every difference between model and RTL in the register. When the specification clearly decides, follow R-311 for the RTL or R-243 for the model. When it does not, change neither side: complete the analysis with the arguments for both, the options to fix the RTL or the model and their impact, show the decision list to the user and let the user choose (R-322). The affected tests stay failed until then.
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_model_check.py" review sim/docs/00_plan/model_register.json
+<python> "<skill folder>/scripts/vlsit_model_check.py" check sim/docs/00_plan/model_register.json --root <project root> --sign-off
+```
+
 ### 8b. Issue the as-built design verification specification
 
 After each regression that changes the verification picture, issue a new version of `dv_spec.md` with the Issue row set to as-built (R-295). Fill from the run records, never by hand: the test inventory (section 9), the results with pass, fail and not-evidenced counts and the first failure line of each failing test (section 10), the coverage and assertion status stated plainly (section 11), every inconsistency found between the specification, the plan, the tests and the results with both locations (section 12.1), the gaps of the method with their effect (section 12.2), the recommendations ordered by risk (section 13) and the reproduction commands (Appendix A). Keep the earlier issue in version control.
@@ -190,6 +205,7 @@ Read a file only when the step needs it.
 | `reference/templates/vlsit_dv_spec.md.tpl` | Step 5b: writing the design verification specification - environment options and the user's choice, block diagram, interfaces and signals, build flow, methodology, coverage strategy, regression branches, reuse design, how to write a testcase, assertions and checkers, scoreboard and traceability |
 | [reference/vlsit_sim_workspace.md](reference/vlsit_sim_workspace.md) | Standalone simulation structure, RAM/disk budgets, waveform capture, retained inputs, exact commands/environment and replay handoff |
 | [reference/vlsit_large_ip_verification.md](reference/vlsit_large_ip_verification.md) | Large IP/no-VIP workflow, C/C++/Python models and efficient scenario selection |
+| [reference/vlsit_independent_model.md](reference/vlsit_independent_model.md), `reference/templates/vlsit_model_register.json.tpl` | Steps 5b, 6 and 8: the mandatory self-written model, accepted environments, and how a difference between model and RTL is analysed and decided |
 | [reference/vlsit_closure_contract.md](reference/vlsit_closure_contract.md) | Normalized results, contract schemas, integrity limits and closure checks |
 | `reference/vlsit_level_profiles.md` | Selecting the level, its artifacts, gates and exit criteria |
 | `reference/vlsit_verification_plan.md` | Writing or checking a vplan, or resolving a traceability gap |
@@ -225,7 +241,9 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 | `scripts/vlsit_sim_workspace_selftest.py` | Test lost dependencies/history, isolated variables and actual synthetic subprocess replay/failure |
 | `scripts/vlsit_verify_selftest.py` | Run focused positive and negative checker regressions |
 | `scripts/vlsit_verify_evidence.py` | `manifest` to create a run manifest; `hash` to hash an artifact; `check` before a gate |
-| `scripts/vlsit_dv_spec_check.py` | Steps 5b and 8b: `--issue design` before gate G1, `--issue as-built` after a regression; checks the structure and completeness of `dv_spec.md` (R-248, R-249, R-290 to R-305) |
+| `scripts/vlsit_dv_spec_check.py` | Steps 5b and 8b: `--issue design` before gate G1, `--issue as-built` after a regression; checks the structure and completeness of `dv_spec.md` (R-248, R-249, R-290 to R-305, R-320, R-321) |
+| `scripts/vlsit_model_check.py` | Steps 5b, 6 and 8: `check` the independent model of every link and the recorded differences, `review` to print the decision list for the user, `--sign-off` before sign-off (R-320 to R-322) |
+| `tests/vlsit_test_model_check.py` | After changing `vlsit_model_check.py` or the register template |
 | `tests/vlsit_test_dv_spec_check.py` | After changing `vlsit_dv_spec_check.py` or the DV specification template |
 | `tests/vlsit_test_bug_report.py` | After changing `vlsit_bug_report.py` or the bug report template |
 | `scripts/vlsit_bug_report.py` | Step 8c: `init`, `add`, `sync`, `check` and `summary` of the bug reports |

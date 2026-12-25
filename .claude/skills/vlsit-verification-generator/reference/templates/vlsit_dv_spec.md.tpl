@@ -487,6 +487,16 @@ Unexercised checkers: <an assertion or checker with zero hits over the regressio
 |---|---|---|---|---|---|---|
 | <sb_name> | <transaction type> | <independent model / prediction / table> | <monitor and interface> | <in order / out of order by key / associative> | <queues empty, every expected item matched> | <counter name> |
 
+### 8.10 Independent verification model (R-320 to R-322)
+
+One row for each DUT interface and each end-to-end function. The same data, with the source files, is in `model_register.json`. A row without a self-written model is not allowed, also when the peer is another design or a purchased VIP.
+
+| Interface or function | Peer of the DUT | Verification model (file) | Derived from | Compared, sample point | Shares code with a design |
+|---|---|---|---|---|---|
+| <interface or end-to-end function> | <BFM / VIP / second design / none> | <MDL-01, models/...> | <standard clause or specification section> | <values and timing, monitor> | no |
+
+Differences between model and RTL: <when the specification does not decide, both sides stay unchanged, the analysis is in `model_register.json`, and the named engineer chooses to fix the RTL, fix the model or clarify the specification>.
+
 ---
 
 ## 9. Test inventory

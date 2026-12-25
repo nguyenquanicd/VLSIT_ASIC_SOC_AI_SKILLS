@@ -62,6 +62,9 @@ errors, supported configurations and comparison rules before implementation.
 Use exact integer/bit comparisons for bit-defined behavior. Permit numeric tolerance
 only when the specification allows it; state absolute/relative error and NaN/Inf rules.
 
+At least one self-written model is mandatory for every link, also beside a VIP or a second
+design; see [vlsit_independent_model.md](vlsit_independent_model.md) (R-320 to R-322).
+
 Derive the oracle from the specification, a reviewed algorithm or an independently
 maintained implementation. Do not translate DUT expressions into expected values.
 Record origin, license, revision, hashes and known limitations. Qualify the model

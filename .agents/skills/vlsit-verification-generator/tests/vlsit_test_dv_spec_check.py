@@ -57,6 +57,17 @@ class DvSpecCheck(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("states nothing it cannot detect", out)
 
+    def test_every_link_needs_an_independent_model(self):
+        row = next(x for x in FILLED.splitlines() if "MDL-01" in x)
+        cells = row.split("|")
+        code, out = run(FILLED.replace(row, "|".join(cells[:3] + [" none "] + cells[4:])), "design")
+        self.assertEqual(code, 1)
+        self.assertIn("has no Verification model", out)
+        code, out = run(FILLED.replace(row, "|".join(cells[:6] + [" yes, the CRC package "] + cells[7:])), "design")
+        self.assertIn("must share no code with the design", out)
+        code, out = run(FILLED.replace("### 8.10 ", "### Other "), "design")
+        self.assertIn('subsection "### 8.10" is missing', out)
+
     def test_component_without_limitations_and_status_without_sign_off(self):
         text = FILLED.replace("**Limitations.**", "**Notes.**")
         text = re.sub(r"\| Status \|[^\n]*\|", "| Status | Approved |", text)

@@ -64,6 +64,8 @@ Status is `pass`, `fail`, `waived` or `not applicable`. Every `fail` and `waived
 | R-241 | All applicable checkers on in every test | <status> | <section 19.2> |
 | R-242 | Failure-mode list mapped to obligations | <status> | <plan document section 4> |
 | R-243 | No oracle change without triage and approval | <status> | <section 19.3> |
+| R-320, R-321 | Self-written independent model judges every link | <status> | <model_register.json, `vlsit_model_check.py` RESULT line> |
+| R-322 | Differences between model and RTL decided by the engineer | <status> | <DIS-... with choice, name, date; open ones listed> |
 | R-244 | Every result row reviewed | <status> | <sections 4, 4.4, 4.5 and 4.6> |
 | R-245 | Plan document consistent with the vplan | <status> | <plan path and check result> |
 | R-250 | Combined-function tests | <status> | <test IDs and vplan rows> |

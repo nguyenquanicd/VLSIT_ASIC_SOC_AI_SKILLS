@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ---------------------------------------------------------------------------
 # File     : vlsit_dv_spec_check.py
-# Function : check a design verification specification against the template and rules R-248, R-249, R-290 to R-305
+# Function : check a design verification specification against the template and rules R-248, R-249, R-290 to R-305, R-320
 # Author   : VLSI Technology
 # GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 # ---------------------------------------------------------------------------
@@ -21,7 +21,7 @@ Checks : the document control table and the evidence paragraph (R-290); every se
          interface table (R-298); the independent build flow without scratch or personal
          paths (R-299); the testcase structure, seed and self-checking policy (R-300); the
          bind-able checker table with hit counting and the unexercised-checker rule (R-301);
-         the scoreboard table (R-302); the coverage strategy (R-303); the regression tiers
+         the scoreboard table (R-302); the independent model of every link (R-320, R-321); the coverage strategy (R-303); the regression tiers
          and branches (R-304); the generated traceability table (R-305).
 Output : one ERROR or WARN line per problem, then RESULT: PASS or FAIL.
 Exit   : 0 pass, 1 fail, 2 usage error.
@@ -41,7 +41,7 @@ SECTIONS = [
     ('5', 'Component description', []),
     ('6', 'Methodology', ['6.1', '6.2', '6.3', '6.4']),
     ('7', 'How to write a test', ['7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '7.8']),
-    ('8', 'How correctness is ensured', ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.7', '8.8', '8.9']),
+    ('8', 'How correctness is ensured', ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.7', '8.8', '8.9', '8.10']),
     ('9', 'Test inventory', []),
     ('10', 'Results', []),
     ('11', 'Coverage and assertion status', []),
@@ -394,6 +394,13 @@ def check_environment_contract(text, rep):
 
     require_columns('R-302', 'the scoreboard table of 8.9', find_section(text, '8.9', 3),
                     ['Matching', 'End-of-test'], rep)
+
+    links = require_columns('R-320', 'the independent model table of 8.10', find_section(text, '8.10', 3),
+                            ['Peer', 'Verification model', 'Derived from', 'Compared'], rep)
+    if links:
+        for row, cell in zip(links[1], column(links[0], links[1], 'shares') or [''] * len(links[1])):
+            if not re.match(r'no\b', cell.strip(), re.I):
+                rep.error('R-321', 'the model of %r must share no code with the design; its "Shares code" cell is not "no"' % row[0][:40])
 
     cov = find_section(text, '6.3', 3) or ''
     require_columns('R-303', 'the coverage metric table of 6.3', cov, ['Target'], rep)
