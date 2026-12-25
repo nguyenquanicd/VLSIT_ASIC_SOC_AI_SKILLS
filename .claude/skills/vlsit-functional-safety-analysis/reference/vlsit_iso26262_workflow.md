@@ -33,7 +33,7 @@ Write the goal as the hazard to avoid, not as a solution: "shall not deliver wro
 | TSR | With which technical principle, in which element? | Data shall carry a code from the manager to the array |
 | HSR | What exactly does the hardware do, how is it verified? | SECDED ECC shall cover data and address of every word |
 
-One requirement, one testable statement. Include requirements for the mechanisms themselves: self-test, alarm, configuration protection and behaviour in reset and test mode.
+One requirement, one testable statement. Include requirements for the mechanisms themselves: error injection by software and its guard, self-test, alarm, configuration protection and behaviour in reset and test mode.
 
 ## ASIL decomposition
 
@@ -43,8 +43,8 @@ Decompose only when two sufficiently independent elements each satisfy the requi
 
 | Initiator | Look for | Usual measure |
 |---|---|---|
-| Clock | a shared clock root or gate | delay between copies, clock monitor |
-| Reset | one reset flop for both copies | separate synchronisers, reset monitor |
+| Clock | a shared clock root or gate | delay between copies, clock monitor at integration |
+| Reset | one reset flop for both copies | separate synchronisers, reset monitor at integration |
 | Supply, temperature | one supply for function and monitor | voltage and temperature monitor in another domain |
 | Placement | copies next to each other, shared well | spacing, guard ring, different orientation |
 | Shared logic | a comparator, bus or CSR used by both | duplicate it, or test it |

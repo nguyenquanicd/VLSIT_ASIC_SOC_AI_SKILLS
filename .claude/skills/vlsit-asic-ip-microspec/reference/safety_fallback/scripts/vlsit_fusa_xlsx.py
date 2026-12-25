@@ -207,7 +207,8 @@ def build(model):
     for s in model["mechanisms"]:
         lim = m.sm_ftti(model, s["id"])
         srow[s["id"]] = sc.row(
-            [s["id"], s["name"], s["type"], s["principle"], s.get("dc_rf", 0), s.get("dc_latent", 0), s["fdti_ms"],
+            [s["id"], s["name"] + (" (at integration, %s)" % s["aou"] if s.get("location") == "integration" else ""), s["type"],
+             s["principle"], s.get("dc_rf", 0), s.get("dc_latent", 0), s["fdti_ms"],
              s["frti_ms"], lim if lim is not None else "n/a", s["dc_basis"], s["confidence"]]
             + [1 if s["id"] in c["mechanisms"] else 0 for c in cfgs],
             ["key", "cell", "cell", "cell", "inpct", "inpct", "input", "input", "cell", "cell", "cell"] + ["input"] * len(cfgs))
@@ -215,6 +216,20 @@ def build(model):
 
     def act(cid, sid):
         return "SM_Catalog!$%s$%d" % (ccol[cid], srow[sid])
+
+    # Error injection for software tests in silicon
+    ei = Sheet("Error_Injection", [10, 28, 16, 12, 36, 36, 36, 30, 36, 36], (2, 2))
+    ei.row(["Error injection for software tests in silicon"], "title")
+    ei.row(["SM", "Name", "State", "Scope", "Software control", "Injected error", "Expected reaction", "Return to normal",
+            "Guard against unintended use", "Hardware, evidence or reason"], "head")
+    for s in model["mechanisms"]:
+        x = s.get("injection", {})
+        if s.get("location") == "integration":
+            ei.row([s["id"], s["name"], "by the integrator", "", "", "", s["alarm"], "", "", s["aou"]])
+        else:
+            ei.row([s["id"], s["name"], x["status"].replace("_", " ")] + [x.get(k, "") for k in (
+                "scope", "control", "stimulus", "expected", "restore", "guard")]
+                + [x.get("reason") or ", ".join(x.get("evidence", [])) or x.get("hardware", "")])
 
     # FMEDA sheets
     fsheets, tot = [], {}
@@ -344,7 +359,14 @@ def build(model):
     R["v"] = line("VERDICT", lambda c, L, x: F('IF(COUNTIF(%s%d:%s%d,"FAIL")=0,"PASS","FAIL")' % (L, g[0], L, g[-1]), pf(x["pass"])), "key")
     cc.verdicts.append("B%d:%s%d" % (first, col(1 + len(cfgs)), cc.r))
     line("Largest residual contributor when generated", lambda c, L, x: "%s (%.5f FIT)" % (x["worst"][1], x["worst"][0]) if x["worst"][1] else "none", "cell")
+    line("Credited mechanisms at integration", lambda c, L, x: ", ".join(m.integration(model, m.index(model, "configs")[c])) or "none", "cell")
+    alone = {c["id"]: m.compute_config(model, m.element_only(model, c)) for c in cfgs}
+    line("Element alone when generated", lambda c, L, x: "%s, score %.1f" % (pf(alone[c]["pass"]), alone[c]["score"]), "cell")
     cc.r += 1
+    if m.integration(model):
+        cc.row(["Mechanisms at integration are implemented outside this element and credited under their Assumption of Use (%s). Set their "
+                "columns in SM_Catalog to 0 to see the element alone." % ", ".join(
+                    "%s: %s" % (s["id"], s["aou"]) for s in model["mechanisms"] if s.get("location") == "integration")], "plain")
     cc.row(["The verdict uses the gates only. The score ranks configurations and never turns a failed gate into a pass."], "plain")
 
     # Traceability
@@ -373,4 +395,4 @@ def build(model):
     for i, c in enumerate(cfgs):
         su.row(["%s %s" % (c["id"], c["name"]), F("Config_Compare!%s%d" % (col(i + 2), R["v"]), pf(res[c["id"]]["pass"]))], ["key", "cell"])
     su.verdicts.append("B%d:B%d" % (start, su.r - 1))
-    return [su, a, bf, sc] + fsheets + [cc, tr]
+    return [su, a, bf, sc, ei] + fsheets + [cc, tr]

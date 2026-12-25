@@ -110,7 +110,7 @@ Do this step when the user, the application or the specification names an Automo
 
    It prints the workflow of the skill `vlsit-functional-safety-analysis` when that skill is installed, otherwise the bundled copy [reference/safety_fallback/vlsit_safety_workflow.md](reference/safety_fallback/vlsit_safety_workflow.md) with the same method, rules and scripts. Read the printed workflow and its `rule.md`, and follow them completely, including their stops for the user.
 3. The input is the drafted HDS, and also the RTL when it exists. Save the model and its outputs in `<HDS folder>/safety/`, with the model named `safety.json`. Take block names from section 14.2.
-4. Bring the selected mechanisms back into the design: hierarchy and block diagram, ports and alarms, registers, FSMs, reset values, area and latency. The HDS and the safety model must describe the same hardware (R-088).
+4. Bring the selected mechanisms back into the design: hierarchy and block diagram, ports and alarms, registers, FSMs, reset values, area and latency. Add the registers with which software injects an error into each mechanism, their guard and the test sequence. Clock and reset monitors stay outside the IP: list what the integrator must provide. The HDS and the safety model must describe the same hardware (R-088).
 5. Link the result:
 
    ```powershell

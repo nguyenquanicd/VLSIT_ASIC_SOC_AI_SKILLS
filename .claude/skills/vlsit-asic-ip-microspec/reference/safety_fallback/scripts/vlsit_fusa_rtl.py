@@ -46,11 +46,13 @@ HINTS = [
     ("timeout or watchdog", r"watchdog|wdog|wdt|timeout|tmo|heartbeat"),
     ("clock, reset or range monitor", r"clkmon|monitor|mon|chk|checker|sanity"),
     ("built-in self-test", r"bist|mbist|lbist"),
-    ("error injection", r"inj|inject"),
+    ("error injection", r"inj|inject|injection|errinj|force_err|err_force|corrupt"),
     ("write protection or lock", r"wprot|lock|unlock"),
     ("alarm collection", r"alarm|alm|fault|safe|safety|saf"),
 ]
 HINTS = [(k, re.compile(r"(?:^|_)(?:%s)(?=_|\d|$)" % v, re.I)) for k, v in HINTS]
+TESTABLE = {"ecc", "parity", "crc or signature", "lockstep or duplicate", "majority voter", "timeout or watchdog",
+            "clock, reset or range monitor"}
 CODES = {"ecc", "parity", "crc or signature"}
 ALARM = re.compile(r"(?:^|_)(?:err|error|alarm|alm|fault|mismatch|sbe|dbe|perr|fatal)(?=_|\d|$)", re.I)
 STATE = re.compile(r"(?:^|_)(?:state|fsm|st)(?=_|$)", re.I)
@@ -285,6 +287,14 @@ def findings(design, nodes, nets, cands, fsms):
                 add("redundant pair", x.path, loc(x.where), "copy of %s; %s" % (twins[0].path, (
                     "both use the same " + " and ".join(same) + " (%s)" % ", ".join(sorted(set(a) & set(b)))) if same else
                     "clock and reset have different sources"))
+    inject = dict(HINTS)["error injection"]
+    for mod in sorted({c["module"] for c in cands if c["strength"] == "name" and c["kind"] in TESTABLE}):
+        if any(inject.search(w) for w in design.words[mod]):
+            continue
+        kinds = sorted({c["kind"] for c in cands if c["module"] == mod and c["strength"] == "name" and c["kind"] in TESTABLE})
+        first = next(c for c in cands if c["module"] == mod)
+        add("no error injection", first["instances"][0], loc((design.modules[mod]["file"], design.modules[mod]["line"])),
+            "%s (%s) shows no error injection control; check whether software can test it in silicon" % (mod, ", ".join(kinds)))
     for name, where in sorted(design.blackboxes.items()):
         add("module not found", where[0], "-", "%s (%d instances) is not in the RTL that was given; its state is not "
             "counted" % (name, len(where)))
@@ -550,12 +560,12 @@ def verify(model, inv, check_files=True):
             elif hashlib.sha256(p.read_bytes()).hexdigest() != f["sha256"]:
                 err.append("RTL changed after the scan: %s; scan again" % f["name"])
     for s in model["mechanisms"]:
-        if s.get("rtl_status") not in ("implemented", "partial", "absent"):
-            err.append("%s.rtl_status must be implemented, partial or absent" % s["id"])
-        elif s["rtl_status"] != "absent":
+        if s.get("rtl_status") not in ("implemented", "partial", "absent", "external"):
+            err.append("%s.rtl_status must be implemented, partial, absent or external" % s["id"])
+        elif s["rtl_status"] not in ("absent", "external"):
             if not s.get("rtl_evidence"):
                 err.append("%s is %s without rtl_evidence" % (s["id"], s["rtl_status"]))
-            for e in s.get("rtl_evidence", []):
+            for e in s.get("rtl_evidence", []) + (s.get("injection") or {}).get("evidence", []):
                 k = re.match(r"([\w.-]+):(\d+)", e)
                 if not k or k.group(1) not in lines or not 1 <= int(k.group(2)) <= lines[k.group(1)]:
                     err.append("%s: evidence is not file:line of the scanned RTL: %s" % (s["id"], e))

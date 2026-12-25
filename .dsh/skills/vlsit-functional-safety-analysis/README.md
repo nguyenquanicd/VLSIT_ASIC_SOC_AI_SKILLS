@@ -9,6 +9,8 @@
 
 Example request: "Analyse this SPI controller specification for ASIL B and tell me which safety configuration passes." or "Analyse the safety of the RTL in rtl/filelist.f for ASIL D and tell me what to improve."
 
+For every safety mechanism the analysis also decides how software injects an error in silicon to test it, with register, expected alarm, guard and test sequence. The clock and reset monitors are implemented outside the IP at integration: they count in the score, and every result notes this and shows the score of the IP alone.
+
 Results based on assumed failure rates are labelled as estimates and are not sign-off evidence. The skill does not replace an independent functional safety assessment.
 
 **Tiếng Việt.** Phân tích an toàn chức năng (functional safety) cho IP hoặc SoC theo ISO 26262:2018. Đầu vào là spec thiết kế, toàn bộ RTL, hoặc cả hai, cùng mức ASIL. Khi có RTL, skill liệt kê mọi instance cùng flop và memory, tìm các cơ chế an toàn thật sự có trong code, viết lại phân tích từ code và so sánh với bản phân tích cũ. Skill dừng hai lần để bạn duyệt (safety goal, rồi cơ chế an toàn và các cấu hình), sau đó tạo:
@@ -19,6 +21,8 @@ Results based on assumed failure rates are labelled as estimates and are not sig
 - `<ip>_fmeda.xlsx`: FMEDA có công thức sống và bảng ĐẠT/KHÔNG ĐẠT cho từng cấu hình.
 
 Ví dụ yêu cầu: "Phân tích spec SPI controller này cho ASIL-B, cấu hình safety nào thì đạt?" hoặc "Phân tích safety cho RTL trong rtl/filelist.f mức ASIL-D và đề xuất cải tiến."
+
+Với mỗi safety mechanism, phân tích còn chỉ rõ software inject lỗi trên silicon thế nào để kiểm tra: thanh ghi, alarm mong đợi, cơ chế chống kích hoạt nhầm, trình tự test. Clock monitor và reset monitor được implement ngoài IP khi tích hợp: vẫn tính vào điểm, và mọi kết quả đều ghi chú điều này kèm điểm của riêng IP.
 
 Kết quả dựa trên FIT giả định được ghi nhãn là ước lượng, không dùng để sign-off. Skill không thay thế đánh giá an toàn độc lập.
 

@@ -448,9 +448,9 @@ MUST deliver a functional safety analysis with the specification when an ASIL or
 - Check: `scripts/vlsit_spec_tool.py check` reports an ASIL in section 18 without a linked, current analysis; manual - the conversation shows the question when the application is safety related.
 
 ### R-088 Safety and specification describe the same hardware
-MUST link the analysis into section 18 with `scripts/vlsit_safety_link.py link`, trace every hardware safety requirement to a REQ-ID of section 3, show every selected mechanism in the architecture, port, register and FSM sections, and list a failed target in section 20.
+MUST link the analysis into section 18 with `scripts/vlsit_safety_link.py link`, trace every hardware safety requirement to a REQ-ID of section 3, show every selected mechanism of the IP and its error injection control in the architecture, port, register and FSM sections, state a mechanism at integration (clock and reset monitors) as an assumption of use and not as a block of the IP, and list a failed target in section 20.
 - Why: a mechanism that exists only in the safety report is never built, and its coverage is counted all the same.
-- Check: `scripts/vlsit_spec_tool.py check` reports missing files, a changed model, untraced requirements and a failed target without an open item; manual - find each selected mechanism in sections 5, 6, 11 and 14.2.
+- Check: `scripts/vlsit_spec_tool.py check` reports missing files, a changed model, untraced requirements and a failed target without an open item; manual - find each selected mechanism in sections 5, 6, 11 and 14.2, and its error injection field in the register section.
 
 ### R-089 The IP top holds connections only
 MUST specify the top module of a new IP as a structural module with interface, parameters, interconnect and instances only: its row in section 14.2 says `Structural top`, each function block of section 5.1 has an owning child module in section 14.2, and the diagram of section 5.2 shows no `function` block. An existing IP whose hierarchy is kept (R-086) states the logic of its top in section 14.2 and records it in section 20.

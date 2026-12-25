@@ -60,6 +60,16 @@ The metrics are defined for each safety goal. The skill computes them over all g
 
 Below the target the points fall as allowed miss divided by actual miss: 98 % SPFM against 99 % gives half. The verdict comes from the gates alone. A score of 95 with one failed gate is a FAIL. A design without mechanisms has no controlled faults, so its LFM is 100 % and has no meaning.
 
+## Mechanisms at integration
+
+The clock and the reset monitor are implemented by the integrator, outside the IP (R-028). They enter the formulas like every other mechanism, so SPFM, PMHF, FTTI gate, score and verdict include them. Three limits keep the credit honest:
+
+- Credit them only on failure modes that they can observe: clock stopped, wrong frequency, reset stuck or unintended. Give these their own rows; never add the monitor to a row for wrong data or wrong control.
+- Their hardware, failure rate, latent faults and area are not in this FMEDA; they belong to the FMEDA of the integrator.
+- The Assumption of Use states the coverage, the detection time and the start-up test that were assumed.
+
+The score table shows them in `At integration` and the result without them in `Element alone`; `check` warns when a configuration passes only with them.
+
 ## Evidence level
 
 `ESTIMATE` as long as any base failure rate, block size or coverage is `assumed` or `literature`; `EVIDENCED` when all are `supplier` or `measured`. Numbers in an estimate compare configurations. They are not sign-off evidence.
@@ -72,8 +82,9 @@ Below the target the points fall as allowed miss divided by actual miss: 98 % SP
 | Assumptions | numeric inputs (yellow) with source, assumptions of use |
 | Block_FIT | size and failure rates of each leaf block |
 | SM_Catalog | coverage, timing, basis, and the matrix that switches a mechanism in a configuration (1 or 0) |
+| Error_Injection | how software tests each mechanism in silicon |
 | FMEDA_Permanent, FMEDA_Transient | one row for each failure mode; common columns, then one column group for each configuration, the selected one first |
-| Config_Compare | metrics, gates, points, score, verdict |
+| Config_Compare | metrics, gates, points, score, verdict, mechanisms credited at integration, result of the element alone |
 | Traceability | malfunction to hardware requirement |
 
 FMEDA columns: ID, block, sub-part, failure mode, local effect, effect on the safety goal, goals, violation, block FIT, share, lambda, F_safe and its basis, mechanisms against single-point and latent faults; for each configuration lambda, DC_RF, lambda SPF/RF, DC_L, lambda MPF,L and lambda not safe.

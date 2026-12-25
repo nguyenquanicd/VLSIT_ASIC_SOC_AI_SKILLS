@@ -25,7 +25,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 3b. Scan and read the RTL (rules: R-019, R-020, R-024, R-025)
 - [ ] 4. Derive the safety goals (rules: R-003, R-006)
 - [ ] 5. Build the model of the design (rules: R-009, R-010)
-- [ ] 6. Derive requirements and choose mechanisms (rules: R-008, R-011, R-022, R-012, R-006)
+- [ ] 6. Derive requirements and choose mechanisms (rules: R-008, R-011, R-026, R-027, R-028, R-022, R-012, R-006)
 - [ ] 7. Complete the FMEDA (rules: R-005, R-007, R-019, R-013, R-017)
 - [ ] 7b. Recommend improvements (rules: R-023, R-021)
 - [ ] 8. Generate the outputs (rules: R-002)
@@ -91,11 +91,15 @@ From RTL, complete the draft of step 3b. Otherwise start `safety.json` from [ref
 
 Refine the goals into Functional, Technical and Hardware Safety Requirements (FSR, TSR, HSR). For each failure mode of each block choose a mechanism from [reference/vlsit_safety_mechanism_catalog.md](reference/vlsit_safety_mechanism_catalog.md), and add the hardware of the mechanism itself as a block (R-008). Examine dependent failures (R-011).
 
+For each of these mechanisms decide at the same time how software can test it in silicon: read [reference/vlsit_error_injection.md](reference/vlsit_error_injection.md), and fill `injection` with the control, the injected error, the expected reaction, the return to normal, the guard and the hardware, plus a hardware requirement with `injection_for` (R-026, R-027).
+
+The clock monitor and the reset monitor belong to the integration, not to the IP. Enter them with `location` set to `integration` and the Assumption of Use that the integrator has to fulfil. They count in the score, and every result carries the note about them (R-028).
+
 From RTL, enter the mechanisms that exist with their evidence, and one configuration with `as_built` true that holds only them (R-022). Then add the missing mechanisms as `absent`, with their planned hardware.
 
 Define at least three configurations, including one without mechanisms, so that the user sees what each step buys (R-012).
 
-**Stop 2.** Show the mechanism list, what each protects from where to where, and the configurations, and wait for approval (R-006).
+**Stop 2.** Show the mechanism list, what each protects from where to where, how software injects an error into each, which ones the integrator implements, and the configurations, and wait for approval (R-006).
 
 ### 7. Complete the FMEDA
 
@@ -154,6 +158,7 @@ Check the result against every rule ID in [rule.md](rule.md) and report which we
 | [reference/vlsit_rtl_analysis.md](reference/vlsit_rtl_analysis.md) | Step 3b and 7b: RTL input, questions for each mechanism, sizes, rewriting an earlier analysis, recommendations |
 | [reference/vlsit_model_schema.md](reference/vlsit_model_schema.md) | Step 5: every field of the JSON model |
 | [reference/vlsit_safety_mechanism_catalog.md](reference/vlsit_safety_mechanism_catalog.md) | Step 6: mechanisms by block type, coverage class, common mistakes |
+| [reference/vlsit_error_injection.md](reference/vlsit_error_injection.md) | Step 6: error injection for software tests in silicon, by mechanism, with guard and register example |
 | [reference/vlsit_fmeda_method.md](reference/vlsit_fmeda_method.md) | Step 7: formulas, gates, score, workbook sheets and columns |
 | [reference/vlsit_example_safety.json](reference/vlsit_example_safety.json) and [reference/vlsit_example_spec.md](reference/vlsit_example_spec.md) | A complete synthetic example with its short specification |
 | [reference/vlsit_glossary.md](reference/vlsit_glossary.md) | A term is unclear |
@@ -174,10 +179,10 @@ Written to the folder the user names, otherwise next to `safety.json`:
 
 | File | Content |
 |---|---|
-| `<ip>_safety_spec.md` | Scope, assumptions, malfunctions, goals, requirements, mechanisms, dependent failures, FMEDA results, scores, fault injection plan, open issues, recommendations with their effect |
+| `<ip>_safety_spec.md` | Scope, assumptions, malfunctions, goals, requirements, mechanisms, error injection with the software test sequence, mechanisms credited at integration, dependent failures, FMEDA results, scores, fault injection plan, open issues, recommendations with their effect |
 | `<ip>_safety.drawio` | `LEGEND` (every symbol, colour, mechanism and abbreviation), `TOP`, one tab for each block with protection deeper inside, `DATA_ROUTES` (each code from generation to check, with unprotected hops), `FAULT_REACTION` |
-| `<ip>_fmeda.xlsx` | Summary, Assumptions, Block_FIT, SM_Catalog with the configuration matrix, FMEDA_Permanent, FMEDA_Transient, Config_Compare, Traceability; all results are live formulas |
+| `<ip>_fmeda.xlsx` | Summary, Assumptions, Block_FIT, SM_Catalog with the configuration matrix, Error_Injection, FMEDA_Permanent, FMEDA_Transient, Config_Compare, Traceability; all results are live formulas |
 
 From RTL also `<top>_rtl_inventory.md` and `.json` in the work folder.
 
-Report the verdict of the design as built and of the selected configuration, the `must` recommendations, the evidence level, the failed gates and worst rows, the open assumptions, and the file paths.
+Report the verdict of the design as built and of the selected configuration, the mechanisms credited at integration with their Assumption of Use and the result of the element alone (R-028), the mechanisms that software cannot test in silicon, the `must` recommendations, the evidence level, the failed gates and worst rows, the open assumptions, and the file paths.

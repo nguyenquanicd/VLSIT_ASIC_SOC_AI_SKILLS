@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
@@ -115,7 +116,8 @@ class Scan(Base):
     def test_findings(self):
         inv, _ = self.scan()
         got = {f["kind"] for f in inv["findings"]}
-        self.assertEqual(got, {"memory without code", "state machine without default", "alarm not connected", "redundant pair"})
+        self.assertEqual(got, {"memory without code", "state machine without default", "alarm not connected", "redundant pair",
+                               "no error injection"})
         self.assertIn("lockstep or duplicate", {c["kind"] for c in inv["candidates"]})
 
     def test_parameters_select_the_design(self):
@@ -194,7 +196,10 @@ class RtlModel(Base):
         def sm(i, name, state, ev):
             return {"id": i, "name": name, "type": "t", "principle": "p", "alarm": "a", "dc_rf": 0.99, "dc_latent": 0.9,
                     "fdti_ms": 0.1, "frti_ms": 0.1, "dc_basis": "b", "confidence": "assumed", "effects": "e",
-                    "rtl_status": state, "rtl_evidence": ev}
+                    "rtl_status": state, "rtl_evidence": ev, "injection": {
+                        "status": "absent"} if state != "absent" else {
+                        "status": "planned", "scope": "detector", "control": "ERR_INJ.ecc", "stimulus": "flip", "expected": "a",
+                        "restore": "self-clearing", "guard": "key", "hardware": "u_ecc"}}
         ex = json.loads((SKILL / "reference" / "vlsit_example_safety.json").read_text(encoding="utf-8"))
         d["meta"].update(date="2026-12-24", asil="B", source_spec="none", selected_config="CFG-2")
         d.update(budget=ex["budget"], fit_basis=ex["fit_basis"], assumptions=[], fmeda=rows, routes=[], fault_reaction={
@@ -205,14 +210,15 @@ class RtlModel(Base):
             requirements=[{"id": "FSR-01", "level": "FSR", "text": "f", "parents": ["SG-01"]},
                           {"id": "TSR-01", "level": "TSR", "text": "t", "parents": ["FSR-01"]},
                           {"id": "HSR-01", "level": "HSR", "text": "h", "parents": ["TSR-01"], "mechanisms": ["SM-01", "SM-02"],
-                           "verification": "fault injection"}],
+                           "injection_for": ["SM-02"], "verification": "fault injection"}],
             mechanisms=[sm("SM-01", "Lockstep", "implemented", ["top.sv:30"]), sm("SM-02", "ECC", "absent", [])],
             configs=[{"id": "CFG-0", "name": "none", "mechanisms": []},
                      {"id": "CFG-1", "name": "as built", "mechanisms": ["SM-01"], "as_built": True},
                      {"id": "CFG-2", "name": "with ECC", "mechanisms": ["SM-01", "SM-02"]}],
             dfa=[{"id": "DFI-01", "initiator": "clock", "elements": "u_core, u_shadow", "coupling": "one clock", "measure": "-"}],
             recommendations=[{"id": "REC-01", "priority": "must", "finding": "mem has no code", "change": "add ECC",
-                              "mechanisms": ["SM-02"], "blocks": [top], "alternative": "parity", "verification": "inject"}],
+                              "mechanisms": ["SM-02"], "blocks": [top], "alternative": "parity", "verification": "inject",
+                              "injection_for": ["SM-01"]}],
             rtl_candidates={c["id"]: "SM-01" for c in inv["candidates"]},
             rtl_findings={f["id"]: "REC-01" for f in inv["findings"]})
         return inv, d
@@ -262,6 +268,44 @@ class RtlModel(Base):
         (self.dir / "rtl" / "core.sv").write_text(RTL["core.sv"] + "\n", encoding="utf-8")
         self.assertTrue(any("RTL changed after the scan" in e for e in ver(good)))
 
+    def test_error_injection_is_required(self):
+        _, good = self.model()
+
+        def broken(change, want):
+            d = copy.deepcopy(good)
+            change(d)
+            self.assertTrue(any(want in e for e in m.check(d)[0]), (want, m.check(d)))
+
+        def inj(d, k, **kw):
+            d["mechanisms"][k]["injection"].update(kw)
+        full = dict(good["mechanisms"][1]["injection"])
+        broken(lambda d: d["mechanisms"][0].pop("injection"), "SM-01.injection.status must be one of")
+        broken(lambda d: inj(d, 0, status="not_applicable"), "not applicable without a reason")
+        broken(lambda d: d["recommendations"][0].pop("injection_for"), "SM-01 has absent error injection but no recommendation")
+        broken(lambda d: d["requirements"][-1].pop("injection_for"), "SM-02 has an error injection that no HSR requires")
+        broken(lambda d: inj(d, 1, guard=""), "SM-02.injection.guard is empty")
+        broken(lambda d: inj(d, 1, scope="alarm"), "only forces the alarm")
+        broken(lambda d: inj(d, 0, **full), "not planned")
+        broken(lambda d: inj(d, 0, **dict(full, status="implemented")), "without evidence")
+        broken(lambda d: d["requirements"][-1].update(injection_for=["SM-02", "SM-99"]), "unknown mechanism SM-99")
+
+    def test_monitor_at_integration(self):
+        inv, d = self.model()
+        mon = dict(d["mechanisms"][1], id="SM-03", name="Clock monitor", alarm="soc")
+        mon.pop("injection")
+        d["mechanisms"].append(mon)
+        self.assertTrue(any("SM-03 is a clock or reset monitor" in e for e in m.check(d)[0]), m.check(d))
+        mon.update(location="integration", aou="AOU-01")
+        self.assertTrue(any("must name its Assumption of Use" in e for e in m.check(d)[0]))
+        d["assumptions"].append({"id": "AOU-01", "text": "the SoC monitors the clock"})
+        self.assertTrue(any("rtl_status is external" in e for e in m.check(d)[0]))
+        mon["rtl_status"] = "external"
+        d["configs"][1]["mechanisms"].append("SM-03")
+        self.assertEqual(m.check(d)[0], [])                    # allowed in the as-built configuration
+        self.assertEqual(rtl.verify(d, inv)[0], [])
+        d["blocks"][-1]["sm"] = "SM-03"
+        self.assertTrue(any("a block of the element implements it" in e for e in m.check(d)[0]))
+
     def test_draft_is_refused(self):
         _, d = self.scan()
         d.update({k: {} if k in ("budget", "fit_basis", "fault_reaction") else [] for k in m.REQUIRED if k not in d})
@@ -279,6 +323,25 @@ class Example(Base):
         new["mechanisms"][0]["dc_rf"] = 0.9
         new["dfa"].pop()
         self.assertEqual([c[2] for c in m.compare(ex, new)], ["changed: dc_rf", "removed"])
+
+    def test_injection_and_integration_in_the_outputs(self):
+        ex = m.load(SKILL / "reference" / "vlsit_example_safety.json")
+        err, warn = m.check(ex)
+        self.assertEqual(err, [])
+        self.assertTrue(any("CFG-3 passes only with SM-09" in w for w in warn), warn)
+        cfg = m.selected(ex)
+        self.assertTrue(m.compute_config(ex, cfg)["pass"])
+        self.assertFalse(m.compute_config(ex, m.element_only(ex, cfg))["pass"])
+        code, out = self.run_script("vlsit_functional_safety_analysis.py", "all", SKILL / "reference" / "vlsit_example_safety.json",
+                                    "--out", self.dir / "out")
+        self.assertEqual(code, 0, out)
+        self.assertIn("NOTE: Mechanisms under `At integration`", out)
+        text = (self.dir / "out" / "demo_sramc_safety_spec.md").read_text(encoding="utf-8")
+        for want in ("### Error injection for software tests in silicon", "Software test sequence", "ERR_INJ.lockstep",
+                     "| Credited mechanisms at integration | SM-09 |", "Clock and reset monitor (at integration, AOU-02)"):
+            self.assertIn(want, text)
+        with zipfile.ZipFile(self.dir / "out" / "demo_sramc_fmeda.xlsx") as z:
+            self.assertIn("Error_Injection", z.read("xl/workbook.xml").decode("utf-8"))
 
 
 if __name__ == "__main__":

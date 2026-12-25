@@ -251,6 +251,12 @@ def link(hds, model_path, project=None):
     o.append(table(["Safety goal", "Text", "Safe state", "FTTI (ms)"], [
         [g["id"], g["text"], g["safe_state"], g["ftti_ms"]] for g in model["safety_goals"]]))
     blocks = {b["id"]: b["name"] for b in model["blocks"]}
+
+    def by_software(s):
+        x = s.get("injection", {})
+        if s.get("location") == "integration":
+            return "by the integrator (%s)" % s["aou"]
+        return "%s (%s)" % (x["control"], x["status"]) if x.get("control") else x.get("status", "-").replace("_", " ")
     rows = []
     for s in model["mechanisms"]:
         if s["id"] not in active:
@@ -259,8 +265,17 @@ def link(hds, model_path, project=None):
         mine = [r["id"] for r in hsrs if s["id"] in r.get("mechanisms", [])]
         rows.append([s["id"], s["name"], ", ".join(guards) or "latent faults only",
                      ", ".join(b["name"] for b in model["blocks"] if b.get("sm") == s["id"]) or "no block of its own", s["alarm"],
-                     ", ".join(mine) or "-", ", ".join(sorted({q for h in mine for q in req.get(h, [])})) or "not traced"])
-    o.append(table(["Mechanism", "Name", "Protects", "Hardware", "Alarm", "Hardware safety requirement", "HDS requirement"], rows))
+                     by_software(s), ", ".join(mine) or "-", ", ".join(sorted({q for h in mine for q in req.get(h, [])})) or (
+                         "assumption of use " + s["aou"] if s.get("location") == "integration" else "not traced")])
+    o.append(table(["Mechanism", "Name", "Protects", "Hardware", "Alarm", "Error injection by software", "Hardware safety requirement",
+                    "HDS requirement"], rows))
+    ext = [s for s in model["mechanisms"] if s["id"] in active and s.get("location") == "integration"]
+    if ext:
+        own = m.compute_config(model, m.element_only(model, cfg))
+        o.append("**Implemented at integration, outside this IP, and credited in the result above:** %s. The credit is valid only when "
+                 "the integrator fulfils the named assumption of use. Without it the IP alone has the result %s, score %.1f.\n" % (
+                     ", ".join("%s %s (%s)" % (s["id"], clean(s["name"]), s["aou"]) for s in ext),
+                     "PASS" if own["pass"] else "FAIL", own["score"]))
     if hsrs:
         o.append(table(["Hardware safety requirement", "Text", "HDS requirement"], [
             [r["id"], r["text"], ", ".join(req.get(r["id"], [])) or "not traced"] for r in hsrs]))

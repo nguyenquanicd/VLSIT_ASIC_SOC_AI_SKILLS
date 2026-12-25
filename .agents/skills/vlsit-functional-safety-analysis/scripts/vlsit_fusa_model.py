@@ -11,6 +11,7 @@ All failure rates are in FIT (failures per 1e9 hours). Formulas are documented i
 reference/vlsit_fmeda_method.md.
 """
 import json
+import re
 from pathlib import Path
 
 # ISO 26262-5:2018 target values: SPFM, LFM, PMHF in FIT. ASIL A has none.
@@ -26,6 +27,9 @@ FIT_KEYS = ("logic_permanent_per_mgate", "memory_permanent_per_mbit",
             "flop_transient_per_mflop", "memory_transient_per_mbit")
 CONFIDENCE = ("measured", "supplier", "literature", "assumed")
 MBIT = 1048576.0
+INJECTION = ("implemented", "planned", "partial", "absent", "not_applicable")
+INJECTION_FIELDS = ("control", "stimulus", "expected", "restore", "guard", "hardware")
+CLOCK_RESET_MONITOR = re.compile(r"\b(?:clock|clk|reset|rst)\b.*\b(?:monitor\w*|supervis\w*)|\b(?:monitor\w*|supervis\w*)\b.*\b(?:clock|clk|reset|rst)\b", re.I)
 
 
 class ModelError(Exception):
@@ -197,6 +201,18 @@ def as_built(model):
     return next((c for c in model["configs"] if c.get("as_built")), None)
 
 
+def integration(model, cfg=None):
+    """IDs of the mechanisms that the integrator implements outside the analysed element, optionally only those of cfg."""
+    return [s["id"] for s in model["mechanisms"] if s.get("location") == "integration" and (
+        cfg is None or s["id"] in cfg["mechanisms"])]
+
+
+def element_only(model, cfg):
+    """cfg without the mechanisms that are implemented at integration."""
+    out = set(integration(model))
+    return dict(cfg, mechanisms=[s for s in cfg["mechanisms"] if s not in out])
+
+
 def with_mechanisms(cfg, add):
     return {"id": "+".join([cfg["id"]] + list(add)), "name": cfg["name"],
             "mechanisms": list(cfg["mechanisms"]) + [s for s in add if s not in cfg["mechanisms"]]}
@@ -293,6 +309,79 @@ def check_recommendations(model, blocks, sms, cfgs):
         if s.get("rtl_status") in ("absent", "partial") and i not in asked:
             err.append("%s is %s in the RTL but no recommendation names it" % (i, s["rtl_status"]))
     return err
+
+
+def check_injection(model, sms):
+    """R-026, R-027: software can test each mechanism in silicon by a guarded error injection."""
+    err, warn = [], []
+    hsr = {i for r in model["requirements"] if r.get("level") == "HSR" for i in r.get("injection_for", [])}
+    recs = {i for x in model.get("recommendations", []) for i in x.get("injection_for", [])}
+    for owner, ids in (("a requirement", hsr), ("a recommendation", recs)):
+        err += ["injection_for of %s names unknown mechanism %s" % (owner, i) for i in sorted(ids - set(sms))]
+    for i, s in sms.items():
+        if s.get("location") == "integration":
+            continue                                     # tested by the integrator; stated in the Assumption of Use
+        inj = s.get("injection") or {}
+        state = inj.get("status")
+        if state not in INJECTION:
+            err.append("%s.injection.status must be one of %s; decide how software tests it in silicon" % (i, "/".join(INJECTION)))
+            continue
+        if state == "not_applicable":
+            if not inj.get("reason"):
+                err.append("%s.injection is not applicable without a reason" % i)
+            continue
+        if state in ("partial", "absent") and i not in recs:
+            err.append("%s has %s error injection but no recommendation has it in injection_for" % (i, state))
+        if state == "absent":
+            continue
+        err += ["%s.injection.%s is empty" % (i, k) for k in INJECTION_FIELDS if not inj.get(k)]
+        if inj.get("scope") not in ("detector", "alarm"):
+            err.append("%s.injection.scope must be detector or alarm" % i)
+        elif inj["scope"] == "alarm" and state != "partial":
+            err.append("%s.injection only forces the alarm, so the detector stays untested; its status is partial" % i)
+        if i not in hsr:
+            err.append("%s has an error injection that no HSR requires (injection_for)" % i)
+        if model["meta"].get("source_rtl"):
+            if state == "planned" and s.get("rtl_status") in ("implemented", "partial"):
+                err.append("%s exists in the RTL, so its error injection is implemented, partial or absent, not planned" % i)
+            if state in ("implemented", "partial") and not inj.get("evidence"):
+                err.append("%s.injection is %s without evidence (file:line)" % (i, state))
+    return err, warn
+
+
+def monitor_without_location(s):
+    """A clock or reset monitor that is not in the RTL and does not say where it is implemented."""
+    return s.get("location", "element") == "element" and not s.get("location_reason") and s.get("rtl_status") not in (
+        "implemented", "partial") and bool(CLOCK_RESET_MONITOR.search("%s %s" % (s.get("name", ""), s.get("type", ""))))
+
+
+def check_location(model, blocks, sms):
+    """R-028: a mechanism outside the element is credited only with its Assumption of Use."""
+    err, warn = [], []
+    aou = index(model, "assumptions")
+    for i, s in sms.items():
+        loc = s.get("location", "element")
+        if loc not in ("element", "integration"):
+            err.append("%s.location must be element or integration" % i)
+        elif loc == "integration":
+            if s.get("aou") not in aou:
+                err.append("%s is implemented at integration; aou must name its Assumption of Use" % i)
+            if any(b.get("sm") == i for b in blocks.values()):
+                err.append("%s is implemented at integration but a block of the element implements it" % i)
+            if model["meta"].get("source_rtl") and s.get("rtl_status") != "external":
+                err.append("%s is implemented at integration; its rtl_status is external" % i)
+        else:
+            if s.get("rtl_status") == "external":
+                err.append("%s.rtl_status external needs location integration" % i)
+            if monitor_without_location(s):
+                err.append("%s is a clock or reset monitor: set location to integration with its aou, or give location_reason "
+                           "when it is really part of the element" % i)
+    if not err:
+        for c in model["configs"]:
+            ext = integration(model, c)
+            if ext and compute_config(model, c)["pass"] and not compute_config(model, element_only(model, c))["pass"]:
+                warn.append("%s passes only with %s, implemented at integration; the element alone fails" % (c["id"], ", ".join(ext)))
+    return err, warn
 
 
 def check(model):
@@ -400,7 +489,7 @@ def check(model):
                 err.append("%s is refined by no %s" % (i, lvl))
     alloc = {s for r in reqs.values() for s in r.get("mechanisms", [])}
     for s in sms.values():
-        if s["id"] not in alloc:
+        if s["id"] not in alloc and s.get("location") != "integration" and not monitor_without_location(s):
             err.append("%s is required by no HSR" % s["id"])
         for k in ("name", "type", "principle", "alarm", "dc_basis"):
             if not s.get(k):
@@ -491,6 +580,9 @@ def check(model):
     for sm, b in sorted(set(ends) ^ set(starts)):
         err.append("%s is stored in %s but the %s span is missing" % (sm, b, "reading" if (sm, b) in ends else "writing"))
     err += check_recommendations(model, blocks, sms, cfgs)
+    for part in (check_injection(model, sms), check_location(model, blocks, sms)):
+        err += part[0]
+        warn += part[1]
     if not model["dfa"]:
         err.append("dfa is empty: list the dependent failure initiators that were examined")
     if not err and evidence_level(model) == "ESTIMATE":

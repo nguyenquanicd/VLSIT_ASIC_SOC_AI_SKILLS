@@ -11,7 +11,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 |---|---|---:|
 | General | R-001 .. R-002 | 2 |
 | Inputs and assumptions | R-003 .. R-005 | 3 |
-| Analysis | R-006 .. R-012 | 7 |
+| Analysis | R-006 .. R-012 | 10 |
 | Analysis from RTL | R-019 .. R-025 | 6 |
 | Verdict and output | R-023 .. R-018 | 7 |
 <!-- VLSIT_RULE_MAP_END -->
@@ -62,6 +62,21 @@ MUST model the hardware of each on-chip mechanism as its own block with failure 
 - Why: a mechanism adds failure rate, latent faults and area, and leaving them out flatters the result.
 - Check: `check` warns about a mechanism without `effects`; manual - compare the mechanism list with the blocks.
 
+### R-026 Error injection for every mechanism
+MUST decide for every mechanism of the element how software injects an error in silicon and observes the alarm, record it in `injection` with a hardware requirement, and give a reason when injection is not applicable or a recommendation when it is absent or partial.
+- Why: without an injection path nobody can show on the real chip that a detector still works, and a dead detector stays a latent fault.
+- Check: `check` rejects a mechanism without a complete `injection` entry, requirement, reason or recommendation; manual - each reason names the test that replaces the injection.
+
+### R-027 Real and guarded injection
+MUST place the injected error before the detector so that the detector itself raises the alarm, protect the injection against unintended activation, and count its hardware and the failure mode of an unintended injection.
+- Why: forcing the alarm proves only the alarm wire, and an unprotected injection control is a new way to violate the safety goal.
+- Check: `check` accepts scope `alarm` only as partial and rejects an empty `guard` or `hardware`; manual - an unintended injection has a failure row or an argument in `guard`.
+
+### R-028 Clock and reset monitors at integration
+MUST treat the clock monitor and the reset monitor of an IP as mechanisms that the integrator implements outside the IP: credit them in metrics, score and verdict with `location` set to `integration`, name the Assumption of Use, and report the credit and the result of the IP alone wherever the verdict is given.
+- Why: a monitor inside the IP shares the clock and reset it has to watch, while a silent credit lets the integrator believe that the IP already contains it.
+- Check: `check` rejects a clock or reset monitor without location, Assumption of Use or reason, and warns when a configuration passes only with it; the script writes the note; manual - the report to the user repeats it.
+
 ### R-009 Real hierarchy
 MUST place each mechanism and failure mode at the module where it is located, at any depth, instead of lifting it to the parent block.
 - Why: the diagrams open a tab for each level that contains protection, so a lifted mechanism hides where the protection really is.
@@ -100,7 +115,7 @@ MUST rewrite an earlier safety analysis from the RTL in a new version, keep the 
 - Check: `compare` against the earlier model, or a manual comparison when there is none; the list is in the specification.
 
 ### R-022 As built is separate
-MUST keep one configuration with only the mechanisms that exist in the analysed RTL, and mark all other mechanisms as `absent` or `partial`.
+MUST keep one configuration with only the mechanisms that exist in the analysed RTL and those credited at integration (R-028), and mark all other mechanisms as `absent` or `partial`.
 - Why: a proposal that is mixed with the existing design makes it look safer than it is.
 - Check: `check` rejects an RTL model without this configuration or with an absent mechanism in it.
 

@@ -60,7 +60,7 @@
    "id": "AOU-02",
    "topic": "Clock, reset, supply",
    "status": "open",
-   "text": "The SoC monitors clock, reset, voltage and temperature of this IP."
+   "text": "The SoC monitors clock, reset, voltage and temperature of this IP. The clock and reset monitor (SM-09) detects a stopped clock, a wrong frequency and an unintended or stuck reset within 0.11 ms with a coverage of at least 99 %, and the SoC tests it at every power-up."
   },
   {
    "id": "AOU-03",
@@ -264,14 +264,22 @@
   {
    "id": "HSR-07",
    "level": "HSR",
-   "text": "Each alarm shall be testable by error injection.",
+   "text": "Software shall be able to inject an error before the detector of each mechanism and to read its alarm back; the injection shall have no effect unless it is unlocked.",
    "parents": [
     "TSR-04"
    ],
    "mechanisms": [
     "SM-08"
    ],
-   "verification": "fault injection and directed test"
+   "verification": "fault injection and directed test",
+   "injection_for": [
+    "SM-01",
+    "SM-02",
+    "SM-03",
+    "SM-04",
+    "SM-05",
+    "SM-06"
+   ]
   }
  ],
  "blocks": [
@@ -630,7 +638,17 @@
    "frti_ms": 0.01,
    "dc_basis": "ISO 26262-5 Annex D, memory EDC with redundancy: high",
    "confidence": "literature",
-   "effects": "u_ecc_enc, u_ecc_dec, check bits"
+   "effects": "u_ecc_enc, u_ecc_dec, check bits",
+   "injection": {
+    "status": "planned",
+    "scope": "detector",
+    "control": "ERR_INJ.ecc, ERR_INJ.ecc_bits",
+    "stimulus": "flips one or two bits of the code word between encoder and array",
+    "expected": "one bit: corrected and counted; two bits: alm_ecc and fault_o",
+    "restore": "bit clears itself after one injected error",
+    "guard": "ignored unless ERR_INJ_KEY holds the unlock value and no functional transfer runs",
+    "hardware": "xor gates in u_ecc_enc; size neglected in this example"
+   }
   },
   {
    "id": "SM-02",
@@ -644,7 +662,17 @@
    "frti_ms": 0.01,
    "dc_basis": "ISO 26262-5 Annex D, one-bit redundancy: low",
    "confidence": "literature",
-   "effects": "a few xor trees in the data path; size neglected in this example"
+   "effects": "a few xor trees in the data path; size neglected in this example",
+   "injection": {
+    "status": "planned",
+    "scope": "detector",
+    "control": "ERR_INJ.par",
+    "stimulus": "inverts one parity bit at the bus input",
+    "expected": "alm_edc and fault_o",
+    "restore": "bit clears itself after one injected error",
+    "guard": "ignored unless ERR_INJ_KEY holds the unlock value and no functional transfer runs",
+    "hardware": "one xor gate for each byte in u_axi_slv; neglected"
+   }
   },
   {
    "id": "SM-03",
@@ -658,7 +686,17 @@
    "frti_ms": 0.01,
    "dc_basis": "8-bit code: about 1 in 256 random errors is missed, so 99 % is claimed; above the usual class for multi-bit redundancy, to be confirmed by fault injection",
    "confidence": "assumed",
-   "effects": "u_bus_edc"
+   "effects": "u_bus_edc",
+   "injection": {
+    "status": "planned",
+    "scope": "detector",
+    "control": "ERR_INJ.edc",
+    "stimulus": "inverts one check bit at the bus input",
+    "expected": "alm_edc and fault_o",
+    "restore": "bit clears itself after one injected error",
+    "guard": "ignored unless ERR_INJ_KEY holds the unlock value and no functional transfer runs",
+    "hardware": "xor gates in u_bus_edc; neglected"
+   }
   },
   {
    "id": "SM-04",
@@ -672,7 +710,17 @@
    "frti_ms": 0.01,
    "dc_basis": "ISO 26262-5 Annex D, hardware redundancy: high",
    "confidence": "literature",
-   "effects": "u_fsm_dup, u_cmp"
+   "effects": "u_fsm_dup, u_cmp",
+   "injection": {
+    "status": "planned",
+    "scope": "detector",
+    "control": "ERR_INJ.lockstep",
+    "stimulus": "inverts one state bit of the delayed copy",
+    "expected": "alm_lockstep and fault_o",
+    "restore": "reset of both copies by software",
+    "guard": "ignored unless ERR_INJ_KEY holds the unlock value and no functional transfer runs",
+    "hardware": "one xor gate in u_fsm_dup; neglected"
+   }
   },
   {
    "id": "SM-05",
@@ -686,7 +734,17 @@
    "frti_ms": 0.01,
    "dc_basis": "ISO 26262-5 Annex D, block replication: high",
    "confidence": "literature",
-   "effects": "registers inside u_csr"
+   "effects": "registers inside u_csr",
+   "injection": {
+    "status": "planned",
+    "scope": "detector",
+    "control": "ERR_INJ.csr",
+    "stimulus": "inverts one bit of the shadow copy",
+    "expected": "alm_csr and fault_o",
+    "restore": "bit clears itself after one injected error",
+    "guard": "ignored unless ERR_INJ_KEY holds the unlock value and no functional transfer runs",
+    "hardware": "one xor gate in u_csr; neglected"
+   }
   },
   {
    "id": "SM-06",
@@ -700,7 +758,17 @@
    "frti_ms": 0.01,
    "dc_basis": "ISO 26262-5 Annex D, time monitoring: medium",
    "confidence": "literature",
-   "effects": "u_timeout"
+   "effects": "u_timeout",
+   "injection": {
+    "status": "planned",
+    "scope": "detector",
+    "control": "ERR_INJ.timeout",
+    "stimulus": "holds back the READY seen by the timer",
+    "expected": "alm_timeout after 1024 cycles",
+    "restore": "bit clears itself after one injected error",
+    "guard": "ignored unless ERR_INJ_KEY holds the unlock value and no functional transfer runs",
+    "hardware": "one gate in u_timeout; neglected"
+   }
   },
   {
    "id": "SM-07",
@@ -714,7 +782,11 @@
    "frti_ms": 1,
    "dc_basis": "stuck-at coverage target of the test insertion",
    "confidence": "assumed",
-   "effects": "test controller of the SoC, outside this IP"
+   "effects": "test controller of the SoC, outside this IP",
+   "injection": {
+    "status": "not_applicable",
+    "reason": "it is a start-up test itself; the test controller of the SoC checks its failing signature"
+   }
   },
   {
    "id": "SM-08",
@@ -728,7 +800,27 @@
    "frti_ms": 1,
    "dc_basis": "one injection per mechanism and per alarm",
    "confidence": "assumed",
-   "effects": "u_fault"
+   "effects": "u_fault",
+   "injection": {
+    "status": "not_applicable",
+    "reason": "it is the software test that uses the error injection of the other mechanisms"
+   }
+  },
+  {
+   "id": "SM-09",
+   "name": "Clock and reset monitor",
+   "type": "monitoring",
+   "location": "integration",
+   "aou": "AOU-02",
+   "principle": "The SoC checks the clock of this IP against an independent reference and watches its reset.",
+   "alarm": "clock and reset alarm of the SoC",
+   "dc_rf": 0.99,
+   "dc_latent": 0,
+   "fdti_ms": 0.1,
+   "frti_ms": 0.01,
+   "dc_basis": "ISO 26262-5 Annex D, clock monitoring with an independent reference: medium to high; to be confirmed by the integrator",
+   "confidence": "assumed",
+   "effects": "outside this IP; size and failure rate are in the FMEDA of the SoC"
   }
  ],
  "routes": [
@@ -910,7 +1002,7 @@
    "subpart": "",
    "type": "permanent",
    "mode": "Illegal or stuck state",
-   "share": 0.3,
+   "share": 0.25,
    "local_effect": "sequence stops",
    "goal_effect": "Transfer never completes",
    "goals": [
@@ -925,6 +1017,32 @@
     },
     {
      "sm": "SM-06"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ]
+  },
+  {
+   "id": "FM-037",
+   "block": "FSM",
+   "subpart": "clock and reset input",
+   "type": "permanent",
+   "mode": "Clock stopped or reset stuck",
+   "share": 0.05,
+   "local_effect": "both FSM copies stop together",
+   "goal_effect": "Transfer never completes",
+   "goals": [
+    "SG-02"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-09"
     }
    ],
    "sm_latent": [
@@ -1783,7 +1901,8 @@
     "SM-05",
     "SM-06",
     "SM-07",
-    "SM-08"
+    "SM-08",
+    "SM-09"
    ],
    "note": "no redundancy of the control path"
   },
@@ -1797,7 +1916,8 @@
     "SM-05",
     "SM-06",
     "SM-07",
-    "SM-08"
+    "SM-08",
+    "SM-09"
    ],
    "note": "every route and the control path"
   }

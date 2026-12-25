@@ -21,11 +21,13 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md). Coverage
 | Arithmetic | wrong result | duplicate, residue code, inverse operation | medium to high | errors with the same residue |
 | CSR | bit flip, unwanted write | shadow copy with compare, parity, write lock | high for a compared copy | wrong value written by software |
 | Interrupt | lost, spurious, stuck | monitor, end-to-end check by software | medium | |
-| Clock | stop, wrong frequency, glitch | monitor with an independent reference | medium to high | |
-| Reset | stuck, glitch | monitor, readback, redundant reset | medium | |
+| Clock | stop, wrong frequency, glitch | monitor with an independent reference, implemented at integration outside the IP | medium to high | faults inside the clock tree of the IP that leave the monitored point healthy |
+| Reset | stuck, glitch | monitor, implemented at integration outside the IP; readback, redundant reset | medium | reset faults behind the monitored point |
 | Supply, temperature | out of range | monitor outside the monitored domain | medium to high | fast transients |
 | Alarm path | alarm lost | dual-rail alarm, error injection at start-up | supports the latent metric | |
 | Any logic, latent faults | stuck fault in a mechanism | LBIST, MBIST at start or periodically | by measured stuck-at coverage | transient faults |
+
+How software injects an error into each of these mechanisms is in [vlsit_error_injection.md](vlsit_error_injection.md).
 
 ## Protection from A to B
 
@@ -43,4 +45,7 @@ For each route answer four questions, and enter the answers as spans:
 - One comparator, clock gate or reset flop shared by both lockstep copies.
 - A mechanism enabled by an unprotected CSR bit.
 - BIST claimed against single-point faults, although it runs once per drive cycle.
+- A clock or reset monitor credited silently, although the IP does not contain it.
+- An external clock monitor credited against wrong data in logic; it sees only faults of the clock itself.
+- An error injection that sets the alarm bit and never exercises the detector.
 - The alarm is raised, but no one can reach the safe state within the FTTI.

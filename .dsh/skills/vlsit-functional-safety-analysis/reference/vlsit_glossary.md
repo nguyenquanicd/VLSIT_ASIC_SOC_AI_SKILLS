@@ -11,6 +11,8 @@
 | E2E | End-to-end protection, from the source of the data to its consumer |
 | ECC, SECDED | Error-Correcting Code; Single Error Correction, Double Error Detection |
 | EDC, CRC | Error Detecting Code; Cyclic Redundancy Check |
+| Element | The design that is analysed, here the IP or SoC; everything outside it belongs to the integration |
+| Error injection | Hardware that lets software make a controlled error in the chip to test a mechanism; not the simulation campaign called fault injection |
 | FDTI, FRTI, FTTI | Fault Detection, Fault Reaction and Fault Tolerant Time Interval |
 | FIT | Failures In Time: one failure per 1e9 hours |
 | FMEDA | Failure Modes, Effects and Diagnostic Analysis |

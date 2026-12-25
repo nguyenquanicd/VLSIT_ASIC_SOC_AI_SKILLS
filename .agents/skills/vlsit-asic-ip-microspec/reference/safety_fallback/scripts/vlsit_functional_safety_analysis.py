@@ -59,10 +59,57 @@ def score_rows(model, asil=None):
     for c in model["configs"]:
         r = m.compute_config(model, c, asil)
         fails = [k for k, ok in r["gates"].items() if not ok]
+        ext = m.integration(model, c)
+        own = m.compute_config(model, m.element_only(model, c), asil)
         out.append([c["id"], c["name"], pct(r["spfm_p"]), pct(r["spfm_t"]), pct(r["lfm"]), "%.4f" % r["pmhf"],
                     pct(r["area"]), "%.1f" % r["score"], verdict(r["pass"], level), ", ".join(fails) or "-",
-                    r["worst"][1] or "-"])
+                    r["worst"][1] or "-", ", ".join(ext) or "-",
+                    "%s, %.1f" % (verdict(own["pass"], level), own["score"]) if ext else "same"])
     return out
+
+
+INTEGRATION_NOTE = ("Mechanisms under `At integration` are implemented outside this element, by the integrator, and are credited in "
+                    "the metrics, score and verdict. The credit is valid only when the integrator fulfils the named Assumption of "
+                    "Use; `Element alone` shows the result without it. Their hardware, failure rate and area are not in this FMEDA.")
+
+
+def integration_note(model):
+    aou = m.index(model, "assumptions")
+    ext = [s for s in model["mechanisms"] if s.get("location") == "integration"]
+    if not ext:
+        return ""
+    return "> **Note:** %s\n\n%s" % (INTEGRATION_NOTE, table(["ID", "Mechanism at integration", "Assumption of Use", "Text"], [
+        [s["id"], s["name"], s["aou"], aou[s["aou"]]["text"]] for s in ext]))
+
+
+INJECTION_STATE = {"not_applicable": "not applicable"}
+
+
+def injection_text(model):
+    """Table of the error injection of each mechanism, and the software test sequence."""
+    rows, steps = [], []
+    for s in model["mechanisms"]:
+        if s.get("location") == "integration":
+            rows.append([s["id"], s["name"], "by the integrator", "-", "-", "-", s["alarm"], "-", "-", s["aou"]])
+            continue
+        x = s["injection"]
+        rows.append([s["id"], s["name"], INJECTION_STATE.get(x["status"], x["status"]), x.get("scope", "-"), x.get("control", "-"),
+                     x.get("stimulus", "-"), x.get("expected", "-"), x.get("restore", "-"), x.get("guard", "-"),
+                     x.get("reason") or ", ".join(x.get("evidence", [])) or x.get("hardware", "-")])
+        if x["status"] in ("implemented", "planned", "partial"):
+            steps.append([s["id"], x["control"], x["expected"], x["restore"]])
+    o = ["### Error injection for software tests in silicon\n",
+         "Software uses these controls on the real chip to prove that each mechanism still detects an error and that its alarm arrives. "
+         "Scope `detector`: the error enters before the check. Scope `alarm`: only the alarm is forced, so the detector stays "
+         "untested.\n",
+         table(["ID", "Mechanism", "State", "Scope", "Software control", "Injected error", "Expected reaction", "Return to normal",
+                "Guard against unintended use", "Hardware, evidence or reason"], rows)]
+    if steps:
+        o.append("Software test sequence, for each row: bring the element into the state that the guard requires, clear the status, "
+                 "activate the control, wait for the expected reaction within FDTI + FRTI, then return to normal and check that no "
+                 "alarm is left. A missing reaction is a failure of the mechanism.\n")
+        o.append(table(["ID", "Activate", "Check", "Return to normal"], steps))
+    return "\n".join(o)
 
 
 def metric_cells(r):
@@ -77,7 +124,9 @@ METRIC_HEAD = ["SPFM perm.", "SPFM trans.", "LFM", "PMHF (FIT)", "Area", "Score"
 def suggest_text(model, cfg):
     """Effect tables of the mechanisms that cfg does not have, and the failure modes that remain."""
     start, alone, path = m.suggest(model, cfg)
-    names, blocks = m.index(model, "mechanisms"), m.index(model, "blocks")
+    blocks = m.index(model, "blocks")
+    names = {s["id"]: {"name": s["name"] + (" (at integration, %s)" % s["aou"] if s.get("location") == "integration" else "")}
+             for s in model["mechanisms"]}
     o = ["Start: %s %s\n" % (cfg["id"], cfg["name"]), table(METRIC_HEAD, [metric_cells(start)])]
     if alone:
         o.append("Each further mechanism alone:\n")
@@ -101,7 +150,7 @@ def suggest_text(model, cfg):
 
 
 SCORE_HEAD = ["Config", "Name", "SPFM perm.", "SPFM trans.", "LFM", "PMHF (FIT)", "Area", "Score", "Verdict",
-              "Failed gates", "Worst row"]
+              "Failed gates", "Worst row", "At integration", "Element alone"]
 
 
 def spec_text(model, files):
@@ -115,6 +164,7 @@ def spec_text(model, files):
         ["Development", meta.get("development", "Safety Element out of Context (SEooC)")],
         ["Selected configuration", "%s %s" % (cfg["id"], cfg["name"])],
         ["Result", "%s, score %.1f" % (verdict(res["pass"], level), res["score"])],
+        ["Credited mechanisms at integration", ", ".join(m.integration(model, cfg)) or "none"],
         ["Evidence level", level], ["Diagrams", files["drawio"]], ["FMEDA workbook", files["fmeda"]]]))
     o.append("> This document supports an ISO 26262:2018 safety case. It is not a certificate, a confirmation review "
              "or a functional safety assessment.%s\n" % (
@@ -163,9 +213,12 @@ def spec_text(model, files):
     head(6, "Safety mechanisms", "mechanisms")
     o.append(table(["ID", "Name", "Type", "Principle", "Alarm", "DC RF", "DC latent", "FDTI + FRTI (ms)", "FTTI (ms)",
                     "Coverage basis", "Confidence"], [
-        [s["id"], s["name"], s["type"], s["principle"], s["alarm"], pct(s.get("dc_rf", 0)), pct(s.get("dc_latent", 0)),
+        [s["id"], s["name"] + (" (at integration, %s)" % s["aou"] if s.get("location") == "integration" else ""), s["type"],
+         s["principle"], s["alarm"], pct(s.get("dc_rf", 0)), pct(s.get("dc_latent", 0)),
          "%g" % (s["fdti_ms"] + s["frti_ms"]), m.sm_ftti(model, s["id"]) or "n/a", s["dc_basis"], s["confidence"]]
         for s in model["mechanisms"]]))
+    o.append(integration_note(model))
+    o.append(injection_text(model))
     if src:
         o.append("### Mechanisms found in the RTL\n")
         o.append(table(["ID", "Name", "State in the RTL", "Evidence", "Note"], [
@@ -210,6 +263,7 @@ def spec_text(model, files):
     o.append("The complete tables are in the workbook.\n")
     head(9, "Safety score of each configuration", "configs")
     o.append(table(SCORE_HEAD, score_rows(model)))
+    o.append(integration_note(model))
     o.append("A configuration passes only when every gate passes. The score ranks configurations and never offsets a failed gate.\n")
     o.append(table(["Config", "Mechanisms", "Note"], [[c["id"], ", ".join(c["mechanisms"]) or "none", c.get("note", "")]
                                                      for c in model["configs"]]))
@@ -322,6 +376,8 @@ def main():
             print("WROTE: %s" % (out / names[k]))
         print("ASIL %s, evidence level %s" % (model["meta"]["asil"], m.evidence_level(model)))
         print(table(SCORE_HEAD, score_rows(model)), end="")
+        if m.integration(model):
+            print("NOTE: " + INTEGRATION_NOTE)
         return 0 if res["pass"] else 2
     except m.ModelError as exc:
         print("ERROR: %s" % exc)

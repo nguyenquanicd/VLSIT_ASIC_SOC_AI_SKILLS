@@ -34,9 +34,14 @@ The specification still gives the function, the safety goals and the intended be
 | Does the event survive? | a one-cycle pulse into another clock domain without a synchroniser |
 | What do both copies share? | clock gate, reset synchroniser, configuration register, comparator |
 | Can synthesis remove it? | duplicated flops merged by the tool without a keep constraint |
-| Can the mechanism be tested in operation? | no error injection, so a dead checker stays unnoticed |
+| Can software test the mechanism in silicon? | no error injection, or one that sets only the alarm bit, so a dead checker stays unnoticed |
+| Can the injection act by accident? | control without lock, not cleared after use, or active during functional transfers |
 
 Set `rtl_status` to `implemented` when it works in the analysed configuration, `partial` when a question above has a bad answer, and `absent` when the hardware does not exist. Give `rtl_evidence` as `file:line` of the generation, the check and the alarm. A comment, a module name or a document is not evidence.
+
+Enter the state of the error injection separately in `injection`: a mechanism can be implemented while its injection is absent. The scan reports `no error injection` for each module that looks like a mechanism and contains no name of an injection control; an injection with another name, or one placed in a neighbour module, is found only by reading.
+
+A clock or reset monitor that is not in the RTL is no gap of the IP: enter it with `location` set to `integration` and `rtl_status` set to `external` (R-028). When the RTL does contain one, describe it as built.
 
 ## Sizes
 
