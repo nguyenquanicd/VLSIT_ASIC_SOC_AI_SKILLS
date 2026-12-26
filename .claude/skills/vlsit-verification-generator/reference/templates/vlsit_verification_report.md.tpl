@@ -66,6 +66,8 @@ Status is `pass`, `fail`, `waived` or `not applicable`. Every `fail` and `waived
 | R-243 | No oracle change without triage and approval | <status> | <section 19.3> |
 | R-320, R-321 | Self-written independent model judges every link | <status> | <model_register.json, `vlsit_model_check.py` RESULT line> |
 | R-322 | Differences between model and RTL decided by the engineer | <status> | <DIS-... with choice, name, date; open ones listed> |
+| R-323, R-324 | Official model searched and integrated for every external device | <status> | <part, model, version, or search result and replacement> |
+| R-325 | Third-party models used with approval and license | <status> | <license, approval, redistribution> |
 | R-244 | Every result row reviewed | <status> | <sections 4, 4.4, 4.5 and 4.6> |
 | R-245 | Plan document consistent with the vplan | <status> | <plan path and check result> |
 | R-250 | Combined-function tests | <status> | <test IDs and vplan rows> |

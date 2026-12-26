@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 # ---------------------------------------------------------------------------
 # File     : vlsit_model_check.py
-# Function : check that every DUT link is judged by an independent model, and that model/RTL differences are decided
+# Function : check the independent model of every DUT link, the official model of every external device, and model/RTL differences
 # Author   : VLSI Technology
 # GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 # ---------------------------------------------------------------------------
-"""Check `model_register.json` against rules R-320 to R-322.
+"""Check `model_register.json` against rules R-320 to R-325.
 
 Usage  : vlsit_model_check.py check <model_register.json> [--root DIR] [--sign-off]
          vlsit_model_check.py review <model_register.json>
-Actions: check   models, links and differences; --sign-off also fails on an open difference
+Actions: check   models, links, external devices and differences; --sign-off also fails on an open difference,
+                 a missing device list, a device that was not searched and a device model file that is not present
          review  print the undecided differences as a Markdown decision list for the engineer
-Paths in the register are relative to --root (default: current folder).
+Paths in the register are relative to --root (default: current folder); ${NAME} is replaced from the environment.
 Independence is checked by file, content, instance, package and include names. A model that
 copies the algorithm of the RTL by hand passes this check; the review of R-263 must find it.
 Exit   : 0 pass, 1 findings, 2 bad input.
@@ -20,16 +21,20 @@ Standard library only; all text is UTF-8.
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
-PEERS = ("model", "bfm", "vip", "rtl", "none")
+PEERS = ("model", "bfm", "vip", "device_model", "rtl", "none")
 SPEC_STATES = ("clear", "ambiguous", "silent", "conflicting")
 VERDICTS = ("rtl_wrong", "model_wrong", "undecided")
 CHOICES = ("pending", "fix_rtl", "fix_model", "clarify_spec")
 HDL = (".v", ".sv", ".vh", ".svh", ".vhd", ".vhdl")
 SV_LIKE = (".v", ".sv", ".vh", ".svh")
+OUTCOMES = ("official", "third_party", "not_usable", "none_found", "not_searched")
+SOURCES = ("project", "manufacturer", "standards_body", "tool_vendor", "open_source")
+REDISTRIBUTION = ("allowed", "not_allowed", "unknown")
 FACTS = ("test", "seed", "first_difference", "rtl_behaviour", "model_behaviour", "spec_reference", "analysis")
 
 
@@ -159,6 +164,91 @@ def check_links(reg, models, err):
             err.append("R-320 %s judges no link" % i)
 
 
+def check_device_model(i, dev, links, models, root, sign_off, err, warn):
+    mod = dev.get("model") or {}
+    for key in ("source", "version", "license", "approved_by", "approved_on"):
+        if blank(mod.get(key)):
+            err.append("R-325 %s.model.%s is empty" % (i, key))
+    if mod.get("redistribution") not in REDISTRIBUTION:
+        err.append("R-325 %s.model.redistribution must be one of %s" % (i, "/".join(REDISTRIBUTION)))
+    if str(mod.get("modified", "")).strip().lower() != "no":
+        err.append("R-324 %s: the device model must stay unmodified; put changes in a wrapper" % i)
+    if blank(mod.get("configuration")):
+        err.append("R-324 %s.model.configuration is empty" % i)
+    timing = str(mod.get("timing_checks", "")).strip()
+    if not re.match(r"on\b|off\s*:\s*\S", timing, re.I):
+        err.append('R-324 %s.model.timing_checks must be "on" or "off: reason"' % i)
+    used = [n for n in dev.get("links", []) if links.get(n, {}).get("peer_kind") == "device_model"]
+    if not used:
+        err.append("R-324 %s: no link uses the device model as its peer (peer_kind device_model)" % i)
+    own = {(root / os.path.expandvars(n)).resolve() for x in models.values() for n in x.get("sources", [])}
+    if not mod.get("files"):
+        err.append("R-324 %s.model.files is empty" % i)
+    for item in mod.get("files", []):
+        name, want = str(item.get("path", "")), str(item.get("sha256", "")).strip().lower()
+        if blank(name) or not re.fullmatch(r"[0-9a-f]{64}", want):
+            err.append("R-324 %s.model.files needs path and sha256 of the received file" % i)
+            continue
+        path = root / os.path.expandvars(name)
+        if path.resolve() in own:
+            err.append("R-320 %s: %s is also listed as a self-written model; the judging model is a separate one" % (i, name))
+        if not path.is_file():
+            (err if sign_off else warn).append("R-324 %s: device model file not present: %s" % (i, name))
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != want:
+            err.append("R-324 %s: %s differs from the received file (sha256)" % (i, name))
+
+
+def check_devices(reg, models, root, sign_off, err, warn):
+    late = err if sign_off else warn
+    devices = reg.get("devices") or []
+    links = {x.get("id"): x for x in reg.get("links", [])}
+    if not devices:
+        if blank(reg.get("no_external_device")):
+            late.append("R-323 list the external devices of the DUT in devices, or give the reason in no_external_device")
+    elif not blank(reg.get("no_external_device")):
+        err.append("R-323 no_external_device is filled although devices are listed")
+    seen, named = set(), set()
+    for dev in devices:
+        i = dev.get("id", "?")
+        if i in seen:
+            err.append("R-323 duplicate device id %s" % i)
+        seen.add(i)
+        for key in ("function", "manufacturer", "part_number"):
+            if blank(dev.get(key)):
+                err.append("R-323 %s.%s is empty" % (i, key))
+        if not dev.get("links"):
+            err.append("R-323 %s.links is empty; name the links whose peer is this device" % i)
+        for name in dev.get("links", []):
+            named.add(name)
+            if name not in links:
+                err.append("R-323 %s names unknown link %s" % (i, name))
+        outcome = dev.get("outcome")
+        if outcome not in OUTCOMES:
+            err.append("R-323 %s.outcome must be one of %s" % (i, "/".join(OUTCOMES)))
+            continue
+        if outcome == "not_searched":
+            late.append("R-323 %s: the official model of %s was not searched" % (i, dev.get("part_number")))
+            continue
+        search = dev.get("search") or []
+        for s in search:
+            if s.get("source_kind") not in SOURCES or any(blank(s.get(k)) for k in ("source", "date", "result")):
+                err.append("R-323 %s.search needs source_kind (%s), source, date and result" % (i, "/".join(SOURCES)))
+        kinds = {s.get("source_kind") for s in search}
+        if not kinds:
+            err.append("R-323 %s.search is empty" % i)
+        elif outcome != "official" and "manufacturer" not in kinds:
+            err.append("R-323 %s: no search at the manufacturer is recorded" % i)
+        if outcome != "official":
+            for key in ("reason", "replacement"):
+                if blank(dev.get(key)):
+                    err.append("R-324 %s is %s and %s is empty" % (i, outcome, key))
+        if outcome in ("official", "third_party"):
+            check_device_model(i, dev, links, models, root, sign_off, err, warn)
+    for i, x in links.items():
+        if x.get("peer_kind") == "device_model" and i not in named:
+            err.append("R-323 %s has a device model as its peer but no device names it" % i)
+
+
 def check_differences(reg, models, sign_off, err, warn):
     seen = set()
     for x in reg.get("discrepancies", []):
@@ -244,13 +334,14 @@ def main(argv=None):
     err, warn = [], []
     models = check_models(reg, Path(args.root), err)
     check_links(reg, models, err)
+    check_devices(reg, models, Path(args.root), args.sign_off, err, warn)
     check_differences(reg, models, args.sign_off, err, warn)
     for line in err:
         print("ERROR " + line)
     for line in warn:
         print("WARN " + line)
-    print("RESULT: %s (%d model(s), %d link(s), %d difference(s), %d error(s), %d warning(s))" % (
-        "FAIL" if err else "PASS", len(models), len(reg.get("links", [])), len(reg.get("discrepancies", [])), len(err), len(warn)))
+    print("RESULT: %s (%d model(s), %d link(s), %d device(s), %d difference(s), %d error(s), %d warning(s))" % (
+        "FAIL" if err else "PASS", len(models), len(reg.get("links", [])), len(reg.get("devices") or []), len(reg.get("discrepancies", [])), len(err), len(warn)))
     return 1 if err else 0
 
 

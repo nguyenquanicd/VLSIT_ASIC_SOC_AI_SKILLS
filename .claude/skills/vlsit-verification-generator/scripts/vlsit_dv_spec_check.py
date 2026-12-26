@@ -41,7 +41,7 @@ SECTIONS = [
     ('5', 'Component description', []),
     ('6', 'Methodology', ['6.1', '6.2', '6.3', '6.4']),
     ('7', 'How to write a test', ['7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '7.8']),
-    ('8', 'How correctness is ensured', ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.7', '8.8', '8.9', '8.10']),
+    ('8', 'How correctness is ensured', ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.7', '8.8', '8.9', '8.10', '8.11']),
     ('9', 'Test inventory', []),
     ('10', 'Results', []),
     ('11', 'Coverage and assertion status', []),
@@ -401,6 +401,11 @@ def check_environment_contract(text, rep):
         for row, cell in zip(links[1], column(links[0], links[1], 'shares') or [''] * len(links[1])):
             if not re.match(r'no\b', cell.strip(), re.I):
                 rep.error('R-321', 'the model of %r must share no code with the design; its "Shares code" cell is not "no"' % row[0][:40])
+
+    ext = find_section(text, '8.11', 3)
+    if not re.search(r'^\s*No external device:\s*(?!<)\S', ext or '', re.M | re.I):
+        require_columns('R-323', 'the external device model table of 8.11', ext,
+                        ['Model used', 'Origin', 'license', 'timing', 'Reason'], rep)
 
     cov = find_section(text, '6.3', 3) or ''
     require_columns('R-303', 'the coverage metric table of 6.3', cov, ['Target'], rep)

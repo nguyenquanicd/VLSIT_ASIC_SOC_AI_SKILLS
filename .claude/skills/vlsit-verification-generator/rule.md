@@ -21,7 +21,7 @@ The rules are grouped by verification level and by cross-cutting concern. The ru
 | Verification strategy | R-240–R-249 | Every run that plans, implements, runs, reviews or reports verification |
 | Design verification specification | R-290–R-305 | Every run that designs, builds, extends or reports a verification environment |
 | Bug report | R-310–R-312 | Every run that finds, analyses, fixes or reports a defect |
-| Independent verification model | R-320–R-322 | Every run that plans, builds, executes, reviews or reports a test environment |
+| Independent verification model and official device models | R-320–R-325 | Every run that plans, builds, executes, reviews or reports a test environment |
 | Scalable verification | R-260–R-280 | Every run, with profile-specific applicability |
 | Coverage | R-200–R-208 | Every run that plans, measures or closes coverage |
 | Regression | R-215–R-222 | Every run that selects, executes or reports regression tests |
@@ -50,7 +50,7 @@ A rule is read in the slice of the selected level. `scripts/vlsit_verify_rules.p
 | Testcase quality and human-review rules (R-281–R-287) | R-281 .. R-287 | 7 |
 | Design verification specification rules (R-290–R-305) | R-290 .. R-305 | 16 |
 | Bug report rules (R-310–R-312) | R-310 .. R-312 | 3 |
-| Independent verification model rules (R-320–R-322) | R-320 .. R-322 | 3 |
+| Independent verification model and official device model rules (R-320–R-325) | R-320 .. R-325 | 6 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## Core rules (R-100–R-119)
@@ -855,7 +855,7 @@ MUST give every bug the columns `Engineer Confirmation`, `Engineer`, `Date` and 
 - Why: the AI can analyse a bug but cannot decide whether the RTL, the document or the test is wrong for the product; a decision without a name, a date or a resolution cannot be audited.
 - Check: `scripts/vlsit_bug_report.py check` fails a decision outside the list, a decision without a name or an ISO date, and a closed bug without its resolution; `--require-confirmation` fails while any bug is `Pending` (sign-off).
 
-## Independent verification model rules (R-320–R-322)
+## Independent verification model and official device model rules (R-320–R-325)
 
 ### R-320 Self-written model for every link
 MUST build into every test environment at least one self-written verification model, derived from the protocol standard or the specification, that computes the expected behaviour and is compared with the RTL on every DUT interface and end-to-end function, at every level. An environment in which two RTL designs, or two instances of one design, only exchange traffic with each other is not accepted as verification, and its runs earn no pass.
@@ -871,3 +871,18 @@ MUST NOT instantiate, import, include, copy or translate RTL of the DUT or of it
 MUST record every difference between model and RTL, and when the specification does not clearly decide which side is right, keep both unchanged and give the user an analysis with the first difference, both behaviours, the specification text, the arguments for each side, and the change and impact of fixing the RTL and of fixing the model; the user chooses.
 - Why: whoever quietly adapts one side to the other removes the only evidence of a possible defect in the design, the model or the specification.
 - Check: `scripts/vlsit_model_check.py check` rejects an incomplete analysis, a verdict against an unclear specification and a decision without engineer, date and reason; `--sign-off` fails while a difference is open.
+
+### R-323 Search for the official model first
+MUST search, before writing a model of an external device that the DUT connects to, for the simulation model published by the manufacturer of that device or by the body that owns its standard, and record the part number, every source searched, its date and its result in the register.
+- Why: the manufacturer knows the command set, the timing and the corner cases of the part, and a hand-written device model repeats the author's misreading of the datasheet.
+- Check: `scripts/vlsit_model_check.py check` fails a device without a part number or a search record, and a device without an official model whose record has no manufacturer search; `--sign-off` fails a register without a device list and a device that was not searched.
+
+### R-324 Integrate the official model
+MUST integrate a usable official model as the device that the DUT talks to, unmodified, with its own timing checks enabled and with the speed grade and configuration of the target part; an unusable or missing model is recorded with the reason and the replacement.
+- Why: an edited model, or one with its timing checks switched off, no longer shows whether the DUT works with the real part.
+- Check: `scripts/vlsit_model_check.py check` fails an official model that no link uses, that was modified, whose file hash changed or whose timing checks are off without a reason; manual - the run log shows the configuration and speed grade.
+
+### R-325 Permission and license of a third-party model
+MUST NOT download a third-party model, accept its terms, or place its files in a repository or in a delivery without the user's agreement and a license that allows it.
+- Why: many manufacturer models are free to simulate with but not to redistribute, or are under a non-disclosure agreement, and a file that was pushed once cannot be called back.
+- Check: `scripts/vlsit_model_check.py check` fails a third-party model without source, version, license, approval and redistribution status; manual - `git ls-files` shows no file whose `redistribution` is `not_allowed` or `unknown`.

@@ -248,6 +248,10 @@ This is the section the approver reads most carefully.
   function with the self-written model that judges it, the clause it was derived from and the word
   "no" for shared code. A second design or a VIP as peer does not replace the model. Details are in
   [vlsit_independent_model.md](vlsit_independent_model.md).
+- **8.11 External device models (R-323 to R-325):** one row per external device with its part number,
+  the model used, where it came from, its version and license, and the reason when it is not the
+  model of the manufacturer. Without an external device write "No external device:" and the reason.
+  Details are in [vlsit_official_device_model.md](vlsit_official_device_model.md).
 
 ### 9. Test inventory [example: 7]
 

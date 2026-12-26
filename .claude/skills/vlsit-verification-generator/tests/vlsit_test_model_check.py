@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # ---------------------------------------------------------------------------
 # File     : vlsit_test_model_check.py
-# Function : unit tests of vlsit_model_check.py (R-320 to R-322)
+# Function : unit tests of vlsit_model_check.py (R-320 to R-325)
 # Author   : VLSI Technology
 # GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 # ---------------------------------------------------------------------------
 """Run: python vlsit_test_model_check.py   (standard library only; exit 0 when every test passes)."""
 import copy
+import hashlib
 import io
 import json
 import sys
@@ -26,7 +27,7 @@ GOOD = {
                 "qualification": "docs/qual.json"}],
     "links": [{"id": "LNK-01", "function": "serial frame", "dut": "u_a", "peer": "u_b", "peer_kind": "rtl", "models": ["MDL-01"],
                "compared": "every bit", "sampled_at": "bus monitor"}],
-    "discrepancies": []}
+    "no_external_device": "on-chip bus only", "discrepancies": []}
 DIFF = {
     "id": "DIS-001", "model": "MDL-01", "test": "tc_1", "seed": "7", "first_difference": "120 ns, bit 3",
     "rtl_behaviour": "drives 1", "model_behaviour": "expects 0", "spec_reference": "spec 4.2", "spec_status": "ambiguous",
@@ -106,6 +107,57 @@ class ModelCheck(unittest.TestCase):
         put(decision=dict(done, choice="fix_model"), closure="run 12 passes, model qualified again")(reg)
         code, out = self.run_check(reg, "--sign-off")
         self.assertEqual(code, 0, out)
+
+    def test_external_devices(self):
+        vendor = self.dir / "flash.v"
+        vendor.write_text("module flash; endmodule\n", encoding="utf-8")
+        found = {"source_kind": "manufacturer", "source": "product page", "date": "2026-12-26", "result": "model rev 2"}
+        dev = {"id": "DEV-01", "function": "NOR flash", "manufacturer": "maker", "part_number": "PN1", "search": [found],
+               "outcome": "official", "links": ["LNK-01"],
+               "model": {"source": "product page", "version": "2", "license": "terms", "redistribution": "not_allowed",
+                         "approved_by": "user", "approved_on": "2026-12-26", "modified": "no", "configuration": "133 MHz",
+                         "timing_checks": "on",
+                         "files": [{"path": "flash.v", "sha256": hashlib.sha256(vendor.read_bytes()).hexdigest()}]}}
+
+        def put(model=None, **kw):
+            def change(reg):
+                reg["no_external_device"] = ""
+                reg["links"][0]["peer_kind"] = "device_model"
+                reg["devices"] = [dict(copy.deepcopy(dev), **kw)]
+                reg["devices"][0]["model"].update(model or {})
+            return change
+        reg = copy.deepcopy(GOOD)
+        put()(reg)
+        code, out = self.run_check(reg, "--sign-off")
+        self.assertEqual(code, 0, out)
+        self.fails(lambda r: (put()(r), r["links"][0].update(models=[])), "no independent model judges this link")
+        self.fails(lambda r: (put()(r), r["links"][0].update(peer_kind="rtl")), "no link uses the device model")
+        self.fails(lambda r: (put()(r), r["models"][0].update(sources=["flash.v"])), "also listed as a self-written model")
+        self.fails(lambda r: r["links"][0].update(peer_kind="device_model"), "no device names it")
+        self.fails(put(part_number=""), "part_number is empty")
+        self.fails(put(search=[]), "search is empty")
+        self.fails(put(model={"modified": "yes"}), "must stay unmodified")
+        self.fails(put(model={"timing_checks": "off"}), "off: reason")
+        self.fails(put(model={"license": ""}), "license is empty")
+        self.fails(put(model={"approved_by": ""}), "approved_by is empty")
+        self.fails(put(outcome="none_found"), "reason is empty")
+        self.fails(put(outcome="none_found", reason="r", replacement="own", search=[dict(found, source_kind="open_source")]),
+                   "no search at the manufacturer")
+        reg = copy.deepcopy(GOOD)
+        put(outcome="none_found", reason="r", replacement="own BFM")(reg)
+        reg["links"][0]["peer_kind"] = "bfm"
+        self.assertEqual(self.run_check(reg, "--sign-off")[0], 0)
+        put(outcome="not_searched")(reg)
+        self.assertEqual(self.run_check(reg)[0], 0)
+        self.fails(put(outcome="not_searched"), "was not searched", "--sign-off")
+        self.fails(lambda r: r.update(no_external_device=""), "list the external devices", "--sign-off")
+        reg = copy.deepcopy(GOOD)
+        put()(reg)
+        vendor.write_text("module flash; wire x; endmodule\n", encoding="utf-8")
+        self.fails(put(), "differs from the received file")
+        vendor.unlink()
+        self.assertEqual(self.run_check(reg)[0], 0)
+        self.fails(put(), "file not present", "--sign-off")
 
     def test_template_is_refused_until_filled(self):
         reg = json.loads((ROOT / "reference" / "templates" / "vlsit_model_register.json.tpl").read_text(encoding="utf-8"))

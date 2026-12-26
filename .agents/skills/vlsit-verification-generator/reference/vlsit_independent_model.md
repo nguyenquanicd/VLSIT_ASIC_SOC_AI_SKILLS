@@ -1,6 +1,6 @@
 # Independent verification model
 
-Guidance only; the mandatory requirements are R-320 to R-322 in [rule.md](../rule.md).
+Guidance only; the mandatory requirements are R-320 to R-322 in [rule.md](../rule.md). When the DUT connects to an external device, the peer is preferably the model of its manufacturer: see [vlsit_official_device_model.md](vlsit_official_device_model.md) (R-323 to R-325).
 
 ## Why two designs are not enough
 
@@ -13,7 +13,8 @@ When a controller talks to a second instance of itself, or to another design, th
 | DUT and an active model that is also the peer, with comparison | yes |
 | DUT and second design, checked by comparing sent and received data | no |
 | DUT in loopback, checked by comparing sent and received data | no |
-| DUT and purchased VIP without a self-written model | no; add the model beside the VIP |
+| DUT and official device model, with the self-written model judging the traffic | yes; the preferred environment for an external device |
+| DUT and official device model or purchased VIP without a self-written model | no; add the model beside it |
 
 A plain comparison of data sent and received may stay as an additional check. It needs the model beside it, because it does not see an error that both directions share.
 
@@ -31,7 +32,7 @@ At component level the model is the predictor of that component. At system level
 
 ## The register
 
-`sim/docs/00_plan/model_register.json`, started from `templates/vlsit_model_register.json.tpl`, lists the RTL, the models with sources, the links with the model that judges each of them, and the differences. `vlsit_model_check.py check` reads it before gate G1, after each regression and, with `--sign-off`, before sign-off.
+`sim/docs/00_plan/model_register.json`, started from `templates/vlsit_model_register.json.tpl`, lists the RTL, the models with sources, the links with the model that judges each of them, the external devices with their official models, and the differences. `vlsit_model_check.py check` reads it before gate G1, after each regression and, with `--sign-off`, before sign-off.
 
 The check finds shared files, instances, packages and headers. It cannot see that somebody translated the RTL by hand; a reviewer has to compare the structure of the two.
 

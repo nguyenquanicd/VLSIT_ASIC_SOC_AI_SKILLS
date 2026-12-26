@@ -68,6 +68,15 @@ class DvSpecCheck(unittest.TestCase):
         code, out = run(FILLED.replace("### 8.10 ", "### Other "), "design")
         self.assertIn('subsection "### 8.10" is missing', out)
 
+    def test_external_device_models(self):
+        head = FILLED.index("### 8.11 ")
+        end = FILLED.index("\n---", head)
+        code, out = run(FILLED[:head] + "### 8.11 External device models\n\n" + FILLED[end:], "design")
+        self.assertEqual(code, 1)
+        self.assertIn("external device model table of 8.11 has no table row", out)
+        code, out = run(FILLED[:head] + "### 8.11 External device models\n\nNo external device: on-chip bus only.\n" + FILLED[end:], "design")
+        self.assertEqual(code, 0, out)
+
     def test_component_without_limitations_and_status_without_sign_off(self):
         text = FILLED.replace("**Limitations.**", "**Notes.**")
         text = re.sub(r"\| Status \|[^\n]*\|", "| Status | Approved |", text)

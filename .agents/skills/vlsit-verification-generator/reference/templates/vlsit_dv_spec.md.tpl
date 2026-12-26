@@ -497,6 +497,14 @@ One row for each DUT interface and each end-to-end function. The same data, with
 
 Differences between model and RTL: <when the specification does not decide, both sides stay unchanged, the analysis is in `model_register.json`, and the named engineer chooses to fix the RTL, fix the model or clarify the specification>.
 
+### 8.11 External device models (R-323 to R-325)
+
+One row for each external device that the DUT connects to; the search record is in `model_register.json`. The device model is the peer of the DUT; the self-written model of 8.10 still judges the traffic. <When the DUT has no external device, replace the table with "No external device: reason".>
+
+| External device (part number) | Model used (file or location) | Origin | Version, license, redistribution | Configuration, timing checks | Reason when not the official model |
+|---|---|---|---|---|---|
+| <NOR flash, part number> | <wrapper and model file> | <official / third party / self-written> | <revision; license; allowed or not> | <speed grade; on> | <sources searched and result, or "official"> |
+
 ---
 
 ## 9. Test inventory

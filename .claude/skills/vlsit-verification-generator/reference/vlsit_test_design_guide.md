@@ -14,7 +14,7 @@ Terminology: Verification Intellectual Property (Verification IP) (VIP); Intelle
 - [5. Existing VIP first (R-254)](#5-existing-vip-first-r-254)
 - [6. Protocol standard and deviations (R-255)](#6-protocol-standard-and-deviations-r-255)
 - [7. VIP creation or update report (R-256)](#7-vip-creation-or-update-report-r-256)
-- [8. Detailed exclusion report (R-257)](#8-detailed-exclusion-report-r-257)
+- [8. Coverage audit and exclusion ledger (R-257)](#8-coverage-audit-and-exclusion-ledger-r-257)
 - [9. Force prohibition (R-258)](#9-force-prohibition-r-258)
 - [10. One verification report (R-259)](#10-one-verification-report-r-259)
 - [11. Large IP and measured closure](#11-large-ip-and-measured-closure)
