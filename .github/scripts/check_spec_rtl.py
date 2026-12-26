@@ -32,14 +32,14 @@ TOP = HEADER + """module m_top (
 );
     logic w_data;
 
-    // Adapt the input before applying the output polarity.
+    // Invert the input in the leaf; the top holds connections only.
     m_leaf u_leaf (
         .i_data (i_data),
         .o_data (w_data)
     );
 
-    // Invert the adapted output.
-    assign o_data = ~w_data;
+    // Rename the leaf output to the port.
+    assign o_data = w_data;
 endmodule
 """
 LEAF = HEADER + """module m_leaf (
@@ -47,8 +47,8 @@ LEAF = HEADER + """module m_leaf (
   input  wire  i_data,
   output logic o_data
 );
-    // Forward the input unchanged.
-    assign o_data = i_data;
+    // Invert the input.
+    assign o_data = ~i_data;
 endmodule
 """
 
@@ -71,6 +71,7 @@ def main():
     parser.add_argument("--templates", type=Path, required=True)
     args = parser.parse_args()
     templates = args.templates
+    sys.path.insert(0, str(SPEC / "scripts"))  # run_path does not add the folder of the script
     spec_tool = runpy.run_path(str(SPEC / "scripts" / "vlsit_spec_tool.py"))
     hds = (templates / "VLSIT_ASIC_IP_Design_Specification_Template.md").read_text(encoding="utf-8")
     module = (templates / "VLSIT_Module_Specification_Template.md").read_text(encoding="utf-8")
@@ -91,14 +92,15 @@ def main():
         rtl.mkdir()
         top = rtl / "m_top.sv"
         top.write_text(TOP, encoding="utf-8")
-        (rtl / "m_leaf.sv").write_text(LEAF, encoding="utf-8")
+        leaf = rtl / "m_leaf.sv"
+        leaf.write_text(LEAF, encoding="utf-8")
         template_table = [line for line in spec_tool["subsection"](hds, "14.2").splitlines()
                           if line.strip().startswith("|")]
         spec = root / "design.md"
         spec.write_text("\n".join(["## 14. RTL implementation contract", "### 14.2 RTL hierarchy", "",
                                    *template_table[:2],
-                                   "| m_top | Invert adapted output | Top | None | Data | top | N/A (in TOP) |",
-                                   "| m_leaf | Shared adaptation | m_top/u_leaf | None | Data | new | [Leaf](leaf.md) |",
+                                   "| m_top | Connect the leaf | Top | None | Data | top | N/A (in TOP) |",
+                                   "| m_leaf | Invert the input | m_top/u_leaf | None | Data | new | [Leaf](leaf.md) |",
                                    ""]), encoding="utf-8")
         spec_script = SPEC / "scripts" / "vlsit_spec_tool.py"
         missing_spec = run(spec_script, "modules", spec, expected=1)
@@ -114,10 +116,16 @@ def main():
         run(SCAN, rtl, "--top", "missing_top", expected=2)
 
         clean = run(CHECK, "check", rtl)
-        require(not any(line.startswith(("WARN HIE-02", "WARN CMT-01")) for line in clean.splitlines()), clean)
-        top.write_text(TOP.replace("    // Invert the adapted output.\n", ""), encoding="utf-8")
+        require(not any(line.startswith(("ERROR HIE-02", "WARN HIE-02", "WARN CMT-01")) for line in clean.splitlines()), clean)
+        leaf.write_text(LEAF.replace("    // Invert the input.\n", ""), encoding="utf-8")
         missing_comment = run(CHECK, "check", rtl)
         require("WARN CMT-01" in missing_comment, missing_comment)
+        leaf.write_text(LEAF, encoding="utf-8")
+        top.write_text(TOP.replace("o_data = w_data", "o_data = ~w_data"), encoding="utf-8")
+        top_logic = run(CHECK, "check", rtl, "--top", "m_top", expected=1)
+        require(any(line.startswith("ERROR HIE-02 ") for line in top_logic.splitlines()), top_logic)
+        existing = run(CHECK, "check", rtl, "--top", "m_top", "--existing-rtl")
+        require(any(line.startswith("WARN HIE-02 ") for line in existing.splitlines()), existing)
         top.write_text(TOP.replace("`timescale", "`default_nettype none\n`timescale"), encoding="utf-8")
         forbidden = run(CHECK, "check", rtl, expected=1)
         require(any(line.startswith("ERROR R-038 ") for line in forbidden.splitlines()), forbidden)
