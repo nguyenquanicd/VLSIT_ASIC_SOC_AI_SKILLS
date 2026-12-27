@@ -1,5 +1,6 @@
 {
  "meta": {
+  "schema": "vlsit-fusa/2",
   "ip": "DEMO_SRAMC",
   "version": "0.1",
   "date": "2026-12-24",
@@ -25,7 +26,8 @@
   "area_overhead_limit": 0.35,
   "area_overhead_limit_source": "assumed project limit",
   "gates_per_mem_bit": 0.25,
-  "gates_per_mem_bit_source": "assumed density ratio"
+  "gates_per_mem_bit_source": "assumed density ratio",
+  "mpfdi_h": 12
  },
  "fit_basis": {
   "logic_permanent_per_mgate": {
@@ -54,31 +56,36 @@
    "id": "AOU-01",
    "topic": "Goals",
    "status": "open",
-   "text": "The integrator confirms SG-01, SG-02, their ASIL and FTTI against the item HARA."
+   "text": "The integrator confirms SG-01, SG-02, their ASIL and FTTI against the item HARA.",
+   "check": "compare goals, ASIL and FTTI with the item HARA; record the result in the integration review"
   },
   {
    "id": "AOU-02",
    "topic": "Clock, reset, supply",
    "status": "open",
-   "text": "The SoC monitors clock, reset, voltage and temperature of this IP. The clock and reset monitor (SM-09) detects a stopped clock, a wrong frequency and an unintended or stuck reset within 0.11 ms with a coverage of at least 99 %, and the SoC tests it at every power-up."
+   "text": "The SoC monitors clock, reset, voltage and temperature of this IP. The clock and reset monitor (SM-09) detects a stopped clock, a wrong frequency and an unintended or stuck reset within 0.11 ms with a coverage of at least 99 %, and the SoC tests it at every power-up.",
+   "check": "read the monitor data in the SoC safety manual; stop the clock and hold the reset in the SoC test"
   },
   {
    "id": "AOU-03",
    "topic": "AXI manager",
    "status": "open",
-   "text": "The manager generates the bus code on writes and checks it on reads."
+   "text": "The manager generates the bus code on writes and checks it on reads.",
+   "check": "error injection on the bus code at the manager, in both directions"
   },
   {
    "id": "AOU-04",
    "topic": "Reaction",
    "status": "open",
-   "text": "The system fault manager reaches the safe state within 5 ms after fault_o."
+   "text": "The system fault manager reaches the safe state within 5 ms after fault_o.",
+   "check": "measure the time from fault_o to the safe state in the SoC test"
   },
   {
    "id": "AOU-05",
    "topic": "Self-test",
    "status": "open",
-   "text": "Software runs SM-07 and SM-08 at every power-up."
+   "text": "Software runs SM-07 and SM-08 at every power-up.",
+   "check": "review of the start-up software; the test result is logged at every power-up"
   }
  ],
  "malfunctions": [
@@ -306,7 +313,11 @@
    "flops": 2600,
    "mem_bits": 0,
    "size_basis": "estimated from the port list and buffer depth in the specification",
-   "size_confidence": "assumed"
+   "size_confidence": "assumed",
+   "modes_excluded": {
+    "commission": "an unintended transfer is counted in the row for a wrong address or ID",
+    "timing": "the bus has no time limit below the timeout; a late handshake is counted as omission"
+   }
   },
   {
    "id": "CTRL",
@@ -323,7 +334,11 @@
    "flops": 420,
    "mem_bits": 0,
    "size_basis": "estimated from the port list and buffer depth in the specification",
-   "size_confidence": "assumed"
+   "size_confidence": "assumed",
+   "modes_excluded": {
+    "commission": "an unintended write is counted in the row for a wrong write enable",
+    "timing": "a late action is counted in the row for a stuck state"
+   }
   },
   {
    "id": "LSC",
@@ -370,7 +385,12 @@
    "flops": 700,
    "mem_bits": 0,
    "size_basis": "estimated from the port list and buffer depth in the specification",
-   "size_confidence": "assumed"
+   "size_confidence": "assumed",
+   "modes_excluded": {
+    "omission": "no control in this block; it belongs to u_fsm",
+    "commission": "no control in this block; it belongs to u_fsm",
+    "timing": "no control in this block; it belongs to u_fsm"
+   }
   },
   {
    "id": "ENC",
@@ -405,7 +425,12 @@
    "flops": 700,
    "mem_bits": 0,
    "size_basis": "estimated from the port list and buffer depth in the specification",
-   "size_confidence": "assumed"
+   "size_confidence": "assumed",
+   "modes_excluded": {
+    "omission": "no control in this block; it belongs to u_fsm",
+    "commission": "no control in this block; it belongs to u_fsm",
+    "timing": "no control in this block; it belongs to u_fsm"
+   }
   },
   {
    "id": "EDC",
@@ -439,7 +464,12 @@
    "flops": 640,
    "mem_bits": 0,
    "size_basis": "estimated from the port list and buffer depth in the specification",
-   "size_confidence": "assumed"
+   "size_confidence": "assumed",
+   "modes_excluded": {
+    "omission": "registers hold static configuration, so a fault is always a wrong value",
+    "commission": "registers hold static configuration, so a fault is always a wrong value",
+    "timing": "registers hold static configuration, so a fault is always a wrong value"
+   }
   },
   {
    "id": "PERF",
@@ -648,7 +678,19 @@
     "restore": "bit clears itself after one injected error",
     "guard": "ignored unless ERR_INJ_KEY holds the unlock value and no functional transfer runs",
     "hardware": "xor gates in u_ecc_enc; size neglected in this example"
-   }
+   },
+   "runs": "continuous",
+   "dc_method": "formula",
+   "cost": {
+    "latency_cycles": 1,
+    "power": "low",
+    "verification": "medium",
+    "source": "estimate of the architecture round"
+   },
+   "dc_formula": "1 - miscorrected share of the multiple-bit errors: 1 - 40/128 for a 39 bit word; 1 or 2 wrong bits are always found",
+   "corrects": true,
+   "corrected_report": "correctable error counter in ERR_STATUS and alm_ecc_ce",
+   "covers_address": true
   },
   {
    "id": "SM-02",
@@ -662,7 +704,7 @@
    "frti_ms": 0.01,
    "dc_basis": "ISO 26262-5 Annex D, one-bit redundancy: low",
    "confidence": "literature",
-   "effects": "a few xor trees in the data path; size neglected in this example",
+   "effects": "a few xor trees in the data path; size in cost, failure rate neglected in this example",
    "injection": {
     "status": "planned",
     "scope": "detector",
@@ -672,6 +714,15 @@
     "restore": "bit clears itself after one injected error",
     "guard": "ignored unless ERR_INJ_KEY holds the unlock value and no functional transfer runs",
     "hardware": "one xor gate for each byte in u_axi_slv; neglected"
+   },
+   "runs": "continuous",
+   "dc_method": "expert",
+   "cost": {
+    "latency_cycles": 0,
+    "power": "low",
+    "verification": "low",
+    "source": "estimate of the architecture round",
+    "gates": 300
    }
   },
   {
@@ -696,7 +747,18 @@
     "restore": "bit clears itself after one injected error",
     "guard": "ignored unless ERR_INJ_KEY holds the unlock value and no functional transfer runs",
     "hardware": "xor gates in u_bus_edc; neglected"
-   }
+   },
+   "runs": "continuous",
+   "dc_method": "expert",
+   "cost": {
+    "latency_cycles": 0,
+    "power": "low",
+    "verification": "medium",
+    "source": "estimate of the architecture round"
+   },
+   "requires": [
+    "SM-01"
+   ]
   },
   {
    "id": "SM-04",
@@ -720,6 +782,14 @@
     "restore": "reset of both copies by software",
     "guard": "ignored unless ERR_INJ_KEY holds the unlock value and no functional transfer runs",
     "hardware": "one xor gate in u_fsm_dup; neglected"
+   },
+   "runs": "continuous",
+   "dc_method": "expert",
+   "cost": {
+    "latency_cycles": 0,
+    "power": "doubles u_fsm",
+    "verification": "high",
+    "source": "estimate of the architecture round"
    }
   },
   {
@@ -744,6 +814,15 @@
     "restore": "bit clears itself after one injected error",
     "guard": "ignored unless ERR_INJ_KEY holds the unlock value and no functional transfer runs",
     "hardware": "one xor gate in u_csr; neglected"
+   },
+   "runs": "continuous",
+   "dc_method": "expert",
+   "cost": {
+    "latency_cycles": 0,
+    "power": "low",
+    "verification": "low",
+    "source": "estimate of the architecture round",
+    "gates": 0
    }
   },
   {
@@ -768,6 +847,14 @@
     "restore": "bit clears itself after one injected error",
     "guard": "ignored unless ERR_INJ_KEY holds the unlock value and no functional transfer runs",
     "hardware": "one gate in u_timeout; neglected"
+   },
+   "runs": "continuous",
+   "dc_method": "expert",
+   "cost": {
+    "latency_cycles": 0,
+    "power": "low",
+    "verification": "low",
+    "source": "estimate of the architecture round"
    }
   },
   {
@@ -786,7 +873,17 @@
    "injection": {
     "status": "not_applicable",
     "reason": "it is a start-up test itself; the test controller of the SoC checks its failing signature"
-   }
+   },
+   "runs": "startup",
+   "dc_method": "expert",
+   "cost": {
+    "latency_cycles": 0,
+    "power": "low",
+    "verification": "medium",
+    "source": "estimate of the architecture round",
+    "gates": 0
+   },
+   "test_interval_h": 12
   },
   {
    "id": "SM-08",
@@ -804,7 +901,16 @@
    "injection": {
     "status": "not_applicable",
     "reason": "it is the software test that uses the error injection of the other mechanisms"
-   }
+   },
+   "runs": "startup",
+   "dc_method": "expert",
+   "cost": {
+    "latency_cycles": 0,
+    "power": "low",
+    "verification": "low",
+    "source": "estimate of the architecture round"
+   },
+   "test_interval_h": 12
   },
   {
    "id": "SM-09",
@@ -820,7 +926,15 @@
    "frti_ms": 0.01,
    "dc_basis": "ISO 26262-5 Annex D, clock monitoring with an independent reference: medium to high; to be confirmed by the integrator",
    "confidence": "assumed",
-   "effects": "outside this IP; size and failure rate are in the FMEDA of the SoC"
+   "effects": "outside this IP; size and failure rate are in the FMEDA of the SoC",
+   "runs": "continuous",
+   "dc_method": "expert",
+   "cost": {
+    "latency_cycles": 0,
+    "power": "low",
+    "verification": "by the integrator",
+    "source": "estimate of the architecture round"
+   }
   }
  ],
  "routes": [
@@ -911,7 +1025,9 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert"
   },
   {
    "id": "FM-002",
@@ -940,7 +1056,9 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert"
   },
   {
    "id": "FM-003",
@@ -968,7 +1086,9 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert"
   },
   {
    "id": "FM-004",
@@ -994,7 +1114,9 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert"
   },
   {
    "id": "FM-005",
@@ -1023,7 +1145,9 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert"
   },
   {
    "id": "FM-037",
@@ -1049,7 +1173,9 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert"
   },
   {
    "id": "FM-006",
@@ -1078,7 +1204,9 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert"
   },
   {
    "id": "FM-007",
@@ -1107,14 +1235,16 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert"
   },
   {
    "id": "FM-008",
    "block": "SRAM",
    "subpart": "array",
    "type": "permanent",
-   "mode": "Cell bit error",
+   "mode": "One or two cells of a word wrong",
    "share": 0.9,
    "local_effect": "wrong bit in a word",
    "goal_effect": "Wrong data written or returned",
@@ -1126,22 +1256,26 @@
    "f_safe_basis": "",
    "sm_rf": [
     {
-     "sm": "SM-01"
+     "sm": "SM-01",
+     "dc": 0.999,
+     "argument": "one or two wrong bits in a word are always detected by the code; the rest is the common check logic, which is tested at start-up"
     }
    ],
    "sm_latent": [
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "cell",
+   "share_basis": "expert"
   },
   {
    "id": "FM-009",
    "block": "SRAM",
    "subpart": "periphery",
    "type": "permanent",
-   "mode": "Address decoder or periphery fault",
-   "share": 0.1,
+   "mode": "Address decoder: wrong, no or several rows",
+   "share": 0.095,
    "local_effect": "wrong or several rows",
    "goal_effect": "Access to the wrong address",
    "goals": [
@@ -1159,7 +1293,33 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "address",
+   "share_basis": "expert"
+  },
+  {
+   "id": "FM-038",
+   "block": "SRAM",
+   "subpart": "periphery",
+   "type": "permanent",
+   "mode": "Write enable missing",
+   "share": 0.005,
+   "local_effect": "old word stays, its code is valid",
+   "goal_effect": "old data is delivered as new data",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ],
+   "mode_class": "control",
+   "share_basis": "expert"
   },
   {
    "id": "FM-010",
@@ -1185,7 +1345,10 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert",
+   "f_safe_method": "structural"
   },
   {
    "id": "FM-011",
@@ -1210,7 +1373,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert"
   },
   {
    "id": "FM-012",
@@ -1235,7 +1400,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert"
   },
   {
    "id": "FM-013",
@@ -1260,7 +1427,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert"
   },
   {
    "id": "FM-014",
@@ -1285,7 +1454,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert"
   },
   {
    "id": "FM-015",
@@ -1310,7 +1481,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert"
   },
   {
    "id": "FM-016",
@@ -1335,7 +1508,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert"
   },
   {
    "id": "FM-017",
@@ -1360,7 +1535,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert"
   },
   {
    "id": "FM-018",
@@ -1389,7 +1566,9 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert"
   },
   {
    "id": "FM-019",
@@ -1418,7 +1597,10 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert",
+   "f_safe_method": "usage_time"
   },
   {
    "id": "FM-020",
@@ -1447,7 +1629,10 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert",
+   "f_safe_method": "usage_time"
   },
   {
    "id": "FM-021",
@@ -1475,7 +1660,10 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert",
+   "f_safe_method": "usage_time"
   },
   {
    "id": "FM-022",
@@ -1501,7 +1689,10 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert",
+   "f_safe_method": "usage_time"
   },
   {
    "id": "FM-023",
@@ -1530,7 +1721,10 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert",
+   "f_safe_method": "usage_time"
   },
   {
    "id": "FM-024",
@@ -1559,7 +1753,10 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert",
+   "f_safe_method": "usage_time"
   },
   {
    "id": "FM-025",
@@ -1588,15 +1785,18 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert",
+   "f_safe_method": "usage_time"
   },
   {
    "id": "FM-026",
    "block": "SRAM",
    "subpart": "array",
    "type": "transient",
-   "mode": "Cell bit error",
-   "share": 0.98,
+   "mode": "One or two cells of a word flip",
+   "share": 0.9795,
    "local_effect": "wrong bit in a word",
    "goal_effect": "Wrong data written or returned",
    "goals": [
@@ -1616,7 +1816,39 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "cell",
+   "share_basis": "expert"
+  },
+  {
+   "id": "FM-039",
+   "block": "SRAM",
+   "subpart": "array with column interleaving of 8",
+   "type": "transient",
+   "mode": "More than two cells of a word flip",
+   "share": 0.0005,
+   "local_effect": "the code can miscorrect",
+   "goal_effect": "wrong data delivered",
+   "goals": [
+    "SG-01"
+   ],
+   "violation": "single",
+   "f_safe": 0,
+   "f_safe_basis": "",
+   "sm_rf": [
+    {
+     "sm": "SM-01",
+     "dc": 0.6875,
+     "argument": "formula 1 - 40/128, see SM-01"
+    }
+   ],
+   "sm_latent": [
+    {
+     "sm": "SM-07"
+    }
+   ],
+   "mode_class": "cell_multi",
+   "share_basis": "expert"
   },
   {
    "id": "FM-027",
@@ -1642,7 +1874,9 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "address",
+   "share_basis": "expert"
   },
   {
    "id": "FM-028",
@@ -1668,7 +1902,10 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert",
+   "f_safe_method": "usage_time"
   },
   {
    "id": "FM-029",
@@ -1693,7 +1930,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert"
   },
   {
    "id": "FM-030",
@@ -1718,7 +1957,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert"
   },
   {
    "id": "FM-031",
@@ -1743,7 +1984,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert"
   },
   {
    "id": "FM-032",
@@ -1768,7 +2011,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert"
   },
   {
    "id": "FM-033",
@@ -1793,7 +2038,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert"
   },
   {
    "id": "FM-034",
@@ -1818,7 +2065,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "omission",
+   "share_basis": "expert"
   },
   {
    "id": "FM-035",
@@ -1843,7 +2092,9 @@
     {
      "sm": "SM-08"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert"
   },
   {
    "id": "FM-036",
@@ -1872,7 +2123,9 @@
     {
      "sm": "SM-07"
     }
-   ]
+   ],
+   "mode_class": "value",
+   "share_basis": "expert"
   }
  ],
  "configs": [
@@ -1929,7 +2182,17 @@
    "elements": "u_fsm, u_fsm_dup",
    "coupling": "shared clock tree",
    "measure": "two cycles of delay, external clock monitor (AOU-02)",
-   "residual": "low"
+   "residual": "low",
+   "class": "clock",
+   "applies_to": [
+    "SM-04"
+   ],
+   "mechanisms": [
+    "SM-09"
+   ],
+   "recheck": "the monitor runs from another clock source, so a stopped clock does not stop it",
+   "verification": "stop and slow the clock in simulation; review of the SoC clock tree",
+   "result": "open until the integrator confirms AOU-02"
   },
   {
    "id": "DFI-02",
@@ -1937,7 +2200,17 @@
    "elements": "u_fsm, u_fsm_dup",
    "coupling": "shared reset",
    "measure": "separate synchronisers",
-   "residual": "low"
+   "residual": "low",
+   "class": "reset",
+   "applies_to": [
+    "SM-04"
+   ],
+   "mechanisms": [
+    "SM-09"
+   ],
+   "recheck": "the monitor has its own reset",
+   "verification": "glitch each reset branch in simulation",
+   "result": "open until the integrator confirms AOU-02"
   },
   {
    "id": "DFI-03",
@@ -1945,7 +2218,104 @@
    "elements": "u_fsm, u_fsm_dup",
    "coupling": "adjacent cells",
    "measure": "physical separation in the floorplan",
-   "residual": "to be verified in layout"
+   "residual": "to be verified in layout",
+   "class": "short",
+   "applies_to": [
+    "SM-04"
+   ],
+   "verification": "distance check of the two regions in the layout",
+   "result": "open, layout not available"
+  },
+  {
+   "id": "DFI-04",
+   "class": "clock_glitch",
+   "initiator": "Glitch on the common clock",
+   "elements": "u_fsm, u_fsm_dup",
+   "coupling": "one short pulse can disturb both copies in the same way",
+   "measure": "two cycles of delay between the copies, so the pulse meets different states",
+   "residual": "-",
+   "applies_to": [
+    "SM-04"
+   ],
+   "verification": "inject a short pulse in the gate level simulation",
+   "result": "open, planned in FI-04"
+  },
+  {
+   "id": "DFI-05",
+   "class": "supply",
+   "initiator": "Undervoltage or supply noise",
+   "elements": "u_fsm, u_fsm_dup, u_cmp",
+   "coupling": "one supply domain",
+   "measure": "voltage monitor of the SoC (AOU-02)",
+   "residual": "-",
+   "applies_to": [
+    "SM-04"
+   ],
+   "verification": "review of the SoC safety manual",
+   "result": "open until the integrator confirms AOU-02"
+  },
+  {
+   "id": "DFI-06",
+   "class": "test_debug",
+   "initiator": "Scan or debug mode active during operation",
+   "elements": "all blocks",
+   "coupling": "the mode changes all copies together",
+   "measure": "test mode is locked in operation; its state is visible in ERR_STATUS",
+   "residual": "-",
+   "applies_to": [
+    "SM-01",
+    "SM-03",
+    "SM-04",
+    "SM-05"
+   ],
+   "verification": "directed test: request the test mode in operation",
+   "result": "no way to enter the test mode found in the review"
+  },
+  {
+   "id": "DFI-07",
+   "class": "shared_bus",
+   "initiator": "Common input data of both copies",
+   "elements": "u_fsm, u_fsm_dup",
+   "coupling": "both copies read the same AXI inputs",
+   "measure": "bus code checked before both copies (SM-02, SM-03)",
+   "residual": "-",
+   "applies_to": [
+    "SM-04"
+   ],
+   "verification": "error injection on each input group",
+   "result": "covered by the FMEDA rows of u_axi_slv"
+  },
+  {
+   "id": "DFI-08",
+   "class": "configuration",
+   "initiator": "Common configuration registers",
+   "elements": "u_fsm, u_fsm_dup",
+   "coupling": "a wrong bit drives both copies in the same way",
+   "measure": "shadow copy of every register (SM-05)",
+   "residual": "-",
+   "applies_to": [
+    "SM-04"
+   ],
+   "verification": "flip each configuration bit in simulation",
+   "result": "covered by SM-05",
+   "mechanisms": [
+    "SM-05"
+   ],
+   "recheck": "the shadow registers are written once and are not read by the state machine"
+  },
+  {
+   "id": "DFI-09",
+   "class": "latch_up",
+   "initiator": "Latch-up or local heating",
+   "elements": "u_fsm, u_fsm_dup",
+   "coupling": "adjacent cells",
+   "measure": "physical distance (DFI-03); temperature monitor of the SoC (AOU-02)",
+   "residual": "-",
+   "applies_to": [
+    "SM-04"
+   ],
+   "verification": "layout review",
+   "result": "open, layout not available"
   }
  ],
  "fault_reaction": {
@@ -1957,38 +2327,99 @@
  "fault_injection": [
   {
    "id": "FI-01",
-   "target": "u_sram word",
-   "fault_model": "one and two bit flips",
+   "target": "u_sram word and check bits",
+   "fault_model": "bit flip, 1 to 4 bits in a word",
+   "level": "rtl",
    "sm": "SM-01",
-   "criterion": "alarm within FDTI and measured coverage not below the FMEDA value"
+   "population": 2457600,
+   "sample": 664,
+   "confidence": 0.99,
+   "error_margin": 0.05,
+   "workload": "random reads and writes over the whole address range with back pressure",
+   "observation": "AXI read data and response",
+   "diagnostic": "alm_ecc, ERR_STATUS",
+   "window_ms": 0.01,
+   "criterion": "every 1 and 2 bit error detected; the rest at least 68 %"
   },
   {
    "id": "FI-02",
-   "target": "u_wpipe, u_rpipe",
-   "fault_model": "bit flip and stuck-at",
+   "target": "u_axi_slv, u_wpipe, u_rpipe flops",
+   "fault_model": "single event upset",
+   "level": "rtl",
    "sm": "SM-03",
-   "criterion": "alarm within FDTI and measured coverage not below the FMEDA value"
+   "population": 4000,
+   "sample": 570,
+   "confidence": 0.99,
+   "error_margin": 0.05,
+   "workload": "random reads and writes over the whole address range with back pressure",
+   "observation": "AXI outputs, memory content",
+   "diagnostic": "alm_edc",
+   "window_ms": 0.01,
+   "criterion": "detected share at least 99 % at the lower bound; more faults when needed"
   },
   {
    "id": "FI-03",
-   "target": "u_fsm state and address",
-   "fault_model": "bit flip and stuck-at",
+   "target": "u_fsm gates",
+   "fault_model": "stuck-at 0 and 1",
+   "level": "netlist",
    "sm": "SM-04",
-   "criterion": "alarm within FDTI and measured coverage not below the FMEDA value"
+   "population": 24000,
+   "sample": 647,
+   "confidence": 0.99,
+   "error_margin": 0.05,
+   "workload": "random reads and writes over the whole address range with back pressure",
+   "observation": "memory address and control",
+   "diagnostic": "alm_lockstep",
+   "window_ms": 0.01,
+   "criterion": "detected share at least 99 % at the lower bound; more faults when needed"
   },
   {
    "id": "FI-04",
-   "target": "u_csr",
-   "fault_model": "bit flip",
-   "sm": "SM-05",
-   "criterion": "alarm within FDTI and measured coverage not below the FMEDA value"
+   "target": "common clock of u_fsm and u_fsm_dup",
+   "fault_model": "clock glitch",
+   "level": "netlist",
+   "sm": "SM-04",
+   "population": 2000,
+   "sample": 499,
+   "confidence": 0.99,
+   "error_margin": 0.05,
+   "workload": "random reads and writes over the whole address range with back pressure",
+   "observation": "memory address and control",
+   "diagnostic": "alm_lockstep",
+   "window_ms": 0.01,
+   "criterion": "no glitch leaves both copies equal and wrong"
   },
   {
    "id": "FI-05",
-   "target": "AXI READY",
-   "fault_model": "stuck at 0",
+   "target": "u_csr flops",
+   "fault_model": "single event upset",
+   "level": "rtl",
+   "sm": "SM-05",
+   "population": 640,
+   "sample": 327,
+   "confidence": 0.99,
+   "error_margin": 0.05,
+   "workload": "static configuration during traffic",
+   "observation": "configuration outputs",
+   "diagnostic": "alm_csr",
+   "window_ms": 0.01,
+   "criterion": "every flip detected"
+  },
+  {
+   "id": "FI-06",
+   "target": "handshake flops",
+   "fault_model": "single event upset",
+   "level": "rtl",
    "sm": "SM-06",
-   "criterion": "alarm within FDTI and measured coverage not below the FMEDA value"
+   "population": 120,
+   "sample": 102,
+   "confidence": 0.99,
+   "error_margin": 0.05,
+   "workload": "random reads and writes over the whole address range with back pressure",
+   "observation": "AXI handshake",
+   "diagnostic": "alm_timeout",
+   "window_ms": 0.02,
+   "criterion": "every blocked transfer reported within 1024 cycles"
   }
  ],
  "open_issues": [
@@ -2007,6 +2438,195 @@
  ],
  "sections": {
   "summary_vi": "Đây là ví dụ tổng hợp của skill, dựa trên một IP giả định. Số FIT là giá trị giữ chỗ, chỉ dùng để so sánh các cấu hình, không dùng cho sign-off.",
-  "scope": "A synthetic AXI4 SRAM controller that shows every feature of the model format."
+  "scope": "A synthetic AXI4 SRAM controller that shows every feature of the model format.",
+  "systematic": "The example lists the open activities with their owner; a release needs evidence for each one."
+ },
+ "base_rate": {
+  "method": "assumed values for the first architecture round, to be replaced by the handbook or the supplier",
+  "technology": "generic 28 nm CMOS, assumed",
+  "mission_profile": "8000 h operation in 15 years, assumed",
+  "junction_temp_c": "85, average during operation",
+  "confidence_level": "70 %, assumed",
+  "soft_error_conditions": "sea level, neutron and alpha, no derating by operating time",
+  "package": "not included; the integrator adds the package share",
+  "scaling": "none",
+  "set_reason": "clock below 200 MHz: a particle pulse in the logic is captured rarely compared with an upset of a flop; confirm with the library supplier"
+ },
+ "systematic": [
+  {
+   "id": "SYS-01",
+   "activity": "requirements",
+   "status": "done",
+   "evidence": "traceability in this model, checked by the script"
+  },
+  {
+   "id": "SYS-02",
+   "activity": "coding",
+   "status": "open",
+   "owner": "design team"
+  },
+  {
+   "id": "SYS-03",
+   "activity": "lint",
+   "status": "open",
+   "owner": "design team"
+  },
+  {
+   "id": "SYS-04",
+   "activity": "cdc",
+   "status": "open",
+   "owner": "design team"
+  },
+  {
+   "id": "SYS-05",
+   "activity": "verification",
+   "status": "open",
+   "owner": "design team"
+  },
+  {
+   "id": "SYS-06",
+   "activity": "coverage",
+   "status": "open",
+   "owner": "design team"
+  },
+  {
+   "id": "SYS-07",
+   "activity": "constraints",
+   "status": "open",
+   "owner": "design team"
+  },
+  {
+   "id": "SYS-08",
+   "activity": "equivalence",
+   "status": "open",
+   "owner": "design team"
+  },
+  {
+   "id": "SYS-09",
+   "activity": "rdc",
+   "status": "not_applicable",
+   "reason": "one reset domain; the two synchronised branches are compared in DFI-02"
+  },
+  {
+   "id": "SYS-10",
+   "activity": "dft",
+   "status": "open",
+   "owner": "test team"
+  },
+  {
+   "id": "SYS-11",
+   "activity": "layout",
+   "status": "open",
+   "owner": "physical design team"
+  },
+  {
+   "id": "SYS-12",
+   "activity": "configuration",
+   "status": "open",
+   "owner": "project lead"
+  },
+  {
+   "id": "SYS-13",
+   "activity": "tools",
+   "status": "open",
+   "owner": "safety manager"
+  }
+ ],
+ "ffi": [
+  {
+   "id": "FFI-01",
+   "kind": "memory",
+   "source": "u_perf",
+   "target": "u_csr",
+   "interference": "the counters overwrite a configuration register",
+   "measure": "separate address decode, no write path from u_perf",
+   "verification": "connectivity check"
+  },
+  {
+   "id": "FFI-02",
+   "kind": "time",
+   "source": "u_perf",
+   "target": "u_axi_slv",
+   "interference": "reading a counter delays a safety related access",
+   "measure": "counters are read through the register port, not through the data port",
+   "verification": "directed test with parallel reads"
+  },
+  {
+   "id": "FFI-03",
+   "kind": "information",
+   "source": "u_perf",
+   "target": "u_fault",
+   "interference": "a counter value is taken as a status",
+   "measure": "no connection from u_perf to u_fault",
+   "verification": "connectivity check"
+  }
+ ],
+ "port_failures": [
+  {
+   "port": "AXI read data",
+   "failure": "wrong data",
+   "goals": [
+    "SG-01"
+   ],
+   "indication": "SLVERR and fault_o"
+  },
+  {
+   "port": "AXI response",
+   "failure": "response missing",
+   "goals": [
+    "SG-02"
+   ],
+   "indication": "fault_o by the timeout"
+  },
+  {
+   "port": "AXI write",
+   "failure": "data stored at a wrong address",
+   "goals": [
+    "SG-01"
+   ],
+   "indication": "fault_o"
+  },
+  {
+   "port": "fault_o",
+   "failure": "alarm not raised",
+   "goals": [
+    "SG-01",
+    "SG-02"
+   ],
+   "indication": "only the start-up test of SM-08 shows it"
+  }
+ ],
+ "responsibilities": [
+  {
+   "activity": "Safety goals, ASIL and FTTI",
+   "supplier": "assumes them (SEooC)",
+   "integrator": "confirms them against the item"
+  },
+  {
+   "activity": "Clock, reset, voltage and temperature monitors",
+   "supplier": "states the needed coverage",
+   "integrator": "implements and tests them"
+  },
+  {
+   "activity": "Start-up tests",
+   "supplier": "delivers the hardware and the sequence",
+   "integrator": "runs them at every power-up and reacts"
+  },
+  {
+   "activity": "Failure rates",
+   "supplier": "states the assumptions",
+   "integrator": "scales them to the mission profile and adds the package"
+  },
+  {
+   "activity": "Fault injection",
+   "supplier": "runs the campaigns of the element",
+   "integrator": "tests the reaction from fault_o to the safe state"
+  }
+ ],
+ "optimize": {
+  "must": [],
+  "forbid": [],
+  "margin": 0.0,
+  "max_latency_cycles": 4
  }
 }

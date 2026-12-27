@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 # ---------------------------------------------------------------------------
 # File     : vlsit_test_fusa.py
-# Function : unit tests of the RTL scan, the comparison of a model with the RTL, and the recommendations
+# Function : unit tests of the RTL scan, the metrics by goal, the search for the least hardware, and the evidence checks
 # Author   : VLSI Technology
 # GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 # ---------------------------------------------------------------------------
-"""Run: python vlsit_test_fusa.py   (standard library only; exit 0 when every test passes)."""
+"""Run: python vlsit_test_fusa.py [class]   (standard library only; exit 0 when every test passes).
+
+The classes are independent: run them in parallel to save time."""
 import copy
+import itertools
 import json
 import subprocess
 import sys
@@ -17,7 +20,9 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SKILL / "scripts"))
+import vlsit_fusa_method as method  # noqa: E402
 import vlsit_fusa_model as m  # noqa: E402
+import vlsit_fusa_optimize as opt  # noqa: E402
 import vlsit_fusa_rtl as rtl  # noqa: E402
 import vlsit_fusa_rtl_parse as rp  # noqa: E402
 
@@ -161,6 +166,31 @@ endmodule
         self.assertEqual((inv["totals"]["mem_bits"], inv["totals"]["flops"]), (32768, 0))
         self.assertLess(inv["totals"]["gates"], 200)
 
+    def test_cone_shares(self):
+        (self.dir / "cone.sv").write_text("""
+module m_cone (input i_clk, input i_rst_n, input [7:0] i_d, input i_en, output reg [7:0] o_data, output reg o_valid);
+  reg [7:0] r_dead;
+  always @(posedge i_clk) o_data <= i_d;
+  always @(posedge i_clk or negedge i_rst_n) if (!i_rst_n) o_valid <= 1'b0; else o_valid <= i_en;
+  always @(posedge i_clk) r_dead <= i_d;
+endmodule
+""", encoding="utf-8")
+        code, out = self.run_script("vlsit_fusa_rtl.py", "scan", self.dir / "cone.sv", "--out", self.dir / "cone")
+        self.assertEqual(code, 0, out)
+        d = json.loads((self.dir / "cone" / "m_cone_safety_draft.json").read_text(encoding="utf-8"))
+        got = [(r["mode_class"], r["share"]) for r in d["fmeda"] if r["type"] == "transient"]
+        self.assertEqual([k for k, _ in got], ["value", "omission", "commission", "timing", "value"])
+        for (_, have), want in zip(got, (8 / 17, 1 / 51, 1 / 51, 1 / 51, 8 / 17)):
+            self.assertAlmostEqual(have, want, delta=0.0003)
+        self.assertAlmostEqual(sum(x for _, x in got), 1.0)
+        self.assertEqual({r["share_basis"] for r in d["fmeda"]}, {"cone"})
+
+    def test_memory_rows_of_the_draft(self):
+        _, draft = self.scan()
+        mem = next(b["id"] for b in draft["blocks"] if b.get("mem_bits"))
+        self.assertEqual([r["mode_class"] for r in draft["fmeda"] if r["block"] == mem],
+                         ["cell", "address", "control", "output", "cell", "cell_multi"])
+
     def test_expressions(self):
         def ev(text):
             return rp.Expr(rp.TOKEN.findall(text), {"A": 5, "L": [3, 9]}.__getitem__).value()
@@ -179,6 +209,7 @@ class RtlModel(Base):
         top = ids["m_top"]
         for b in d["blocks"]:
             b["function"] = "test"
+            b.pop("modes_excluded", None)
         d["blocks"].append({"id": "ECC", "name": "u_ecc", "function": "planned ECC", "parent": next(
             b["parent"] for b in d["blocks"] if b["id"] == top), "gates": 400, "flops": 0, "mem_bits": 448, "sm": "SM-02",
             "planned": True, "size_basis": "estimate", "size_confidence": "assumed"})
@@ -201,6 +232,7 @@ class RtlModel(Base):
                         "status": "planned", "scope": "detector", "control": "ERR_INJ.ecc", "stimulus": "flip", "expected": "a",
                         "restore": "self-clearing", "guard": "key", "hardware": "u_ecc"}}
         ex = json.loads((SKILL / "reference" / "vlsit_example_safety.json").read_text(encoding="utf-8"))
+        d["meta"].pop("schema")                          # these tests use the older schema, where evidence gaps are warnings
         d["meta"].update(date="2026-12-24", asil="B", source_spec="none", selected_config="CFG-2")
         d.update(budget=ex["budget"], fit_basis=ex["fit_basis"], assumptions=[], fmeda=rows, routes=[], fault_reaction={
             "collector": "u_lockstep", "reaction": "flag", "output": "o_fault"},
@@ -323,6 +355,7 @@ class Example(Base):
         new["mechanisms"][0]["dc_rf"] = 0.9
         new["dfa"].pop()
         self.assertEqual([c[2] for c in m.compare(ex, new)], ["changed: dc_rf", "removed"])
+        self.assertEqual({s for s, _ in path}, set(opt.search(ex)["set"]))
 
     def test_injection_and_integration_in_the_outputs(self):
         ex = m.load(SKILL / "reference" / "vlsit_example_safety.json")
@@ -342,6 +375,173 @@ class Example(Base):
             self.assertIn(want, text)
         with zipfile.ZipFile(self.dir / "out" / "demo_sramc_fmeda.xlsx") as z:
             self.assertIn("Error_Injection", z.read("xl/workbook.xml").decode("utf-8"))
+
+
+class Goals(unittest.TestCase):
+    """Metrics of each goal on a model that is small enough to check by hand."""
+
+    def model(self):
+        def sm(i, **kw):
+            return dict({"id": i, "name": i, "type": "t", "dc_rf": 0.99, "dc_latent": 0.9, "fdti_ms": 1, "frti_ms": 1}, **kw)
+
+        def row(i, block, goal, share, sms, typ="permanent", **kw):
+            return dict({"id": i, "block": block, "type": typ, "goals": [goal], "share": share, "f_safe": 0, "violation": "single",
+                         "sm_rf": [{"sm": s} for s in sms], "sm_latent": [{"sm": s} for s in sms or ["S1"]]}, **kw)
+        return {"meta": {"asil": "B"}, "budget": {"pmhf_share": 1, "lifetime_h": 1, "area_overhead_limit": 1},
+                "fit_basis": {k: {"value": 1e6 if "flop" in k else 1.0} for k in m.FIT_KEYS},
+                "safety_goals": [{"id": "G1", "ftti_ms": 10}, {"id": "G2", "ftti_ms": 10}],
+                "blocks": [{"id": "BIG", "name": "big", "parent": None, "gates": 9e6}, {"id": "TINY", "name": "tiny", "parent": None, "gates": 1e6},
+                           {"id": "H1", "name": "h1", "parent": None, "gates": 1e5, "sm": "S1"}],
+                "mechanisms": [sm("S1"), sm("S2", cost={"gates": 5e4}), sm("S3", cost={"gates": 1e6})],
+                "fmeda": [row("R1", "BIG", "G1", 1, ["S1"]), row("R2", "TINY", "G2", 0.5, ["S2", "S3"]),
+                          row("R3", "TINY", "G2", 0.5, ["S2"]),
+                          row("R4", "H1", "G1", 1, [], violation="multiple")],
+                "configs": [{"id": "C1", "name": "c", "mechanisms": ["S1"]}], "dfa": []}
+
+    def test_weak_goal_is_not_hidden(self):
+        d = self.model()
+        r = m.compute_config(d, d["configs"][0])
+        self.assertGreater(r["pooled"]["spfm_p"], 0.89)
+        self.assertEqual(r["goals"]["G2"]["spfm_p"], 0.0)
+        self.assertEqual((r["pass"], r["weakest_goal"]), (False, "G2"))
+        self.assertAlmostEqual(r["goals"]["G1"]["spfm_p"], 1 - 0.09 / 9.1)
+
+    def test_goal_asil_and_view(self):
+        d = self.model()
+        d["safety_goals"][1]["asil"] = "A"                 # no quantitative target
+        self.assertEqual(m.compute_config(d, d["configs"][0])["weakest_goal"], "G1")
+        self.assertTrue(m.compute_config(d, d["configs"][0])["gates"]["SPFM permanent"])
+        d = self.model()
+        d["fmeda"][1]["goal_view"] = {"G2": {"f_safe": 1.0, "f_safe_basis": "x"}}
+        self.assertAlmostEqual(m.compute_config(d, d["configs"][0])["goals"]["G2"]["spfm_p"], 0.5)
+
+    def test_safe_faults_of_the_element_count(self):
+        d = self.model()
+        d["fmeda"][1]["goals"] = ["G1"]                    # TINY now serves both goals
+        x = m.compute_config(d, d["configs"][0])["goals"]["G2"]
+        self.assertAlmostEqual(x["spfm_p"], 0.5)
+        self.assertAlmostEqual(x["focus"], 0.0)
+
+    def test_self_test_has_no_transient_credit(self):
+        s = {"id": "S", "dc_rf": 0.9, "dc_latent": 0.9}
+        self.assertEqual(m.entry_dc(s, {}, "rf", "transient"), 0.9)
+        for runs in ("startup", "on_demand", "periodic"):
+            self.assertEqual(m.entry_dc(dict(s, runs=runs), {}, "rf", "transient"), 0.0)
+            self.assertEqual(m.entry_dc(dict(s, runs=runs), {}, "latent", "permanent"), 0.9)
+        self.assertEqual(m.entry_dc(dict(s, dc_rf_transient=0.5), {}, "rf", "transient"), 0.5)
+
+    def test_search_is_minimal(self):
+        d = self.model()
+        got = opt.search(d)
+        self.assertEqual((got["set"], got["proven"]), (["S1", "S2"], True))
+        ex = m.load(SKILL / "reference" / "vlsit_example_safety.json")
+        for asil in ("B", "C", "D"):
+            p, got = opt.Problem(ex, (), asil), opt.search(ex, asil=asil)
+            ids = list(p.sms)
+            sets = [set(c) for n in range(len(ids) + 1) for c in itertools.combinations(ids, n)]
+            best = min(p.key(c) for c in sets if p.must <= c and p.ok(c))
+            self.assertEqual((p.key(set(got["set"])), got["proven"]), (best, True), asil)
+
+    def test_search_obeys_relations(self):
+        d = self.model()
+        d["mechanisms"][1]["requires"] = ["S3"]
+        self.assertEqual(set(opt.search(d)["set"]), {"S1", "S2", "S3"})
+        d["mechanisms"][1]["excludes"] = ["S1"]
+        self.assertIsNone(opt.search(d)["set"])
+        d = self.model()
+        d["dfa"] = [{"id": "D1", "applies_to": ["S1"], "mechanisms": ["S3"]}]
+        self.assertIn("S3", opt.search(d)["set"])
+        d = self.model()
+        d["blocks"][2]["sm"], d["fault_reaction"] = "S3", {"collector": "h1"}
+        self.assertIn("S3", opt.search(d)["set"])          # the alarm collector is never removed
+        d["blocks"][2]["name"], d["fault_reaction"] = "Alarm block", {"collector": "alarm block (new) in the IP"}
+        self.assertIn("S3", opt.search(d)["set"])          # also when prose names it
+
+    def test_margins(self):
+        d = self.model()
+        k = dict(opt.margins(d, {"id": "C", "name": "", "mechanisms": ["S1", "S2"]}))
+        self.assertAlmostEqual(k["S2"], 1 - 0.9 / 0.99, delta=0.001)
+
+
+class Evidence(Base):
+    def example(self):
+        return m.load(SKILL / "reference" / "vlsit_example_safety.json")
+
+    def test_gaps_are_errors_or_warnings(self):
+        def broken(change, want):
+            d = self.example()
+            change(d)
+            err = m.check(d)[0]
+            self.assertTrue(any(want in e for e in err), (want, err))
+
+        def sm(d, i):
+            return m.index(d, "mechanisms")[i]
+        broken(lambda d: sm(d, "SM-01").pop("dc_method"), "SM-01.dc_method must be")
+        broken(lambda d: sm(d, "SM-04").update(dc_rf=0.995, argument="x"), "needs another method")
+        broken(lambda d: sm(d, "SM-04").pop("runs"), "SM-04.runs is missing")
+        broken(lambda d: sm(d, "SM-01").pop("corrected_report"), "corrects errors silently")
+        broken(lambda d: sm(d, "SM-01").pop("covers_address"), "for an address fault")
+        broken(lambda d: sm(d, "SM-07").update(test_interval_h=100), "longer than the multiple-point")
+        broken(lambda d: sm(d, "SM-04").update(dc_method="fault_injection"), "no campaign with a result")
+        broken(lambda d: d["configs"][3]["mechanisms"].remove("SM-09"), "SM-04 needs SM-09")
+        broken(lambda d: d["configs"][3]["mechanisms"].append("SM-02"), "no gate needs SM-02")
+        broken(lambda d: d["fault_reaction"].update(collector="somewhere"), "names no block")
+        broken(lambda d: d["base_rate"].pop("technology"), "base_rate needs technology")
+        broken(lambda d: d["base_rate"].pop("set_reason"), "combinational logic")
+        broken(lambda d: d["dfa"].pop(), "does not examine: latch_up")
+        broken(lambda d: d["dfa"][0].pop("recheck"), "recheck must say")
+        broken(lambda d: d["fault_injection"][0].update(sample=100), "664 are needed")
+        broken(lambda d: d["fault_injection"][2].update(level="rtl"), "stuck-at faults in RTL")
+        broken(lambda d: d["systematic"].pop(), "systematic does not list: tools")
+        broken(lambda d: d["ffi"].pop(), "ffi does not examine: information")
+        broken(lambda d: d["assumptions"][0].pop("check"), "without check")
+        broken(lambda d: d["fmeda"][0].pop("share_basis"), "share_basis must be")
+        broken(lambda d: d["blocks"][2].pop("modes_excluded"), "no permanent row for commission, timing")
+        perm = next(k for k, r in enumerate(self.example()["fmeda"]) if r["type"] == "permanent" and r["f_safe"] > 0)
+        broken(lambda d: d["fmeda"][perm].update(f_safe_method="usage_time"), "does not become safe")
+        old = self.example()
+        old["meta"].pop("schema")
+        old["dfa"].pop()
+        self.assertEqual(m.check(old)[0], [])
+        self.assertTrue(any(w.startswith("older schema: dfa does not examine") for w in m.check(old)[1]))
+
+    def test_campaign_result_limits_the_claim(self):
+        d = self.example()
+        fi, sm = d["fault_injection"][2], m.index(d, "mechanisms")["SM-04"]
+        sm["dc_method"] = "fault_injection"
+        fi["result"] = {"detected": 640, "undetected": 0, "safe": 7}
+        self.assertTrue(any("lower bound of its campaign" in e for e in m.check(d)[0]))
+        fi.update(sample=900, result={"detected": 880, "undetected": 0, "safe": 20})
+        self.assertEqual(m.check(d)[0], [])
+        fi["result"]["safe"] = 10
+        self.assertTrue(any("do not add up" in e for e in m.check(d)[0]))
+
+    def test_formulas(self):
+        self.assertEqual(method.sample_size(10 ** 9, 0.95, 0.01), 9604)
+        self.assertAlmostEqual(method.z_value(0.99), 2.5758, places=3)
+        flat = {"areas": [{"fit_per_transistor": 1e-3, "transistors": 1000}], "years_since_1998": 0, "process_fit": 1.0,
+                "arrhenius_k": 3480, "phases": [{"tj_c": 55, "hours": 100}], "off_hours": 100}
+        self.assertAlmostEqual(method.die_rate(flat), 1.0)   # 2 FIT, at the reference temperature, half of the time
+        hot = dict(flat, phases=[{"tj_c": 100, "hours": 100}])
+        self.assertGreater(method.die_rate(hot), 3.0)
+
+    def test_outputs(self):
+        code, out = self.run_script("vlsit_functional_safety_analysis.py", "all", SKILL / "reference" / "vlsit_example_safety.json",
+                                    "--out", self.dir / "out")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Safety goals of CFG-3", out)
+        text = (self.dir / "out" / "demo_sramc_safety_manual.md").read_text(encoding="utf-8")
+        self.assertNotIn("NOT STATED", text)
+        for want in ("What the integrator must do", "Clock and reset monitor", "Failure modes at the boundary", "Responsibilities"):
+            self.assertIn(want, text)
+        spec = (self.dir / "out" / "demo_sramc_safety_spec.md").read_text(encoding="utf-8")
+        for want in ("### Result of each safety goal", "### Sensitivity of the verdict", "### Least hardware for ASIL D", "proven minimum",
+                     "## 13. Systematic faults"):
+            self.assertIn(want, spec)
+        with zipfile.ZipFile(self.dir / "out" / "demo_sramc_fmeda.xlsx") as z:
+            book = z.read("xl/workbook.xml").decode("utf-8")
+        for want in ("Goals", "Sensitivity", "Cost", "DFA", "Systematic"):
+            self.assertIn('name="%s"' % want, book)
 
 
 if __name__ == "__main__":

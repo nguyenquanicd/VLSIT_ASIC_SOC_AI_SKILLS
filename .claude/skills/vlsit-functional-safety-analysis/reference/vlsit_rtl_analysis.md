@@ -54,7 +54,10 @@ Gates are a coarse estimate in two-input NAND equivalents: 6 for a flop, 5 for a
 - `rtl` of a block names what it contains: `top.u_a` is the logic written directly in that instance, `top.u_a/**` is the instance with everything below.
 - Instances below `--merge-below` gates join the own logic of the parent. Lower the value when a small instance is a mechanism, so that it gets its own block (R-009). `--depth` limits the hierarchy of a large SoC; start with a low value to see the whole, then scan a subsystem alone.
 - Connections come from the ports. A bus that is driven in parts shows more connections than really exist; delete those that the RTL does not contain. In a design with more than 40 connections the draft draws only the widest input and output of each block and marks the others with `draw` false. Set `draw` to true on every connection that carries a safety-relevant signal or an alarm, and group small blocks when a tab is still hard to read.
-- The failure mode rows are a frame with `TODO` and empty values. `check` refuses them until they are completed.
+- The failure mode rows are a frame with `TODO`. `check` refuses them until they are completed.
+- The shares of logic blocks are a proposal with `share_basis` `cone`: flops (transient) and gates (permanent) are assigned to the data, control and alarm outputs whose logic cone contains them, and logic that several kinds use is divided equally. The share of the control outputs is divided equally between omission, commission and timing. Correct the kind of an output when its name misled the scan. The cone of a large `always` block is too wide, because every condition counts for every signal in it.
+- A row `without a path to an output` is a hint: unused logic, state that only software reads, or simulation code that the scan read as hardware. The last case means that a synthesis macro is missing; scan again with `--define`.
+- Memories get the memory classes without shares, because these depend on the failure rates.
 - Blocks can be merged or split. `verify` accepts any grouping as long as each instance is counted once.
 - Hardware that a recommendation adds is a block with `planned` set to true, its `sm`, an estimated size and no `rtl`.
 
@@ -71,7 +74,7 @@ If the earlier analysis is a document without a model, compare goal by goal and 
 
 ## Recommendations
 
-`suggest` adds each mechanism of the model to the as-built configuration, alone and step by step, until all gates pass. So enter the possible mechanisms as `absent` with their planned hardware first. Then write one entry in `recommendations` for each useful step:
+`suggest` adds each mechanism of the model to the as-built configuration, alone and as the cheapest path that was found, until all gates pass. So enter the possible mechanisms as `absent` with their planned hardware first. Then write one entry in `recommendations` for each useful step:
 
 | Field | Content |
 |---|---|
@@ -83,4 +86,4 @@ If the earlier analysis is a document without a model, compare goal by goal and 
 | `verification` | how to show that it works, normally with a fault injection |
 | `status` | proposed, accepted, rejected, done |
 
-The mathematically best path is not always the best design. Consider also latency, timing, area, software effort and reuse, and say where you deviate from `suggest` and why. A weakness without an effect on the metrics (an open alarm, a shared reset, a missing error injection) still needs a recommendation. This skill never changes the RTL; an accepted recommendation is handed over as a change request.
+The cheapest path is not always the best design. Consider also latency, timing, area, software effort and reuse, and say where you deviate from `suggest` and why. A weakness without an effect on the metrics (an open alarm, a shared reset, a missing error injection) still needs a recommendation. This skill never changes the RTL; an accepted recommendation is handed over as a change request.

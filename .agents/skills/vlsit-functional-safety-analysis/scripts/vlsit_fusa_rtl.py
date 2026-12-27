@@ -57,6 +57,9 @@ CODES = {"ecc", "parity", "crc or signature"}
 ALARM = re.compile(r"(?:^|_)(?:err|error|alarm|alm|fault|mismatch|sbe|dbe|perr|fatal)(?=_|\d|$)", re.I)
 STATE = re.compile(r"(?:^|_)(?:state|fsm|st)(?=_|$)", re.I)
 RTL_SUFFIX = (".sv", ".v")
+CONTROL = re.compile(r"(?:^|_)(?:[ap]?(?:aw|ar|w|r|b)?(?:valid|ready)|vld|rdy|req|ack|nack|gnt|grant|en|ena|enable|we|re|rd|wr|irq|"
+                     r"intr|int|start|stop|done|busy|last|first|sel|full|empty|oe|cs|csn|clr|flush|abort|trig|pulse|psel|penable|"
+                     r"pwrite|pslverr|state|fsm)(?=_|\d|$)", re.I)
 
 
 class ScanError(Exception):
@@ -361,6 +364,89 @@ def size_of(inv, path, whole):
     return dict(s) if s and whole else None
 
 
+def cone_shares(d, nets, owner, bid):
+    """Share of the state and of the logic of a block behind its data, control and alarm outputs.
+
+    Return {"permanent": {kind: share}, "transient": {...}, "outputs": {kind: [names]}}; kind "none" reaches no output.
+    Logic that several kinds use is divided equally between them.
+    """
+    paths = {p for p, b in owner.items() if b == bid}
+    root = d.root.path
+    ends, weight = {}, {}
+    for p in paths:
+        n = nets.nodes[p]
+        for s in set(n.weight) | set(n.regs):
+            weight[(p, s)] = (n.weight.get(s, 0.0) + 6.0 * n.regs.get(s, 0), n.regs.get(s, 0))
+        for s, sig in n.signals.items():
+            leaves = any(owner.get(q[0]) != bid for q in nets.fwd.get((p, s), ())) or p == root and n.ports.get(s) == "output"
+            if leaves and (s in n.writes or n.ports.get(s) == "output"):
+                base = s.split(".")[-1]
+                kind = "alarm" if ALARM.search(base) else "control" if CONTROL.search(base) or sig["bits"] == 1 else "data"
+                ends.setdefault(kind, []).append((p, s))
+    seen = {}
+    for kind, starts in sorted(ends.items()):
+        done, todo = set(starts), list(starts)
+        while todo:
+            p, s = todo.pop()
+            near = [(p, x) for x in nets.nodes[p].sources.get(s, ())] + [q for q in nets.back.get((p, s), ()) if q[0] in paths]
+            for q in near:
+                if q not in done:
+                    done.add(q)
+                    todo.append(q)
+        for q in done:
+            seen.setdefault(q, []).append(kind)
+    out = {"outputs": {k: sorted({s.split(".")[-1] for _, s in v}) for k, v in ends.items()}}
+    for k, typ in enumerate(("permanent", "transient")):
+        total_w = sum(w[k] for w in weight.values())
+        part = {}
+        for q, w in sorted(weight.items()):
+            for kind in seen.get(q, ["none"]):
+                part[kind] = part.get(kind, 0.0) + w[k] / len(seen.get(q, ["none"]))
+        out[typ] = {kind: v / total_w for kind, v in part.items() if total_w and v / total_w >= 0.0005}
+    return out
+
+
+def draft_rows(b, cone):
+    """[(type, mode class, text, share, basis)] of a block, and the reasons for classes without a row."""
+    rows, missing = [], {}
+    if b["mem_bits"]:                                    # shares depend on the failure rates, which the scan does not know
+        for typ, modes in (
+                ("permanent", (("cell", "wrong value of one or two cells"), ("address", "address decoder: wrong, no or several rows"),
+                               ("control", "write enable or timing of the memory"), ("output", "output register or multiplexer"))),
+                ("transient", (("cell", "one or two cells flip in a word"), ("cell_multi", "more than two cells flip in a word")))):
+            rows += [(typ, k, text, None, "") for k, text in modes]
+        return rows, missing
+    for typ in ("permanent", "transient"):
+        part = cone.get(typ, {})
+        if typ == "transient" and not b["flops"]:
+            continue
+        if not part:
+            rows += [(typ, k, text, 0.25, "uniform") for k, text in (
+                ("value", "wrong value"), ("omission", "action missing"), ("commission", "unintended action"),
+                ("timing", "action too early or too late"))]
+            continue
+        got = []
+        names = {k: ", ".join(v[:3]) + (" and %d more" % (len(v) - 3) if len(v) > 3 else "") for k, v in cone["outputs"].items()}
+        if part.get("data"):
+            got.append(("value", "wrong value on %s" % names["data"], part["data"]))
+        if part.get("control"):
+            for k, text in (("omission", "action missing on %s"), ("commission", "unintended action on %s"),
+                            ("timing", "action too early or too late on %s")):
+                got.append((k, text % names["control"], part["control"] / 3))
+        if part.get("alarm"):
+            got.append(("omission", "alarm not raised on %s" % names["alarm"], part["alarm"]))
+        if part.get("none"):
+            got.append(("value", "state or logic without a path to an output of the block", part["none"]))
+        shares = [round(x[2], 4) for x in got]
+        big = shares.index(max(shares))
+        shares[big] = round(shares[big] + 1 - sum(shares), 4)
+        rows += [(typ, k, text, s, "cone") for (k, text, _), s in zip(got, shares)]
+        for k in ("value", "omission", "commission", "timing"):
+            if k not in [x[0] for x in got]:
+                missing[k] = "TODO: the scan found no output for this class"
+    return rows, missing
+
+
 def draft(d, nets, inv, merge_below, depth):
     """Blocks and connections in the schema of vlsit_model_schema.md, with FMEDA rows to complete."""
     blocks, owner, ids = [], {}, {}
@@ -449,15 +535,15 @@ def draft(d, nets, inv, merge_below, depth):
     for b in blocks:
         if b["id"] in parents:
             continue
-        for typ, modes in (("permanent", ("wrong value", "lost, late or unintended action", "no effect outside the block")),
-                           ("transient", ("wrong value", "lost, late or unintended action", "no effect outside the block"))):
-            if typ == "transient" and not b["flops"] and not b["mem_bits"]:
-                continue
-            for mode in (("wrong cell content", "wrong row or stuck output") if b["mem_bits"] and not b["flops"] else ()) + modes:
-                rows.append({"id": "FM-%03d" % (len(rows) + 1), "block": b["id"], "subpart": "", "type": typ,
-                             "mode": "TODO: " + mode, "local_effect": "", "goal_effect": "", "goals": [], "violation": "",
-                             "share": None, "f_safe": None, "f_safe_basis": "", "sm_rf": [], "sm_latent": []})
-    return {"meta": {"ip": d.root.module, "version": "0.1", "date": "", "asil": "", "source_spec": "", "selected_config": "",
+        found, missing = draft_rows(b, cone_shares(d, nets, owner, b["id"]))
+        if missing:
+            b["modes_excluded"] = missing
+        for typ, kind, text, share, basis in found:
+            rows.append({"id": "FM-%03d" % (len(rows) + 1), "block": b["id"], "subpart": "", "type": typ, "mode_class": kind,
+                         "mode": "TODO: " + text, "local_effect": "", "goal_effect": "", "goals": [], "violation": "",
+                         "share": share, "share_basis": basis, "f_safe": None, "f_safe_basis": "", "f_safe_method": "",
+                         "sm_rf": [], "sm_latent": []})
+    return {"meta": {"schema": "vlsit-fusa/2", "ip": d.root.module, "version": "0.1", "date": "", "asil": "", "source_spec": "", "selected_config": "",
                      "source_rtl": {"top": inv["top"], "inventory": inv["top"] + "_rtl_inventory.json",
                                     "parameters": {k: v for k, v in inv["parameters"].items() if isinstance(v, int)},
                                     "files": len(inv["files"])}},

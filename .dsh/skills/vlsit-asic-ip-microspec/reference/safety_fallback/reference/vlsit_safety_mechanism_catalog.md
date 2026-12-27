@@ -27,7 +27,7 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md). Coverage
 | Alarm path | alarm lost | dual-rail alarm, error injection at start-up | supports the latent metric | |
 | Any logic, latent faults | stuck fault in a mechanism | LBIST, MBIST at start or periodically | by measured stuck-at coverage | transient faults |
 
-How software injects an error into each of these mechanisms is in [vlsit_error_injection.md](vlsit_error_injection.md).
+Which of them to choose, in which order and for which ASIL is in [vlsit_technique_guide.md](vlsit_technique_guide.md). How software injects an error into each of these mechanisms is in [vlsit_error_injection.md](vlsit_error_injection.md).
 
 ## Protection from A to B
 
@@ -42,6 +42,8 @@ For each route answer four questions, and enter the answers as spans:
 
 - ECC over data only: a wrong row returns a valid code word.
 - Corrected errors are not counted or reported: a permanent fault stays latent.
+- Self-test or LBIST credited against transient faults.
+- A write enable fault under ECC: the old word stays and its code is valid.
 - One comparator, clock gate or reset flop shared by both lockstep copies.
 - A mechanism enabled by an unprotected CSR bit.
 - BIST claimed against single-point faults, although it runs once per drive cycle.

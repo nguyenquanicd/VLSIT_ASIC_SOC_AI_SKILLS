@@ -2,7 +2,9 @@
 
 These rules are mandatory every time this skill runs. When this file, SKILL.md and a file in `reference/` differ, this file wins.
 
-Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is never reused or renumbered, a statement that starts with MUST or MUST NOT, a Why line and a Check line. No two rules may repeat or contradict each other. `check`, `score`, `suggest`, `compare` and `all` are actions of `scripts/vlsit_functional_safety_analysis.py`; `scan` and `verify` are actions of `scripts/vlsit_fusa_rtl.py`. Terms are in [reference/vlsit_glossary.md](reference/vlsit_glossary.md).
+Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is never reused or renumbered, a statement that starts with MUST or MUST NOT, a Why line and a Check line. No two rules may repeat or contradict each other. `check`, `score`, `optimize`, `sensitivity`, `suggest`, `compare`, `manual` and `all` are actions of `scripts/vlsit_functional_safety_analysis.py`; `scan` and `verify` are actions of `scripts/vlsit_fusa_rtl.py`. Terms are in [reference/vlsit_glossary.md](reference/vlsit_glossary.md).
+
+Rules R-030, R-031, R-033 to R-042 apply to every new model (`meta.schema` is `vlsit-fusa/2`). For a stored model without this field `check` reports the same findings as warnings, so that an old result can be reproduced; rewrite the model before it is used for a new decision.
 
 <!-- VLSIT_RULE_MAP_START -->
 **Rule map** (generated; the rules below are the authority)
@@ -10,10 +12,11 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | Section | Rules | Count |
 |---|---|---:|
 | General | R-001 .. R-002 | 2 |
-| Inputs and assumptions | R-003 .. R-005 | 3 |
-| Analysis | R-006 .. R-012 | 10 |
+| Inputs and assumptions | R-003 .. R-031 | 4 |
+| Analysis | R-006 .. R-039 | 15 |
+| Evidence | R-034 .. R-042 | 6 |
 | Analysis from RTL | R-019 .. R-025 | 6 |
-| Verdict and output | R-023 .. R-018 | 7 |
+| Verdict and output | R-023 .. R-018 | 9 |
 <!-- VLSIT_RULE_MAP_END -->
 
 ## General
@@ -44,6 +47,11 @@ MUST take every block, interface, size and behaviour from the specification, the
 MUST give every failure rate, size, safe fraction and coverage a source and a confidence of `measured`, `supplier`, `literature` or `assumed`.
 - Why: the metrics are only as good as their inputs, and the reader must see which inputs are weak.
 - Check: `check` rejects missing sources and prints the evidence level.
+
+### R-031 Conditions of the base failure rates
+MUST record method, technology, mission profile, junction temperature, confidence level, soft error conditions, package share and scaling of the base failure rates, and say how transients of combinational logic are treated.
+- Why: a failure rate without its conditions cannot be scaled, compared or defended.
+- Check: `check` lists missing fields and recalculates a die model when one is given.
 
 ## Analysis
 
@@ -97,6 +105,63 @@ MUST evaluate at least three configurations, one of them without mechanisms.
 - Why: the user needs to see which mechanism reaches the target and what it costs.
 - Check: manual - count the configurations in the score table.
 
+### R-030 Complete classes of failure modes
+MUST give every function block rows for omission, commission, timing and value, and every memory rows for cells, address decoder, control and multiple-bit upsets, or a reason in `modes_excluded` for each class left out.
+- Why: a class that nobody thought of is counted as covered.
+- Check: `check` lists missing classes.
+
+### R-033 Basis of shares and safe faults
+MUST state for every row whether its share is `uniform`, `expert`, `cone` or `netlist`, and for every safe fraction whether it comes from structure, use over time or fault injection.
+- Why: equal shares are a placeholder, and the verdict often changes when they are replaced.
+- Check: `check` rejects a missing basis, and time of use as a reason for a safe permanent fault.
+
+### R-036 Dependent failures by initiator
+MUST examine every initiator class of the schema for each redundancy, give each entry the redundancy, the measure, its verification and its result, and check each added measure against the same initiator.
+- Why: the missed initiator is usually the one that nobody listed, and a measure that fails with the function gives no protection.
+- Check: `check` lists missing classes and fields.
+
+### R-038 Least hardware that passes
+MUST run `optimize` before the configurations are proposed, show the smallest, the balanced and the widest design next to the proposed one, and give `extra_reason` for each mechanism that no gate needs.
+- Why: protection that no goal needs costs area, power, latency and verification without lowering the risk.
+- Check: `check` lists mechanisms without a reason; the script says whether a minimum is proven or only the best found.
+
+### R-039 Relations between mechanisms
+MUST enter for each mechanism what it needs, what it excludes, its hardware, latency and verification effort, and put mechanisms with a purpose outside the metrics into `optimize.must`.
+- Why: the search removes everything that the model does not explain.
+- Check: `check` rejects a selected configuration that breaks a relation and a cost without a source.
+
+## Evidence
+
+### R-034 Method behind each coverage
+MUST give each mechanism one coverage method: `deterministic`, `formula`, `fault_injection` or `expert`; claim more than 99 % only with one of the first three.
+- Why: a typical value from a table says nothing about this implementation.
+- Check: `check` rejects a high expert value, a missing formula and a claim above the lower bound of its campaign.
+
+### R-035 When a mechanism runs
+MUST state when each mechanism runs, give no credit against transient faults to a mechanism that runs only at start-up or on demand, and no latent credit when its test interval is longer than the multiple-point fault detection interval.
+- Why: a test cannot find a fault that is gone, or has already done harm, before the test starts.
+- Check: the script removes the credit; `check` rejects a test interval that is too long.
+
+### R-037 Corrected errors are reported
+MUST make every corrected error visible to software and state the reaction in an Assumption of Use before latent coverage is claimed for the corrected faults.
+- Why: a permanent fault that is corrected silently stays until the second fault defeats the code.
+- Check: `check` rejects a correcting mechanism without `corrected_report`; manual - an Assumption of Use names the reaction.
+
+### R-040 Fault injection campaigns that prove a number
+MUST plan a campaign for each mechanism that decides the verdict, with level, fault list, sample size for the stated confidence, workload, observation and diagnostic points, and time window, and enter the measured result.
+- Why: a campaign without a sample size or observation points produces a number that proves nothing.
+- Check: `check` recalculates the sample size and compares the claim with the lower bound; manual - the critical mechanisms of `sensitivity` have a campaign.
+
+### R-041 Systematic faults and interference
+MUST list the state of each activity against systematic faults with evidence, owner or reason, and examine interference in memory, time and information when blocks of different criticality share the element.
+- Why: the hardware metrics are blind to design errors, which reach both copies of a redundancy.
+- Check: `check` lists missing activities and kinds; manual - the evidence was opened, not only named.
+
+### R-042 Safety manual for the integrator
+MUST deliver the safety manual with safe states, Assumptions of Use and how to confirm each, software tests, failure modes at the ports, rate conditions and responsibilities.
+- Why: the result holds only when the integrator does their part, and they do not read the FMEDA.
+- Check: `all` writes the file; `check` lists assumptions without a confirmation method and missing sections.
+
 ## Analysis from RTL
 
 ### R-019 Complete RTL
@@ -140,6 +205,16 @@ MUST give a recommendation with priority, finding, change, alternative and verif
 MUST derive pass or fail only from the gates computed by the script.
 - Why: a high score can hide one violated target that the assessor will find.
 - Check: manual - the reported verdict equals the script output.
+
+### R-029 One verdict for each goal
+MUST judge every safety goal with its own metrics and its own ASIL, let the weakest goal decide, and report the goals that pass although their own logic is weakly controlled.
+- Why: totals over all goals let a well protected goal hide a failing one.
+- Check: the script computes each goal and warns about weak modes; manual - the report names the weakest goal.
+
+### R-032 Weak blocks and sensitivity stay visible
+MUST report with every verdict the blocks that are not or only weakly protected, the remaining margin, the inputs that turn the verdict, and the mechanisms whose coverage decides it.
+- Why: a PASS that depends on one assumed number is a different result from a PASS with margin.
+- Check: `all` writes these tables and `sensitivity` prints them; manual - the report to the user repeats the critical entries.
 
 ### R-017 No tuned inputs
 MUST NOT change a failure rate, share, safe fraction or coverage in order to reach a target.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ---------------------------------------------------------------------------
 # File     : vlsit_functional_safety_analysis.py
-# Function : Check the safety model and write the safety specification, FMEDA workbook and draw.io pages from it
+# Function : Check the safety model and write the safety specification, safety manual, FMEDA workbook and draw.io pages
 # Author   : VLSI Technology
 # GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 # ---------------------------------------------------------------------------
@@ -13,8 +13,11 @@ Actions:
   fmeda    write <ip>_fmeda.xlsx
   drawio   write <ip>_safety.drawio
   spec     write <ip>_safety_spec.md
-  all      check, then write the three files
-  suggest  rank further mechanisms by their effect and show a path to a passing configuration
+  manual   write <ip>_safety_manual.md for the integrator
+  all      check, then write the four files
+  optimize show the cheapest, a balanced and the widest passing design, and what each selected mechanism buys
+  sensitivity  show how the verdict changes with the shares, safe faults, base rates and coverages
+  suggest  rank further mechanisms by their effect and show the cheapest path to a passing configuration
   compare  list the changes against an earlier model (--with OLD.json)
 
 Exit codes: 0 success, 1 error in the model or the arguments, 2 the selected
@@ -27,6 +30,7 @@ Examples:
   vlsit_functional_safety_analysis.py score safety.json --asil D
   vlsit_functional_safety_analysis.py all safety.json --out output
   vlsit_functional_safety_analysis.py suggest safety.json --config CFG-RTL
+  vlsit_functional_safety_analysis.py optimize safety.json --asil B
   vlsit_functional_safety_analysis.py compare safety.json --with safety_v1.json
 """
 import argparse
@@ -35,19 +39,9 @@ from pathlib import Path
 
 import vlsit_fusa_drawio as drawio
 import vlsit_fusa_model as m
+import vlsit_fusa_report as report
 import vlsit_fusa_xlsx as xlsx
-
-
-def table(head, rows):
-    def cell(v):
-        return str(v).replace("|", "\\|").replace("\n", "<br>")
-    return "\n".join(["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
-                     + ["| " + " | ".join(cell(c) for c in r) + " |" for r in rows]) + "\n"
-
-
-def pct(v):
-    # Floor, so that 98.999 % is never shown as 99.00 %.
-    return "%.2f %%" % (int(v * 10000 + 1e-9) / 100.0)
+from vlsit_fusa_report import pct, table
 
 
 def verdict(ok, level):
@@ -63,7 +57,7 @@ def score_rows(model, asil=None):
         own = m.compute_config(model, m.element_only(model, c), asil)
         out.append([c["id"], c["name"], pct(r["spfm_p"]), pct(r["spfm_t"]), pct(r["lfm"]), "%.4f" % r["pmhf"],
                     pct(r["area"]), "%.1f" % r["score"], verdict(r["pass"], level), ", ".join(fails) or "-",
-                    r["worst"][1] or "-", ", ".join(ext) or "-",
+                    r["weakest_goal"] or "-", r["worst"][1] or "-", ", ".join(ext) or "-",
                     "%s, %.1f" % (verdict(own["pass"], level), own["score"]) if ext else "same"])
     return out
 
@@ -133,7 +127,8 @@ def suggest_text(model, cfg):
         o.append(table(["Add", "Name"] + METRIC_HEAD, [[s, names[s]["name"]] + metric_cells(r) for s, r in alone]))
     end = start
     if path:
-        o.append("Step by step, largest gain first:\n")
+        o.append("Step by step%s:\n" % (
+            ", the cheapest passing set that was found, most useful first" if path[-1][1]["pass"] else ", largest gain first"))
         o.append(table(["Step", "Add", "Name"] + METRIC_HEAD, [
             [k, s, names[s]["name"]] + metric_cells(r) for k, (s, r) in enumerate(path, 1)]))
         end = path[-1][1]
@@ -150,7 +145,21 @@ def suggest_text(model, cfg):
 
 
 SCORE_HEAD = ["Config", "Name", "SPFM perm.", "SPFM trans.", "LFM", "PMHF (FIT)", "Area", "Score", "Verdict",
-              "Failed gates", "Worst row", "At integration", "Element alone"]
+              "Failed gates", "Weakest goal", "Worst row", "At integration", "Element alone"]
+
+
+def optimize_text(model, cfg):
+    return "\n".join(["Designs that reach every gate:\n", table(*report.designs(model, cfg)), report.DESIGNS_NOTE + "\n",
+                      "What each mechanism of %s buys:\n" % cfg["id"], table(*report.costs(model, cfg))])
+
+
+def sensitivity_text(model, cfg):
+    first, second = report.sensitivity(model, cfg)
+    o = ["Verdict of %s with other inputs:\n" % cfg["id"], table(*first)]
+    if second[1]:
+        o += ["Coverage of one mechanism that may be lost, as a fraction of its value, while every gate still passes. A mechanism that "
+              "decides the verdict needs evidence first:\n", table(*second)]
+    return "\n".join(o)
 
 
 def spec_text(model, files):
@@ -165,7 +174,8 @@ def spec_text(model, files):
         ["Selected configuration", "%s %s" % (cfg["id"], cfg["name"])],
         ["Result", "%s, score %.1f" % (verdict(res["pass"], level), res["score"])],
         ["Credited mechanisms at integration", ", ".join(m.integration(model, cfg)) or "none"],
-        ["Evidence level", level], ["Diagrams", files["drawio"]], ["FMEDA workbook", files["fmeda"]]]))
+        ["Evidence level", level], ["Diagrams", files["drawio"]], ["FMEDA workbook", files["fmeda"]],
+        ["Safety manual", files["manual"]]]))
     o.append("> This document supports an ISO 26262:2018 safety case. It is not a certificate, a confirmation review "
              "or a functional safety assessment.%s\n" % (
                  " Failure rates or coverages are assumptions, so the verdict compares configurations and is not "
@@ -218,6 +228,9 @@ def spec_text(model, files):
          "%g" % (s["fdti_ms"] + s["frti_ms"]), m.sm_ftti(model, s["id"]) or "n/a", s["dc_basis"], s["confidence"]]
         for s in model["mechanisms"]]))
     o.append(integration_note(model))
+    o.append("### Evidence of the coverage\n")
+    o.append("A mechanism that runs only at start-up or on demand gets no credit for transient faults.\n")
+    o.append(table(*report.evidence(model)))
     o.append(injection_text(model))
     if src:
         o.append("### Mechanisms found in the RTL\n")
@@ -247,8 +260,7 @@ def spec_text(model, files):
                          "" if sm else r.get("gaps", {}).get("%s>%s" % (a, b), "no active mechanism")])
         o.append(table(["From", "To", "Protected by", "Note"], rows))
     head(7, "Dependent failure analysis", "dfa")
-    o.append(table(["ID", "Initiator", "Elements", "Coupling mechanism", "Measure", "Residual"], [
-        [d["id"], d["initiator"], d["elements"], d["coupling"], d["measure"], d.get("residual", "")] for d in model["dfa"]]))
+    o.append(table(*report.dfa(model)))
     head(8, "FMEDA results", "fmeda")
     lim = res["limits"]
     if lim:
@@ -261,16 +273,29 @@ def spec_text(model, files):
     o.append(table(["Row", "Block", "Type", "Failure mode", "Lambda (FIT)", "DC RF", "Residual (FIT)"], [
         [r["id"], r["block"], r["type"], r["mode"], "%.5f" % v["lambda"], pct(v["dc"]), "%.6f" % v["rf"]] for v, r in rk]))
     o.append("The complete tables are in the workbook.\n")
+    o.append("### Result of each safety goal (%s)\n" % cfg["id"])
+    o.append(table(*report.goals(model, cfg)))
+    o.append(report.GOALS_NOTE + "\n")
+    o.append("### Result of each block (%s)\n" % cfg["id"])
+    o.append("A block without protection stays visible here, also when the total passes.\n")
+    o.append(table(*report.blocks(model, cfg)))
+    o.append("### Sensitivity of the verdict (%s)\n" % cfg["id"])
+    o.append(sensitivity_text(model, cfg))
+    o.append("### Base failure rates\n")
+    o.append(table(*report.fit_record(model)))
     head(9, "Safety score of each configuration", "configs")
     o.append(table(SCORE_HEAD, score_rows(model)))
     o.append(integration_note(model))
     o.append("A configuration passes only when every gate passes. The score ranks configurations and never offsets a failed gate.\n")
     o.append(table(["Config", "Mechanisms", "Note"], [[c["id"], ", ".join(c["mechanisms"]) or "none", c.get("note", "")]
                                                      for c in model["configs"]]))
+    o.append("### Least hardware for ASIL %s\n" % meta["asil"])
+    o.append(optimize_text(model, cfg))
     head(10, "Verification and fault injection plan", "verification")
     if model.get("fault_injection"):
-        o.append(table(["ID", "Target", "Fault model", "Mechanism", "Pass criterion"], [
-            [x["id"], x["target"], x["fault_model"], x["sm"], x["criterion"]] for x in model["fault_injection"]]))
+        o.append(table(*report.campaigns(model)))
+        o.append("The coverage counts detected faults against all dangerous faults; safe faults are left out. The model may claim at most "
+                 "the lower bound.\n")
     head(11, "Open issues", "open_issues")
     if model.get("open_issues"):
         o.append(table(["ID", "Issue", "Owner", "Impact"], [[x["id"], x["text"], x.get("owner", ""), x.get("impact", "")]
@@ -294,7 +319,13 @@ def spec_text(model, files):
                         "Status"], rows))
     o.append("### Effect of further mechanisms\n")
     o.append(suggest_text(model, base))
-    head(13, "Abbreviations")
+    head(13, "Systematic faults and freedom from interference", "systematic")
+    o.append("Random hardware metrics say nothing about design errors. These activities control them:\n")
+    o.append(table(*report.systematic(model)))
+    if model.get("ffi"):
+        o.append("### Freedom from interference\n")
+        o.append(table(*report.interference(model)))
+    head(14, "Abbreviations")
     o.append(table(["Term", "Meaning"], [list(x) for x in drawio.ABBR] + [
         ["DFA", "Dependent Failure Analysis"], ["FMEDA", "Failure Modes, Effects and Diagnostic Analysis"]]
         + [list(x) for x in meta.get("abbreviations", [])]))
@@ -315,7 +346,8 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("action", choices=["check", "score", "fmeda", "drawio", "spec", "all", "suggest", "compare"])
+    ap.add_argument("action", choices=["check", "score", "fmeda", "drawio", "spec", "manual", "all", "optimize", "sensitivity",
+                                       "suggest", "compare"])
     ap.add_argument("model", help="safety model JSON")
     ap.add_argument("--out", help="output folder (default: folder of the model)")
     ap.add_argument("--config", help="configuration to draw and report instead of meta.selected_config")
@@ -345,9 +377,13 @@ def main():
             print(suggest_text(model, m.selected(model) if a.config else m.as_built(model) or m.selected(model)))
             return 0
         cfg = m.selected(model)
+        if a.action in ("optimize", "sensitivity"):
+            print(optimize_text(model, cfg) if a.action == "optimize" else sensitivity_text(model, cfg))
+            return 0
         res = m.compute_config(model, cfg)
         ip = "".join(ch if ch.isalnum() else "_" for ch in model["meta"]["ip"].lower()).strip("_")
-        names = {"fmeda": ip + "_fmeda.xlsx", "drawio": ip + "_safety.drawio", "spec": ip + "_safety_spec.md"}
+        names = {"fmeda": ip + "_fmeda.xlsx", "drawio": ip + "_safety.drawio", "spec": ip + "_safety_spec.md",
+                 "manual": ip + "_safety_manual.md"}
         todo = [] if a.action == "score" else (list(names) if a.action == "all" else [a.action])
         out = Path(a.out) if a.out else Path(a.model).resolve().parent
         old = [str(out / names[k]) for k in todo if (out / names[k]).exists()]
@@ -372,10 +408,14 @@ def main():
                 return 1
         if "spec" in todo:
             (out / names["spec"]).write_text(spec_text(model, names), encoding="utf-8")
+        if "manual" in todo:
+            (out / names["manual"]).write_text(report.manual(model), encoding="utf-8")
         for k in todo:
             print("WROTE: %s" % (out / names[k]))
         print("ASIL %s, evidence level %s" % (model["meta"]["asil"], m.evidence_level(model)))
         print(table(SCORE_HEAD, score_rows(model)), end="")
+        print("\nSafety goals of %s:\n" % cfg["id"])
+        print(table(*report.goals(model, cfg)), end="")
         if m.integration(model):
             print("NOTE: " + INTEGRATION_NOTE)
         return 0 if res["pass"] else 2

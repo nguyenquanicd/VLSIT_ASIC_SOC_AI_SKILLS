@@ -11,6 +11,7 @@ import zipfile
 from xml.sax.saxutils import escape
 
 import vlsit_fusa_model as m
+import vlsit_fusa_report as report
 
 STYLES = {  # bold, size, fill, border, wrap, number format id
     "plain": (0, 10, None, 0, 1, 0), "title": (1, 14, None, 0, 0, 0), "head": (1, 10, "E4DFEC", 1, 1, 0),
@@ -158,7 +159,7 @@ def build(model):
     a.row(["Yellow cells are inputs; change them and the workbook recalculates."], "plain")
     a.row(["Input", "Value", "Confidence", "Source"], "head")
     ref = {}
-    for k in m.FIT_KEYS:
+    for k in m.FIT_KEYS + ((m.SET_KEY,) if m.SET_KEY in model["fit_basis"] else ()):
         e = model["fit_basis"][k]
         ref[k] = "Assumptions!$B$%d" % a.row([k + " (FIT)", e["value"], e["confidence"], e["source"]],
                                              ["key", "input", "cell", "cell"])
@@ -191,18 +192,19 @@ def build(model):
                    ["key", "cell", "int", "int", "int", "cell", "num", "num", "cell"])
             continue
         r, f = bf.r, m.block_fit(model, x)
+        comb = "+C%d/1000000*%s" % (r, ref[m.SET_KEY]) if m.SET_KEY in ref else ''
         brow[x["id"]] = r
         bf.row([x["id"], x["name"], x.get("gates", 0), x.get("flops", 0), x.get("mem_bits", 0), x.get("sm") or "",
                 F("C%d/1000000*%s+E%d/1048576*%s" % (r, ref[m.FIT_KEYS[0]], r, ref[m.FIT_KEYS[1]]), f["permanent"]),
-                F("D%d/1000000*%s+E%d/1048576*%s" % (r, ref[m.FIT_KEYS[2]], r, ref[m.FIT_KEYS[3]]), f["transient"]),
+                F("D%d/1000000*%s+E%d/1048576*%s" % (r, ref[m.FIT_KEYS[2]], r, ref[m.FIT_KEYS[3]]) + comb, f["transient"]),
                 "%s (%s)" % (x.get("size_basis", "estimate from the specification"), x.get("size_confidence", "assumed"))],
                ["key", "cell", "input", "input", "input", "cell", "num", "num", "cell"])
 
     # SM_Catalog with the configuration matrix
-    sc = Sheet("SM_Catalog", [10, 30, 18, 46, 10, 10, 10, 10, 10, 36, 12] + [14] * len(cfgs), (2, 2))
+    sc = Sheet("SM_Catalog", [10, 30, 18, 46, 10, 10, 10, 10, 10, 36, 12] + [14] * len(cfgs) + [14], (2, 2))
     sc.row(["Safety mechanisms and configuration matrix (1 = present)"], "title")
     sc.row(["SM", "Name", "Type", "Principle", "DC_RF", "DC_latent", "FDTI ms", "FRTI ms", "FTTI ms", "Coverage basis",
-            "Confidence"] + [c["id"] for c in cfgs], "head")
+            "Confidence"] + [c["id"] for c in cfgs] + ["DC_RF transient"], "head")
     srow = {}
     for s in model["mechanisms"]:
         lim = m.sm_ftti(model, s["id"])
@@ -210,8 +212,10 @@ def build(model):
             [s["id"], s["name"] + (" (at integration, %s)" % s["aou"] if s.get("location") == "integration" else ""), s["type"],
              s["principle"], s.get("dc_rf", 0), s.get("dc_latent", 0), s["fdti_ms"],
              s["frti_ms"], lim if lim is not None else "n/a", s["dc_basis"], s["confidence"]]
-            + [1 if s["id"] in c["mechanisms"] else 0 for c in cfgs],
-            ["key", "cell", "cell", "cell", "inpct", "inpct", "input", "input", "cell", "cell", "cell"] + ["input"] * len(cfgs))
+            + [1 if s["id"] in c["mechanisms"] else 0 for c in cfgs] + [m.entry_dc(s, {}, "rf", "transient")],
+            ["key", "cell", "cell", "cell", "inpct", "inpct", "input", "input", "cell", "cell", "cell"] + ["input"] * len(cfgs)
+            + ["inpct"])
+    tcol = col(12 + len(cfgs))
     ccol = {c["id"]: col(12 + i) for i, c in enumerate(cfgs)}
 
     def act(cid, sid):
@@ -232,7 +236,9 @@ def build(model):
                 + [x.get("reason") or ", ".join(x.get("evidence", [])) or x.get("hardware", "")])
 
     # FMEDA sheets
-    fsheets, tot = [], {}
+    fsheets, tot, gcol = [], {}, {}
+    gids = [g["id"] for g in model["safety_goals"]]
+    owns = {g: {q["block"] for q in model["fmeda"] if g in q["goals"]} for g in gids}
     base = ["ID", "Block", "Sub-part", "Failure mode", "Local effect", "Effect on safety goal", "Goals", "Violation",
             "Block FIT", "Share", "Lambda FIT", "F_safe", "F_safe basis", "SM against single-point", "SM against latent"]
     for t in m.FAULT_TYPES:
@@ -240,13 +246,17 @@ def build(model):
         cols = ["Lambda", "DC_RF", "Lambda SPF/RF"] + (["DC_L", "Lambda MPF,L"] if perm else []) + ["Lambda not safe"]
         n = len(cols)
         sh = Sheet("FMEDA_" + t.capitalize(), [9, 14, 18, 28, 28, 30, 9, 10, 11, 9, 11, 9, 26, 18, 18]
-                   + [12] * (n * len(cfgs)), (3, 4))
+                   + [12] * (n * len(cfgs)) + [9] * (3 * len(gids)), (3, 4))
         sh.row(["FMEDA - %s faults (FIT)" % t], "title")
         for i, c in enumerate(cfgs):
             for j in range(n):
                 sh.put(2, 16 + i * n + j, "%s %s" % (c["id"], c["name"]) if j == 0 else "", "group")
+        g0 = 16 + n * len(cfgs)
+        for i, g in enumerate(gids):
+            for j in range(3):
+                sh.put(2, g0 + 3 * i + j, g if j == 0 else "", "group")
         sh.r = 3
-        sh.row(base + cols * len(cfgs), "head")
+        sh.row(base + cols * len(cfgs) + ["Counts", "Not safe", "Single"] * len(gids), "head")
         rows = [r for r in model["fmeda"] if r["type"] == t]
         for q in rows:
             r = sh.r
@@ -263,10 +273,13 @@ def build(model):
                 L = [col(16 + i * n + j) + str(r) for j in range(n)]
 
                 def dcf(which, key):
-                    letter = "E" if key == "dc_rf" else "F"
-                    parts = ["%s*%s" % (act(c["id"], e["sm"]), repr(e["dc"]) if "dc" in e
-                                        else "SM_Catalog!$%s$%d" % (letter, srow[e["sm"]]))
-                             for e in q.get("sm_" + which, [])]
+                    letter = "F" if key == "dc_latent" else "E" if perm else tcol
+                    parts = [repr(q["f_perceived"])] if which == "latent" and q.get("f_perceived") else []
+                    for e in q.get("sm_" + which, []):
+                        s = m.index(model, "mechanisms")[e["sm"]]
+                        plain = "dc" not in e and m.entry_dc(s, e, which, t) == m.entry_dc(s, {}, which, t)
+                        parts.append("%s*%s" % (act(c["id"], e["sm"]), "SM_Catalog!$%s$%d" % (letter, srow[e["sm"]]) if plain
+                                                else repr(m.entry_dc(s, e, which, t))))
                     return "MAX(0,%s)" % ",".join(parts) if parts else "0"
                 vals.append(F("K%d%s" % (r, "*" + act(c["id"], own) if own else ""), v["lambda"]))
                 ns = "%s*(1-$L%d)" % (L[0], r)
@@ -278,6 +291,11 @@ def build(model):
                     vals.append(F("(%s-%s)*(1-%s)" % (ns, L[2], L[3]), v["latent"]))
                 vals.append(F(ns, v["ns"]))
                 st += ["num", "pct", "num"] + (["pct", "num"] if perm else []) + ["num"]
+            for g in gids:
+                fs, vio = m.goal_view(q, g)
+                same = g in q["goals"] and "f_safe" not in q.get("goal_view", {}).get(g, {})
+                vals += [1 if q["block"] in owns[g] else 0, F("1-$L%d" % r, 1 - fs) if same else 1 - fs, 1 if vio == "single" else 0]
+                st += ["cell", "cell", "cell"]
             sh.row(vals, st)
         last, r = sh.r - 1, sh.r
         sh.put(r, 1, "Total", "key")
@@ -290,7 +308,73 @@ def build(model):
                 L = col(16 + i * n + j)
                 sh.put(r, 16 + i * n + j, F("SUM(%s4:%s%d)" % (L, L, last), s[k]), "num")
                 tot[(c["id"], t, k)] = "%s!%s%d" % (sh.name, L, r)
+
+        def rng(c):
+            return "%s!$%s$4:$%s$%d" % (sh.name, col(c), col(c), last)
+        for i, c in enumerate(cfgs):
+            lam, dc = rng(16 + i * n), rng(16 + i * n + 1)
+            for k, g in enumerate(gids):
+                e, d, s1 = (rng(g0 + 3 * k + j) for j in range(3))
+                x = {"lambda": "SUMPRODUCT(%s,%s)" % (lam, e), "ns": "SUMPRODUCT(%s,%s)" % (lam, d),
+                     "rf": "SUMPRODUCT(%s,%s,%s,1-%s)" % (lam, d, s1, dc)}
+                if perm:
+                    x["latent"] = "SUMPRODUCT(%s,%s,1-%s*(1-%s),1-%s)" % (lam, d, s1, dc, rng(16 + i * n + 3))
+                for key, text in x.items():
+                    gcol[(c["id"], g, t, key)] = text if rows else "0"
         fsheets.append(sh)
+
+    # Goals: every configuration and goal on its own row; the verdict is the worst of them
+    gs = Sheet("Goals", [12, 10, 7, 9, 9, 11] + [12] * 7 + [10] * 3 + [12, 12] + [9] * 4 + [9] * 4 + [44], (2, 2))
+    gs.row(["Metrics of each safety goal"], "title")
+    gs.row(["Config", "Goal", "ASIL", "Limit SPFM", "Limit LFM", "Limit PMHF", "Lambda perm.", "RF perm.", "Latent", "Not safe perm.",
+            "Lambda trans.", "RF trans.", "Not safe trans.", "SPFM perm.", "SPFM trans.", "LFM", "Dual-point", "PMHF", "SPFM perm.",
+            "SPFM trans.", "LFM", "PMHF", "Part SPFM", "Part LFM", "Part PMHF", "Unused allowance", "Goal"], "head")
+    grows, gmap = {}, m.index(model, "safety_goals")
+    word = lambda ok: "PASS" if ok else "FAIL"  # noqa: E731
+    for c in cfgs:
+        ev = m.Evaluator(model)
+        sums = ev.sums(ev.mask(c["mechanisms"]))[0]
+        first_g = gs.r
+        for g in gids:
+            x, r, lim, sm = res[c["id"]]["goals"][g], gs.r, res[c["id"]]["goals"][g]["limits"], sums[g]
+            asil = m.goal_asil(model, gmap[g])
+            if lim:
+                same = asil == meta["asil"]
+                limits = [F(ref["spfm_target"], lim[0]) if same else lim[0], F(ref["lfm_target"], lim[1]) if same else lim[1],
+                          F("%s*%s" % (ref["pmhf_target_fit"] if same else repr(m.TARGETS[asil][2]), ref["pmhf_share"]), lim[2])]
+            else:
+                limits = ["none"] * 3
+            vals = [c["id"], g, asil] + limits
+            for t, keys in (("permanent", (("lambda", 0), ("rf", 1), ("latent", 2), ("ns", 3))),
+                            ("transient", (("lambda", 0), ("rf", 1), ("ns", 3)))):
+                vals += [F(gcol[(c["id"], g, t, k)], sm[t == "transient"][j]) for k, j in keys]
+            vals += [F("IF(G%d=0,1,1-H%d/G%d)" % (r, r, r), x["spfm_p"]), F("IF(K%d=0,1,1-L%d/K%d)" % (r, r, r), x["spfm_t"]),
+                     F("IF(G%d-H%d<=0,1,1-I%d/(G%d-H%d))" % (r, r, r, r, r), x["lfm"]),
+                     F("I%d*(J%d+M%d)*%s*1E-9" % (r, r, r, ref["lifetime_h"]), x["dual"]), F("H%d+L%d+Q%d" % (r, r, r), x["pmhf"])]
+            if lim:
+                vals += [F('IF(N%d>=D%d,"PASS","FAIL")' % (r, r), word(x["gates"]["SPFM permanent"])),
+                         F('IF(O%d>=D%d,"PASS","FAIL")' % (r, r), word(x["gates"]["SPFM transient"])),
+                         F('IF(P%d>=E%d,"PASS","FAIL")' % (r, r), word(x["gates"]["LFM"])),
+                         F('IF(R%d<F%d,"PASS","FAIL")' % (r, r), word(x["gates"]["PMHF"])),
+                         F("MIN(1,(1-D%d)/MAX(1E-12,1-MIN(N%d,O%d)))" % (r, r, r), x["parts"]["SPFM"]),
+                         F("MIN(1,(1-E%d)/MAX(1E-12,1-P%d))" % (r, r), x["parts"]["LFM"]),
+                         F("MIN(1,F%d/MAX(1E-12,R%d))" % (r, r), x["parts"]["PMHF"]),
+                         F("MIN(1-(1-MIN(N%d,O%d))/(1-D%d),1-(1-P%d)/(1-E%d),1-R%d/F%d)" % (r, r, r, r, r, r, r), x["margin"])]
+            else:
+                vals += ["no target"] * 4 + [1, 1, 1, 1]
+            gs.row(vals + [gmap[g]["text"]], ["key", "key", "cell", "pct", "pct", "num"] + ["num"] * 7 + ["pct"] * 3 + ["num"] * 2
+                   + ["cell"] * 4 + ["num"] * 3 + ["pct", "cell"])
+        rated = [r for r, g in enumerate(gids, first_g) if res[c["id"]]["goals"][g]["limits"]]
+        grows[c["id"]] = rated or list(range(first_g, gs.r))
+    gs.verdicts.append("S3:V%d" % (gs.r - 1))
+    gs.r += 1
+    gs.row([report.GOALS_NOTE], "plain")
+
+    def worst(fn, letter, c):
+        return "%s(%s)" % (fn, ",".join("Goals!$%s$%d" % (letter, r) for r in grows[c]))
+
+    def gate(letter, c):
+        return 'IF(%s=0,"PASS","FAIL")' % "+".join('(Goals!$%s$%d="FAIL")' % (letter, r) for r in grows[c])
 
     # Config_Compare
     cc = Sheet("Config_Compare", [40] + [26] * len(cfgs), (2, 1))
@@ -306,11 +390,18 @@ def build(model):
     R = {}
     T = lambda c, t, k: tot[(c, t, k)]  # noqa: E731
     line("Mechanisms", lambda c, L, x: ", ".join(m.index(model, "configs")[c]["mechanisms"]) or "none", "cell")
-    R["p"] = line("SPFM permanent", lambda c, L, x: F("1-%s/%s" % (T(c, "permanent", "rf"), T(c, "permanent", "lambda")), x["spfm_p"]), "pct")
-    R["t"] = line("SPFM transient", lambda c, L, x: F("IF(%s=0,1,1-%s/%s)" % (T(c, "transient", "lambda"), T(c, "transient", "rf"), T(c, "transient", "lambda")), x["spfm_t"]), "pct")
-    R["l"] = line("LFM (permanent)", lambda c, L, x: F("1-%s/(%s-%s)" % (T(c, "permanent", "latent"), T(c, "permanent", "lambda"), T(c, "permanent", "rf")), x["lfm"]), "pct")
-    R["d"] = line("Dual-point term, upper bound (FIT)", lambda c, L, x: F("%s*(%s+%s)*%s*1E-9" % (T(c, "permanent", "latent"), T(c, "permanent", "ns"), T(c, "transient", "ns"), ref["lifetime_h"]), x["dual"]), "num")
-    R["m"] = line("PMHF (FIT)", lambda c, L, x: F("%s+%s+%s%d" % (T(c, "permanent", "rf"), T(c, "transient", "rf"), L, R["d"]), x["pmhf"]), "num")
+    line("Weakest goal when generated", lambda c, L, x: x["weakest_goal"] or "no target", "cell")
+    for k, name, fn, letter, key, st in (
+            ("p", "SPFM permanent, weakest goal", "MIN", "N", "spfm_p", "pct"),
+            ("t", "SPFM transient, weakest goal", "MIN", "O", "spfm_t", "pct"),
+            ("l", "LFM (permanent), weakest goal", "MIN", "P", "lfm", "pct"),
+            ("d", "Dual-point term, upper bound (FIT)", "MAX", "Q", "dual", "num"),
+            ("m", "PMHF (FIT), weakest goal", "MAX", "R", "pmhf", "num")):
+        R[k] = line(name, lambda c, L, x, fn=fn, letter=letter, key=key: F(worst(fn, letter, c), x[key]), st)
+    pool = lambda c, t: "1-%s/%s" % (T(c, t, "rf"), T(c, t, "lambda"))  # noqa: E731
+    line("SPFM permanent, all goals together (information)", lambda c, L, x: F(pool(c, "permanent"), x["pooled"]["spfm_p"]), "pct")
+    line("SPFM transient, all goals together (information)", lambda c, L, x: F(
+        "IF(%s=0,1,%s)" % (T(c, "transient", "lambda"), pool(c, "transient")), x["pooled"]["spfm_t"]), "pct")
     used = {e["sm"] for q in model["fmeda"] for e in q.get("sm_rf", [])}
     timed = [s for s in model["mechanisms"] if s["id"] in used]
     late = lambda c: "+".join("(%s=1)*(SM_Catalog!$G$%d+SM_Catalog!$H$%d>SM_Catalog!$I$%d)"  # noqa: E731
@@ -324,37 +415,33 @@ def build(model):
                 for x in m.leaves(model) if x["id"] not in brow)
     size = lambda r: "(Block_FIT!$C$%d+Block_FIT!$E$%d*%s)" % (r, r, ref["gates_per_mem_bit"])  # noqa: E731
     denom = "+".join([size(r) for r, s in gb if not s] + [repr(other)])
-    R["a"] = line("Area overhead", lambda c, L, x: F("(%s)/(%s)" % ("+".join("%s*%s" % (act(c, s), size(r)) for r, s in gb if s) or "0", denom), x["area"]), "pct")
+    bare = [(s["id"], s["cost"]["gates"]) for s in model["mechanisms"] if (s.get("cost") or {}).get("gates")]
+    R["a"] = line("Area overhead", lambda c, L, x: F("(%s)/(%s)" % ("+".join(
+        ["%s*%s" % (act(c, s), size(r)) for r, s in gb if s] + ["%s*%r" % (act(c, s), v) for s, v in bare]) or "0", denom), x["area"]), "pct")
     cc.r += 1
     first = cc.r
+    model_rated = any(x["limits"] for x in res[cfgs[0]["id"]]["goals"].values())
     pf = lambda ok: "PASS" if ok else "FAIL"  # noqa: E731
     if target:
-        lim = "%s*%s" % (ref["pmhf_target_fit"], ref["pmhf_share"])
         line("Limit: SPFM / LFM / PMHF", lambda c, L, x: ">= %.0f %% / >= %.0f %% / < %g FIT" % (target[0] * 100, target[1] * 100, x["limits"]["pmhf"]), "cell")
-        g = []
-        g.append(line("Gate: SPFM permanent", lambda c, L, x: F('IF(%s%d>=%s,"PASS","FAIL")' % (L, R["p"], ref["spfm_target"]), pf(x["gates"]["SPFM permanent"])), "cell"))
-        g.append(line("Gate: SPFM transient", lambda c, L, x: F('IF(%s%d>=%s,"PASS","FAIL")' % (L, R["t"], ref["spfm_target"]), pf(x["gates"]["SPFM transient"])), "cell"))
-        g.append(line("Gate: LFM", lambda c, L, x: F('IF(%s%d>=%s,"PASS","FAIL")' % (L, R["l"], ref["lfm_target"]), pf(x["gates"]["LFM"])), "cell"))
-        g.append(line("Gate: PMHF", lambda c, L, x: F('IF(%s%d<%s,"PASS","FAIL")' % (L, R["m"], lim), pf(x["gates"]["PMHF"])), "cell"))
     else:
-        g = []
         line("Limit", lambda c, L, x: "ASIL A has no quantitative target", "cell")
+    g = []
+    if model_rated:
+        for k, letter in (("SPFM permanent", "S"), ("SPFM transient", "T"), ("LFM", "U"), ("PMHF", "V")):
+            g.append(line("Gate: %s, every goal" % k, lambda c, L, x, k=k, letter=letter: F(gate(letter, c), pf(x["gates"][k])), "cell"))
     g.append(line("Gate: FTTI", lambda c, L, x: F('IF(%s%d=0,"PASS","FAIL")' % (L, R["f"]), pf(x["gates"]["FTTI"])), "cell"))
     cc.r += 1
     W = m.WEIGHTS
     pts = []
 
     def part(k, expr):
-        pts.append(line("Points: %s (max %d)" % (k, W[k]), lambda c, L, x: F("%d*%s" % (W[k], expr(L)), W[k] * x["parts"][k]), "num"))
-    if target:
-        part("SPFM", lambda L: "MIN(1,(1-%s)/MAX(1E-12,1-MIN(%s%d,%s%d)))" % (ref["spfm_target"], L, R["p"], L, R["t"]))
-        part("LFM", lambda L: "MIN(1,(1-%s)/MAX(1E-12,1-%s%d))" % (ref["lfm_target"], L, R["l"]))
-        part("PMHF", lambda L: "MIN(1,%s/MAX(1E-12,%s%d))" % (lim, L, R["m"]))
-    else:
-        for k in ("SPFM", "LFM", "PMHF"):
-            part(k, lambda L: "1")
-    part("FTTI", lambda L: "IF(%s%d=0,0,1-%s%d/MAX(1,%s%d))" % (L, R["n"], L, R["f"], L, R["n"]))
-    part("Area", lambda L: "MIN(1,%s/MAX(1E-12,%s%d))" % (ref["area_overhead_limit"], L, R["a"]))
+        pts.append(line("Points: %s (max %d)" % (k, W[k]), lambda c, L, x: F("%d*%s" % (W[k], expr(c, L)), W[k] * x["parts"][k]), "num"))
+    part("SPFM", lambda c, L: worst("MIN", "W", c))
+    part("LFM", lambda c, L: worst("MIN", "X", c))
+    part("PMHF", lambda c, L: worst("MIN", "Y", c))
+    part("FTTI", lambda c, L: "IF(%s%d=0,0,1-%s%d/MAX(1,%s%d))" % (L, R["n"], L, R["f"], L, R["n"]))
+    part("Area", lambda c, L: "MIN(1,%s/MAX(1E-12,%s%d))" % (ref["area_overhead_limit"], L, R["a"]))
     R["s"] = line("SCORE (0-100)", lambda c, L, x: F("SUM(%s%d:%s%d)" % (L, pts[0], L, pts[-1]), x["score"]), "num")
     R["v"] = line("VERDICT", lambda c, L, x: F('IF(COUNTIF(%s%d:%s%d,"FAIL")=0,"PASS","FAIL")' % (L, g[0], L, g[-1]), pf(x["pass"])), "key")
     cc.verdicts.append("B%d:%s%d" % (first, col(1 + len(cfgs)), cc.r))
@@ -381,6 +468,32 @@ def build(model):
         tr.row([x["id"], x["level"], x["text"], ", ".join(x["parents"]),
                 ", ".join(x.get("mechanisms", []) + x.get("blocks", [])), x.get("verification", "")])
 
+    # Sheets with values of the time of generation; the live results are in Goals and Config_Compare
+    sel, info = cfgs[0], []
+
+    def note(name, title, parts, widths):
+        s = Sheet(name, widths, (2, 1))
+        s.row([title], "title")
+        for k, (head, rows) in enumerate(parts):
+            if k:
+                s.r += 1
+            s.row(head, "head")
+            for x in rows:
+                s.row(x)
+        info.append(s)
+    wide = [30, 34, 20, 20, 20, 22, 22, 26, 26, 26, 26, 20, 30, 26]
+    note("Blocks", "Result of each block, %s, when generated" % sel["id"], [report.blocks(model, sel)], [12, 30, 14, 14, 16, 18, 34])
+    note("Sensitivity", "How the verdict of %s depends on the inputs, when generated" % sel["id"], report.sensitivity(model, sel), wide)
+    note("Base_FIT", "Base failure rates and their conditions", [report.fit_record(model)], [40, 100])
+    note("DC_Evidence", "Evidence of the diagnostic coverage", [report.evidence(model)], [10, 30, 14, 14, 14, 14, 18, 50, 18, 14])
+    if model.get("fault_injection"):
+        note("Fault_Injection", "Fault injection campaigns", [report.campaigns(model)], wide)
+    note("DFA", "Dependent failure analysis", [report.dfa(model)], [10, 26, 26, 18, 30, 30, 40, 18, 34, 30, 30])
+    note("Cost", "Least hardware for ASIL %s, when generated" % meta["asil"], [report.designs(model, sel), report.costs(model, sel)],
+         [30, 34, 60, 16, 16, 18, 18, 18, 34])
+    parts = [report.systematic(model)] + ([report.interference(model)] if model.get("ffi") else [])
+    note("Systematic", "Control of systematic faults", parts, [50, 18, 60, 30, 40, 40, 40])
+
     # Summary
     su = Sheet("Summary", [34, 90])
     su.row(["%s - FMEDA summary" % meta["ip"]], "title")
@@ -395,4 +508,10 @@ def build(model):
     for i, c in enumerate(cfgs):
         su.row(["%s %s" % (c["id"], c["name"]), F("Config_Compare!%s%d" % (col(i + 2), R["v"]), pf(res[c["id"]]["pass"]))], ["key", "cell"])
     su.verdicts.append("B%d:B%d" % (start, su.r - 1))
-    return [su, a, bf, sc, ei] + fsheets + [cc, tr]
+    su.r += 1
+    su.row(["Safety goals of %s when generated" % sel["id"], "Verdict"], "head")
+    for g, x in res[sel["id"]]["goals"].items():
+        su.row([g, ("%s, SPFM %s / %s, LFM %s, PMHF %.4f FIT" % (
+            pf(all(x["gates"].values())) if x["limits"] else "no target", report.pct(x["spfm_p"]), report.pct(x["spfm_t"]),
+            report.pct(x["lfm"]), x["pmhf"]))], ["key", "cell"])
+    return [su, a, bf, sc, ei] + fsheets + [gs, cc] + info + [tr]

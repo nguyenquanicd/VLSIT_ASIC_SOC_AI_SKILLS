@@ -779,6 +779,7 @@ class Node:
         self.gates = 0.0
         self.memories, self.regs, self.edges, self.muxes = [], {}, [], set()
         self.blackbox, self.reads, self.writes = False, set(), set()
+        self.sources, self.weight = {}, {}        # signal -> signals it depends on; signal -> gates that make it
 
 
 class Design:
@@ -1153,12 +1154,15 @@ class Design:
                 if pair not in node.edges:
                     node.edges.append(pair)
             hits = {}
+            begin, when, made = node.gates, set(), {}
             for a in acts:
                 if a[0] == "cond":
                     node.reads |= self.reads(a[1], scope)
+                    when |= self.reads(a[1], scope)
                     node.gates += self.logic(a[1], 1, scope)
                     continue
                 if a[0] == "case":
+                    when |= self.reads(a[1], scope)
                     node.cases.append((scope, a[1], a[2], a[3], a[4]))
                     continue
                 _, lhs, op, rhs, _, _ = a
@@ -1170,9 +1174,12 @@ class Design:
                         continue
                     sig, cell, bits, variable, once = got
                     node.writes.add(sig["name"])
+                    before = node.gates
+                    node.sources.setdefault(sig["name"], set()).update(self.reads(rhs, scope) | self.reads(lv[1:], scope))
                     node.gates += self.logic(rhs, once, scope)
                     if hits.get(sig["name"]) and not constant:
                         node.gates += 2.0 * once
+                    made[sig["name"]] = made.get(sig["name"], 0.0) + node.gates - before
                     hits[sig["name"]] = True
                     if kind == "comb" or kind == "ff" and op != "<=":
                         continue
@@ -1182,6 +1189,11 @@ class Design:
                     info = arrays.setdefault(sig["name"], [False, False])
                     info[0] |= variable and sig["array"] > 0
                     info[1] |= constant
+            # Conditions belong to every signal of the block: coarse, but never too small a cone.
+            rest = node.gates - begin - sum(made.values())
+            for name, g in made.items():
+                node.sources[name] |= when
+                node.weight[name] = node.weight.get(name, 0.0) + g + rest / len(made)
         for name, parts in cells.items():
             sig = node.signals[name]
             whole = any(not c or set(c) == {"*"} for c in parts)

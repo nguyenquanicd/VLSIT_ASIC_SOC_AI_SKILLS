@@ -1,15 +1,29 @@
 # Safety model (JSON)
 
+<!-- VLSIT_TOC_START -->
+**Contents**
+
+- [Sections](#sections)
+- [Coverage, timing and cost of a mechanism](#coverage-timing-and-cost-of-a-mechanism)
+- [Fault injection campaigns](#fault-injection-campaigns)
+- [Error injection of a mechanism](#error-injection-of-a-mechanism)
+- [Mechanisms at integration](#mechanisms-at-integration)
+- [Additional fields for an analysis from RTL](#additional-fields-for-an-analysis-from-rtl)
+- [Blocks](#blocks)
+- [FMEDA rows](#fmeda-rows)
+<!-- VLSIT_TOC_END -->
+
 Guidance only; the mandatory requirements are in [rule.md](../rule.md). A complete model is [vlsit_example_safety.json](vlsit_example_safety.json). `check` reports missing fields and broken references. IDs are unique over the whole file.
 
 ## Sections
 
 | Section | Fields |
 |---|---|
-| `meta` | `ip`, `version`, `date`, `asil` (A to D), `source_spec`, `selected_config`; optional `development`, `abbreviations` (pairs) |
-| `budget` | `pmhf_share` (0 to 1, part of the item target), `lifetime_h`, `area_overhead_limit` (fraction), `gates_per_mem_bit`; for each optional `<name>_source` |
-| `fit_basis` | `logic_permanent_per_mgate`, `memory_permanent_per_mbit`, `flop_transient_per_mflop`, `memory_transient_per_mbit`, each with `value`, `source`, `confidence` |
-| `assumptions` | `id`, `topic`, `status` (open, confirmed), `text` |
+| `meta` | `schema` (`vlsit-fusa/2`; without it the model counts as old and the checks of the new fields are warnings), `ip`, `version`, `date`, `asil` (A to D), `source_spec`, `selected_config`; optional `development`, `abbreviations` (pairs) |
+| `budget` | `pmhf_share` (0 to 1, part of the item target), `lifetime_h`, `area_overhead_limit` (fraction), `gates_per_mem_bit`, `mpfdi_h` (multiple-point fault detection interval); for each optional `<name>_source` |
+| `fit_basis` | `logic_permanent_per_mgate`, `memory_permanent_per_mbit`, `flop_transient_per_mflop`, `memory_transient_per_mbit`, each with `value`, `source`, `confidence`; optional `logic_transient_per_mgate` for transients of combinational logic |
+| `base_rate` | `method`, `technology`, `mission_profile`, `junction_temp_c`, `confidence_level`, `soft_error_conditions`, `package`, `scaling`; `set_reason` when transients of combinational logic are not counted; optional `die_model`, see [vlsit_evidence_guide.md](vlsit_evidence_guide.md) |
+| `assumptions` | `id`, `topic`, `status` (open, confirmed), `text`, `check` (how the integrator confirms it) |
 | `malfunctions` | `id`, `function`, `guide_word`, `text`, `effect` |
 | `safety_goals` | `id`, `text`, `status` (assumed, given), `asil`, `safe_state`, `ftti_ms`, `malfunctions` |
 | `requirements` | `id`, `level` (FSR, TSR, HSR), `text`, `parents`; HSR also `mechanisms` or `blocks`, and `verification`; optional `injection_for` (mechanisms whose error injection it requires) |
@@ -18,13 +32,35 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md). A comple
 | `mechanisms` | `id`, `name`, `type`, `principle`, `alarm`, `dc_rf`, `dc_latent`, `fdti_ms`, `frti_ms`, `dc_basis`, `confidence`, `effects` (where its hardware is counted), `injection` (see below), optional `argument`, `location`, `aou`, `location_reason` |
 | `routes` | `id`, `name`, `path` (block IDs in order), `spans` (`sm`, `from`, `to`), optional `to_stored` or `from_stored` (true when that end is a memory that only holds the code), optional `gaps` (`"A>B": "reason"`) |
 | `fmeda` | see below |
-| `configs` | `id`, `name`, `mechanisms`, `note`; with RTL one entry with `as_built` true |
-| `dfa` | `id`, `initiator`, `elements`, `coupling`, `measure`, `residual` |
-| `fault_reaction` | `collector`, `reaction`, `output` |
+| `configs` | `id`, `name`, `mechanisms`, `note`, `extra_reason` (`{"SM-02": "reason"}` for a mechanism that no gate needs); with RTL one entry with `as_built` true |
+| `optimize` | optional limits of the search: `must`, `forbid` (mechanism IDs), `margin` (0.25 keeps 25 % of each allowance unused), `min_block_spfm`, `max_latency_cycles` |
+| `dfa` | `id`, `class`, `initiator`, `elements`, `coupling`, `measure`, `applies_to` (the redundant mechanisms), `mechanisms` (that control it), `recheck` (why the same initiator does not defeat the measure), `verification`, `result`; or `not_applicable` with the reason. Classes: `clock`, `clock_glitch`, `reset`, `supply`, `test_debug`, `shared_bus`, `configuration`, `short`, `latch_up` |
+| `systematic` | `id`, `activity`, `status` (done, open, not_applicable), and `evidence`, `owner` or `reason`; `check` lists the activities |
+| `ffi` | `id`, `kind` (memory, time, information), `source`, `target`, `interference`, `measure`, `verification`; needed when blocks of different criticality share the element |
+| `port_failures` | `port`, `failure`, `goals`, `indication` |
+| `responsibilities` | `activity`, `supplier`, `integrator` |
+| `fault_reaction` | `collector` (names the alarm block by ID or name; `optimize` never removes its mechanism), `reaction`, `output` |
 | `recommendations` | `id`, `priority` (must, should, could), `finding`, `change`, `mechanisms`, `blocks`, `alternative`, `verification`, `status` (proposed, accepted, rejected, done), optional `injection_for` (mechanisms that get an error injection) |
-| optional | `decomposition` (`requirement`, `into`, `independence`), `fault_injection` (`id`, `target`, `fault_model`, `sm`, `criterion`), `open_issues` (`id`, `text`, `owner`, `impact`), `sections` |
+| optional | `decomposition` (`requirement`, `into`, `independence`), `fault_injection` (see below), `open_issues` (`id`, `text`, `owner`, `impact`), `sections` |
 
-`sections` holds the narrative of the safety specification in Markdown, by key: `summary_vi`, `scope`, `assumptions`, `malfunctions`, `safety_goals`, `requirements`, `mechanisms`, `dfa`, `fmeda`, `configs`, `verification`, `open_issues`, `recommendations`. Do not repeat the tables there.
+`sections` holds the narrative of the safety specification in Markdown, by key: `summary_vi`, `scope`, `assumptions`, `malfunctions`, `safety_goals`, `requirements`, `mechanisms`, `dfa`, `fmeda`, `configs`, `verification`, `open_issues`, `recommendations`, `systematic`. Do not repeat the tables there.
+
+## Coverage, timing and cost of a mechanism
+
+| Field | Meaning |
+|---|---|
+| `runs` | `continuous`, `periodic`, `startup` or `on_demand`. The last three get no credit against transient faults; a periodic test only with `transient_argument` in the entry of the row |
+| `dc_rf`, `dc_rf_transient`, `dc_latent` | coverage of permanent faults, of transient faults (default: `dc_rf`) and of latent faults |
+| `dc_method` | `deterministic` (proved for all faults of the mode), `formula` with `dc_formula`, `fault_injection` with a finished campaign, `expert` (at most 99 %) |
+| `test_interval_h` | longest time between two runs; not longer than `budget.mpfdi_h` |
+| `corrects`, `corrected_report` | true for a mechanism that corrects, and how software sees the corrected error |
+| `covers_address` | true when a memory code includes the address |
+| `cost` | `source`, `latency_cycles`, optional `power`, `verification`; `gates` only when no block implements the mechanism |
+| `requires`, `excludes` | mechanisms that must, or must not, be in the same configuration |
+
+## Fault injection campaigns
+
+`id`, `target`, `fault_model`, `level` (rtl, netlist), `sm`, `population` (size of the fault list), `sample`, `confidence`, `error_margin`, `workload`, `observation` (where a wrong output is seen), `diagnostic` (where the alarm is seen), `window_ms`, `criterion`; after the run `result` with `detected`, `undetected` (dangerous) and `safe`. Stuck-at faults at RTL level need `level_argument`.
 
 ## Error injection of a mechanism
 
@@ -76,6 +112,7 @@ A mechanism at integration has no block, no `injection` and needs no hardware re
 | `kind` | `external` for a neighbour outside the analysed design |
 | `gates`, `flops`, `mem_bits` | leaf blocks only; `gates` includes the flops, without memory cells |
 | `size_basis`, `size_confidence` | where the size comes from |
+| `modes_excluded` | reason for each class of failure mode without a row, for example `{"timing": "..."}` |
 | `sm` | the mechanism this block implements; the block exists only in configurations with it |
 | `safety_related`, `not_related_reason` | set to false only with a reason |
 | `col`, `row` | optional position in the diagram, when the automatic layout is unclear |
@@ -89,7 +126,11 @@ Connect leaf blocks, not parents. The parent tabs derive their wires from the le
 | `id`, `block`, `subpart` | `block` is a leaf |
 | `type` | permanent or transient |
 | `mode`, `local_effect`, `goal_effect`, `goals` | |
+| `mode_class` | `omission`, `commission`, `timing`, `value`; for memories `cell` (up to two wrong bits in a word), `cell_multi`, `address`, `control`, `output` |
 | `share` | part of the block failure rate; adds up to 1 for each block and type |
-| `f_safe`, `f_safe_basis` | fraction that cannot violate the goal, and why |
+| `share_basis` | `uniform`, `expert`, `cone` (from the RTL scan) or `netlist` |
+| `f_safe`, `f_safe_basis`, `f_safe_method` | fraction that cannot violate the goal, why, and `structural`, `usage_time` (transient faults only) or `fault_injection` |
+| `goal_view` | optional values for one goal: `{"SG-02": {"f_safe": 0.5, "f_safe_basis": "...", "f_safe_method": "structural", "violation": "multiple"}}` |
+| `f_perceived`, `f_perceived_basis` | optional part of the latent faults that the driver or operator notices without a mechanism |
 | `violation` | `single`: violates the goal alone; `multiple`: only with a second fault |
 | `sm_rf`, `sm_latent` | lists of `{"sm": "SM-01"}`; optional `dc` replaces the catalog value for this row and needs an `argument` when it is higher |

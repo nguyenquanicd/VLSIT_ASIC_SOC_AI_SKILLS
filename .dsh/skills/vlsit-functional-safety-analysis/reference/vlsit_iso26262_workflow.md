@@ -50,3 +50,5 @@ Decompose only when two sufficiently independent elements each satisfy the requi
 | Shared logic | a comparator, bus or CSR used by both | duplicate it, or test it |
 | Test logic | scan or BIST active in operation | locked test mode, monitor of the test enable |
 | Systematic | the same RTL error in both copies | diversity, verification effort |
+
+The classes that must be examined and the order of work are in [vlsit_evidence_guide.md](vlsit_evidence_guide.md).
