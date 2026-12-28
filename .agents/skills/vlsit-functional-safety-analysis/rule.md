@@ -4,7 +4,7 @@ These rules are mandatory every time this skill runs. When this file, SKILL.md a
 
 Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is never reused or renumbered, a statement that starts with MUST or MUST NOT, a Why line and a Check line. No two rules may repeat or contradict each other. `check`, `score`, `optimize`, `sensitivity`, `suggest`, `compare`, `manual` and `all` are actions of `scripts/vlsit_functional_safety_analysis.py`; `scan` and `verify` are actions of `scripts/vlsit_fusa_rtl.py`. Terms are in [reference/vlsit_glossary.md](reference/vlsit_glossary.md).
 
-Rules R-030, R-031, R-033 to R-042 apply to every new model (`meta.schema` is `vlsit-fusa/2`). For a stored model without this field `check` reports the same findings as warnings, so that an old result can be reproduced; rewrite the model before it is used for a new decision.
+Rules R-030, R-031, R-033 to R-043 apply to every new model (`meta.schema` is `vlsit-fusa/2`). For a stored model without this field `check` reports the same findings as warnings, so that an old result can be reproduced; rewrite the model before it is used for a new decision.
 
 <!-- VLSIT_RULE_MAP_START -->
 **Rule map** (generated; the rules below are the authority)
@@ -14,7 +14,7 @@ Rules R-030, R-031, R-033 to R-042 apply to every new model (`meta.schema` is `v
 | General | R-001 .. R-002 | 2 |
 | Inputs and assumptions | R-003 .. R-031 | 4 |
 | Analysis | R-006 .. R-039 | 15 |
-| Evidence | R-034 .. R-042 | 6 |
+| Evidence | R-034 .. R-042 | 7 |
 | Analysis from RTL | R-019 .. R-025 | 6 |
 | Verdict and output | R-023 .. R-018 | 9 |
 <!-- VLSIT_RULE_MAP_END -->
@@ -156,6 +156,11 @@ MUST plan a campaign for each mechanism that decides the verdict, with level, fa
 MUST list the state of each activity against systematic faults with evidence, owner or reason, and examine interference in memory, time and information when blocks of different criticality share the element.
 - Why: the hardware metrics are blind to design errors, which reach both copies of a redundancy.
 - Check: `check` lists missing activities and kinds; manual - the evidence was opened, not only named.
+
+### R-043 Redundancy survives the implementation
+MUST state for each mechanism built on redundancy how synthesis, test insertion and layout keep it and how the netlist is checked, and report it as open until the netlist evidence exists.
+- Why: the tools remove redundant logic as waste, and an equivalence check does not notice it.
+- Check: `check` rejects a redundant mechanism without `preserved`; manual - a claim of `done` for `equivalence`, `netlist` or `layout` cites the count of the redundant cells.
 
 ### R-042 Safety manual for the integrator
 MUST deliver the safety manual with safe states, Assumptions of Use and how to confirm each, software tests, failure modes at the ports, rate conditions and responsibilities.

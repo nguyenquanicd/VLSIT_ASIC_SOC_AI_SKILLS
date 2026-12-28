@@ -74,7 +74,7 @@ A campaign for a clock or reset disturbance shows how the redundancy behaves; it
 
 ## Systematic faults
 
-`systematic` lists the activities. `done` needs evidence that you opened: a report with version and result. When these skills are installed, use them: `vlsit-lint-review`, `vlsit-cdc-review`, `vlsit-rdc-review`, `vlsit-lec-review`, `vlsit-sdc-timing-review`, `vlsit-verification-generator`, `vlsit-formal-verification`. For the equivalence check look for safety logic that the tool removed or merged.
+`systematic` lists the activities. `done` needs evidence that you opened: a report with version and result. What to do in each phase, the evidence, the skill that gives it, how to keep redundant logic and how to judge the tools is in [vlsit_asic_implementation_guide.md](vlsit_asic_implementation_guide.md).
 
 Interference: when a block without safety relevance or with a lower ASIL shares the element, ask for each kind whether it can overwrite data (memory), delay an access (time) or feed a wrong or late value (information). Without a measure the block gets the highest ASIL.
 

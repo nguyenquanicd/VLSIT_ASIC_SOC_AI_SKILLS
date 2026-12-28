@@ -322,6 +322,10 @@ def spec_text(model, files):
     head(13, "Systematic faults and freedom from interference", "systematic")
     o.append("Random hardware metrics say nothing about design errors. These activities control them:\n")
     o.append(table(*report.systematic(model)))
+    if report.preserved(model)[1]:
+        o.append("### Redundancy in the netlist\n")
+        o.append("An equivalence check does not find a merged copy; the cells have to be counted in the netlist.\n")
+        o.append(table(*report.preserved(model)))
     if model.get("ffi"):
         o.append("### Freedom from interference\n")
         o.append(table(*report.interference(model)))

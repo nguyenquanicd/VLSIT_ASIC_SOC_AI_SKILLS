@@ -26,12 +26,20 @@ INITIATORS = {"clock": "clock source and tree", "clock_glitch": "clock glitch", 
               "test_debug": "test and debug logic", "shared_bus": "shared bus or resource", "configuration": "common configuration",
               "short": "short circuit between signals", "latch_up": "latch-up or local heating"}
 SYSTEMATIC = {
-    "requirements": "Requirements are traced to design and tests", "coding": "RTL coding rules are checked",
+    "requirements": "Requirements are traced to design and tests",
+    "robust_design": "Robust design principles are kept: synchronous, modular, defined after reset", "coding": "RTL coding rules are checked",
     "lint": "Lint is clean or every finding is explained", "cdc": "Clock domain crossings are reviewed",
-    "rdc": "Reset domain crossings are reviewed", "verification": "Functional verification covers every requirement",
+    "rdc": "Reset domain crossings are reviewed",
+    "reuse": "Third-party macros are validated and used within their constraints", "verification": "Functional verification covers every requirement",
     "coverage": "Code and functional coverage are closed", "constraints": "Timing constraints and timing are reviewed",
     "equivalence": "Netlist is equivalent to the RTL, safety logic is not optimised away",
-    "dft": "Production test and its isolation in operation are reviewed", "layout": "Physical independence is checked in the layout",
+    "dft": "Production test and its isolation in operation are reviewed",
+    "netlist": "Equivalence, timing and clock crossings are checked again after test insertion and after layout",
+    "layout": "Physical independence is checked in the layout",
+    "power": "Voltage drop, electromigration and crosstalk are signed off",
+    "physical": "Design rules and layout against schematic are clean",
+    "production": "Manufacturing test coverage and screening of early failures are defined",
+    "silicon": "Characterisation, error injection and qualification are done on silicon",
     "configuration": "Versions of specification, RTL, model and evidence are recorded", "tools": "Confidence in the tools is assessed"}
 FFI = ("memory", "time", "information")
 BASE_RATE = ("method", "technology", "mission_profile", "junction_temp_c", "confidence_level", "soft_error_conditions", "package",
@@ -268,6 +276,13 @@ def check_dfa(model, f, err):
         f.add("dfa_missing", "dfa does not examine: %s" % ", ".join(lack))
 
 
+def redundant(model):
+    """Mechanisms of the element that rest on redundancy, as the dependent failure entries name them."""
+    sms = m.index(model, "mechanisms")
+    named = {i for d in model.get("dfa", []) for i in d.get("applies_to", [])}
+    return [i for i in sms if i in named and sms[i].get("location") != "integration"]
+
+
 def check_campaigns(model, f, err):
     sms = m.index(model, "mechanisms")
     need = ("level", "population", "sample", "confidence", "error_margin", "workload", "observation", "diagnostic", "window_ms")
@@ -314,6 +329,10 @@ def check_process(model, f, err):
     lack = [k for k in SYSTEMATIC if k not in done]
     if lack:
         f.add("systematic", "systematic does not list: %s" % ", ".join(lack))
+    lack = [i for i in redundant(model) if not m.index(model, "mechanisms")[i].get("preserved")]
+    if lack:
+        f.add("preserved", "%s: preserved must say how synthesis, test insertion and layout keep the redundancy, and how the netlist "
+              "is checked" % ", ".join(lack))
     mixed = [b["id"] for b in m.leaves(model) if not b.get("safety_related", True)] or len(
         {m.goal_asil(model, g) for g in model["safety_goals"]}) > 1
     kinds = {x.get("kind") for x in model.get("ffi", [])}

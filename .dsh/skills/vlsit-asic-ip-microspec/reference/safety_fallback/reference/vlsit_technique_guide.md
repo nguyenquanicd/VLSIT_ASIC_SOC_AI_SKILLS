@@ -51,7 +51,7 @@ Two effects decide the cost:
 
 - Flops or library cells only, never latches.
 - Lockstep stays inside one clock domain: both copies, the comparator and all their inputs and outputs use the same clock, without a synchroniser inside. Protect the crossing itself with an end-to-end code.
-- Delay the second copy by one or two cycles, and keep synthesis from merging the copies.
+- Delay the second copy by one or two cycles, and keep synthesis from merging the copies (R-043, [how](vlsit_asic_implementation_guide.md)).
 - Make each mechanism a parameter, so that ASIL B and D come from one RTL. The generated configuration is what the FMEDA describes.
 - Clock and reset monitors are at integration.
 - Register the comparator result before it leaves the block; the detection time grows by a cycle, and the timing path stays short.

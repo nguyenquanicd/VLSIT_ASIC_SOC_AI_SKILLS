@@ -35,7 +35,7 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md). A comple
 | `configs` | `id`, `name`, `mechanisms`, `note`, `extra_reason` (`{"SM-02": "reason"}` for a mechanism that no gate needs); with RTL one entry with `as_built` true |
 | `optimize` | optional limits of the search: `must`, `forbid` (mechanism IDs), `margin` (0.25 keeps 25 % of each allowance unused), `min_block_spfm`, `max_latency_cycles` |
 | `dfa` | `id`, `class`, `initiator`, `elements`, `coupling`, `measure`, `applies_to` (the redundant mechanisms), `mechanisms` (that control it), `recheck` (why the same initiator does not defeat the measure), `verification`, `result`; or `not_applicable` with the reason. Classes: `clock`, `clock_glitch`, `reset`, `supply`, `test_debug`, `shared_bus`, `configuration`, `short`, `latch_up` |
-| `systematic` | `id`, `activity`, `status` (done, open, not_applicable), and `evidence`, `owner` or `reason`; `check` lists the activities |
+| `systematic` | `id`, `activity`, `status` (done, open, not_applicable), and `evidence`, `owner` or `reason`; the activities by phase are in [vlsit_asic_implementation_guide.md](vlsit_asic_implementation_guide.md) |
 | `ffi` | `id`, `kind` (memory, time, information), `source`, `target`, `interference`, `measure`, `verification`; needed when blocks of different criticality share the element |
 | `port_failures` | `port`, `failure`, `goals`, `indication` |
 | `responsibilities` | `activity`, `supplier`, `integrator` |
@@ -56,6 +56,7 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md). A comple
 | `corrects`, `corrected_report` | true for a mechanism that corrects, and how software sees the corrected error |
 | `covers_address` | true when a memory code includes the address |
 | `cost` | `source`, `latency_cycles`, optional `power`, `verification`; `gates` only when no block implements the mechanism |
+| `preserved` | for a mechanism named in `applies_to` of a `dfa` entry: how synthesis, test insertion and layout keep the redundancy, and how the netlist is checked |
 | `requires`, `excludes` | mechanisms that must, or must not, be in the same configuration |
 
 ## Fault injection campaigns

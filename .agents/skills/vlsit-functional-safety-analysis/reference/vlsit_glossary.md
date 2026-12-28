@@ -7,6 +7,7 @@
 | BIST, LBIST, MBIST | Built-In Self-Test, for logic and for memory |
 | CSR | Control and Status Register |
 | Cone | All logic and flops that can influence an output |
+| DFT, DRC, LVS | Design For Test; Design Rule Check; Layout Versus Schematic |
 | DC | Diagnostic Coverage: share of dangerous faults that a mechanism controls |
 | DFA, DFI | Dependent Failure Analysis, Dependent Failure Initiator |
 | E2E | End-to-end protection, from the source of the data to its consumer |
@@ -22,6 +23,7 @@
 | HARA | Hazard Analysis and Risk Assessment, done for the vehicle item |
 | Item | The vehicle-level system to which ISO 26262 is applied |
 | Latent fault | A fault in a mechanism, or a controlled fault, that nobody notices until a second fault occurs |
+| March test | Memory test that writes and reads all cells in fixed orders to find stuck, address and coupling faults |
 | LEC, RDC, SDC | Logic Equivalence Check; Reset Domain Crossing; Synopsys Design Constraints |
 | LFM, SPFM | Latent Fault Metric, Single-Point Fault Metric |
 | MPF | Multiple-Point Fault |

@@ -464,6 +464,10 @@ class Goals(unittest.TestCase):
 
 
 class Evidence(Base):
+    def test_every_activity_is_in_the_guide(self):
+        text = (SKILL / "reference" / "vlsit_asic_implementation_guide.md").read_text(encoding="utf-8")
+        self.assertEqual([k for k in method.SYSTEMATIC if "`%s`" % k not in text], [])
+
     def example(self):
         return m.load(SKILL / "reference" / "vlsit_example_safety.json")
 
@@ -493,6 +497,8 @@ class Evidence(Base):
         broken(lambda d: d["fault_injection"][0].update(sample=100), "664 are needed")
         broken(lambda d: d["fault_injection"][2].update(level="rtl"), "stuck-at faults in RTL")
         broken(lambda d: d["systematic"].pop(), "systematic does not list: tools")
+        broken(lambda d: d["systematic"].remove(next(x for x in d["systematic"] if x["activity"] == "netlist")), "does not list: netlist")
+        broken(lambda d: sm(d, "SM-04").pop("preserved"), "SM-04: preserved must say")
         broken(lambda d: d["ffi"].pop(), "ffi does not examine: information")
         broken(lambda d: d["assumptions"][0].pop("check"), "without check")
         broken(lambda d: d["fmeda"][0].pop("share_basis"), "share_basis must be")
@@ -536,7 +542,7 @@ class Evidence(Base):
             self.assertIn(want, text)
         spec = (self.dir / "out" / "demo_sramc_safety_spec.md").read_text(encoding="utf-8")
         for want in ("### Result of each safety goal", "### Sensitivity of the verdict", "### Least hardware for ASIL D", "proven minimum",
-                     "## 13. Systematic faults"):
+                     "## 13. Systematic faults", "### Redundancy in the netlist"):
             self.assertIn(want, spec)
         with zipfile.ZipFile(self.dir / "out" / "demo_sramc_fmeda.xlsx") as z:
             book = z.read("xl/workbook.xml").decode("utf-8")

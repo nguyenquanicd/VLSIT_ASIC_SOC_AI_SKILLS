@@ -179,6 +179,12 @@ def systematic(model):
     return ["Activity", "Status", "Evidence or reason", "Owner"], rows
 
 
+def preserved(model):
+    sms = m.index(model, "mechanisms")
+    return ["ID", "Mechanism", "Kept through synthesis, test insertion and layout by"], [
+        [i, sms[i]["name"], sms[i].get("preserved", "NOT STATED")] for i in method.redundant(model)]
+
+
 def interference(model):
     return ["ID", "Kind", "From", "To", "Interference", "Measure", "Verification"], [
         [x[k] for k in ("id", "kind", "source", "target", "interference", "measure", "verification")] for x in model.get("ffi", [])]

@@ -491,7 +491,7 @@ def build(model):
     note("DFA", "Dependent failure analysis", [report.dfa(model)], [10, 26, 26, 18, 30, 30, 40, 18, 34, 30, 30])
     note("Cost", "Least hardware for ASIL %s, when generated" % meta["asil"], [report.designs(model, sel), report.costs(model, sel)],
          [30, 34, 60, 16, 16, 18, 18, 18, 34])
-    parts = [report.systematic(model)] + ([report.interference(model)] if model.get("ffi") else [])
+    parts = [report.systematic(model)] + ([report.preserved(model)] if report.preserved(model)[1] else []) + ([report.interference(model)] if model.get("ffi") else [])
     note("Systematic", "Control of systematic faults", parts, [50, 18, 60, 30, 40, 40, 40])
 
     # Summary

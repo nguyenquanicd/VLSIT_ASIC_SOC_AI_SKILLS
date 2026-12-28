@@ -690,7 +690,8 @@
    "dc_formula": "1 - miscorrected share of the multiple-bit errors: 1 - 40/128 for a 39 bit word; 1 or 2 wrong bits are always found",
    "corrects": true,
    "corrected_report": "correctable error counter in ERR_STATUS and alm_ecc_ce",
-   "covers_address": true
+   "covers_address": true,
+   "preserved": "encoder and decoder in separate kept modules with the memory between them; check bit columns and the error output found in the netlist after synthesis and after layout"
   },
   {
    "id": "SM-02",
@@ -758,7 +759,8 @@
    },
    "requires": [
     "SM-01"
-   ]
+   ],
+   "preserved": "code generated and checked in different kept modules; every check bit register counted in the netlist after synthesis and after layout"
   },
   {
    "id": "SM-04",
@@ -790,7 +792,8 @@
     "power": "doubles u_fsm",
     "verification": "high",
     "source": "estimate of the architecture round"
-   }
+   },
+   "preserved": "hierarchy of the second u_fsm kept, no register merging and no boundary optimisation; two cycles of delay; flops of both copies and the comparator counted in the netlist after synthesis and after layout"
   },
   {
    "id": "SM-05",
@@ -823,7 +826,8 @@
     "verification": "low",
     "source": "estimate of the architecture round",
     "gates": 0
-   }
+   },
+   "preserved": "shadow copy stored inverted in its own kept module; flops of both copies counted in the netlist after synthesis and after layout"
   },
   {
    "id": "SM-06",
@@ -2461,72 +2465,114 @@
   },
   {
    "id": "SYS-02",
-   "activity": "coding",
+   "activity": "robust_design",
    "status": "open",
    "owner": "design team"
   },
   {
    "id": "SYS-03",
-   "activity": "lint",
+   "activity": "coding",
    "status": "open",
    "owner": "design team"
   },
   {
    "id": "SYS-04",
-   "activity": "cdc",
+   "activity": "lint",
    "status": "open",
    "owner": "design team"
   },
   {
    "id": "SYS-05",
-   "activity": "verification",
+   "activity": "cdc",
    "status": "open",
    "owner": "design team"
   },
   {
    "id": "SYS-06",
-   "activity": "coverage",
-   "status": "open",
-   "owner": "design team"
-  },
-  {
-   "id": "SYS-07",
-   "activity": "constraints",
-   "status": "open",
-   "owner": "design team"
-  },
-  {
-   "id": "SYS-08",
-   "activity": "equivalence",
-   "status": "open",
-   "owner": "design team"
-  },
-  {
-   "id": "SYS-09",
    "activity": "rdc",
    "status": "not_applicable",
    "reason": "one reset domain; the two synchronised branches are compared in DFI-02"
   },
   {
+   "id": "SYS-07",
+   "activity": "reuse",
+   "status": "open",
+   "owner": "design team"
+  },
+  {
+   "id": "SYS-08",
+   "activity": "verification",
+   "status": "open",
+   "owner": "design team"
+  },
+  {
+   "id": "SYS-09",
+   "activity": "coverage",
+   "status": "open",
+   "owner": "design team"
+  },
+  {
    "id": "SYS-10",
+   "activity": "constraints",
+   "status": "open",
+   "owner": "design team"
+  },
+  {
+   "id": "SYS-11",
+   "activity": "equivalence",
+   "status": "open",
+   "owner": "design team"
+  },
+  {
+   "id": "SYS-12",
    "activity": "dft",
    "status": "open",
    "owner": "test team"
   },
   {
-   "id": "SYS-11",
+   "id": "SYS-13",
+   "activity": "netlist",
+   "status": "open",
+   "owner": "physical design team"
+  },
+  {
+   "id": "SYS-14",
    "activity": "layout",
    "status": "open",
    "owner": "physical design team"
   },
   {
-   "id": "SYS-12",
+   "id": "SYS-15",
+   "activity": "power",
+   "status": "open",
+   "owner": "physical design team"
+  },
+  {
+   "id": "SYS-16",
+   "activity": "physical",
+   "status": "open",
+   "owner": "physical design team"
+  },
+  {
+   "id": "SYS-17",
+   "activity": "production",
+   "status": "open",
+   "owner": "integrator, test team"
+  },
+  {
+   "id": "SYS-18",
+   "activity": "silicon",
+   "status": "open",
+   "owner": "integrator, test team"
+  },
+  {
+   "id": "SYS-19",
    "activity": "configuration",
    "status": "open",
    "owner": "project lead"
   },
   {
-   "id": "SYS-13",
+   "id": "SYS-20",
    "activity": "tools",
    "status": "open",
    "owner": "safety manager"
@@ -2621,6 +2667,11 @@
    "activity": "Fault injection",
    "supplier": "runs the campaigns of the element",
    "integrator": "tests the reaction from fault_o to the safe state"
+  },
+  {
+   "activity": "Synthesis, test insertion, layout, production test",
+   "supplier": "states which redundant cells must be kept",
+   "integrator": "keeps them, counts them in the final netlist and signs off"
   }
  ],
  "optimize": {

@@ -109,7 +109,7 @@ Read the result as an engineer: a mechanism that the search removes may serve av
 
 ### 7. Complete the FMEDA
 
-Read [reference/vlsit_fmeda_method.md](reference/vlsit_fmeda_method.md). Enter the failure modes of every safety-related leaf block for permanent and transient faults, with class, share, safe fraction, mechanisms and basis (R-005, R-007, R-030, R-033). Give each mechanism the method behind its coverage (R-034). Read [reference/vlsit_evidence_guide.md](reference/vlsit_evidence_guide.md), and enter the campaigns, the activities against systematic faults, interference between blocks and the data for the integrator (R-040, R-041, R-042). Then run:
+Read [reference/vlsit_fmeda_method.md](reference/vlsit_fmeda_method.md). Enter the failure modes of every safety-related leaf block for permanent and transient faults, with class, share, safe fraction, mechanisms and basis (R-005, R-007, R-030, R-033). Give each mechanism the method behind its coverage (R-034). Read [reference/vlsit_evidence_guide.md](reference/vlsit_evidence_guide.md) and [reference/vlsit_asic_implementation_guide.md](reference/vlsit_asic_implementation_guide.md), and enter the campaigns, the activities against systematic faults from RTL to production, how redundant logic survives the implementation, interference between blocks and the data for the integrator (R-040, R-041, R-043, R-042). Then run:
 
 ```powershell
 <python> "<skill folder>/scripts/vlsit_functional_safety_analysis.py" check "<folder>/safety.json"
@@ -169,6 +169,7 @@ Check the result against every rule ID in [rule.md](rule.md) and report which we
 | [reference/vlsit_safety_mechanism_catalog.md](reference/vlsit_safety_mechanism_catalog.md) | Step 6: mechanisms by block type, coverage class, common mistakes |
 | [reference/vlsit_technique_guide.md](reference/vlsit_technique_guide.md) | Step 6: which technique for which block and ASIL with the least hardware, and how to use `optimize` |
 | [reference/vlsit_evidence_guide.md](reference/vlsit_evidence_guide.md) | Step 6 and 7: base failure rates, shares, fault injection campaigns, dependent failures, systematic faults, safety manual |
+| [reference/vlsit_asic_implementation_guide.md](reference/vlsit_asic_implementation_guide.md) | Step 7: safety activities in RTL, verification, synthesis, test insertion, layout, production and tools, with the evidence for each |
 | [reference/vlsit_error_injection.md](reference/vlsit_error_injection.md) | Step 6: error injection for software tests in silicon, by mechanism, with guard and register example |
 | [reference/vlsit_fmeda_method.md](reference/vlsit_fmeda_method.md) | Step 7: formulas, gates, score, workbook sheets and columns |
 | [reference/vlsit_example_safety.json](reference/vlsit_example_safety.json) and [reference/vlsit_example_spec.md](reference/vlsit_example_spec.md) | A complete synthetic example with its short specification |

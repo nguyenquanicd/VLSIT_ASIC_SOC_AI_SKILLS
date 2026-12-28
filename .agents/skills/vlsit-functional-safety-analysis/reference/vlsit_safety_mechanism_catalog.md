@@ -29,6 +29,29 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md). Coverage
 
 Which of them to choose, in which order and for which ASIL is in [vlsit_technique_guide.md](vlsit_technique_guide.md). How software injects an error into each of these mechanisms is in [vlsit_error_injection.md](vlsit_error_injection.md).
 
+## Memory, logic and interconnect in detail
+
+The classes in this table are those that ISO 26262-11:2018, Tables 32 to 35, names as typically achievable for digital components.
+
+| Mechanism | Class | Runs | Detects | Does not detect, or needs care |
+|---|---|---|---|---|
+| Parity bit | low | continuous | odd number of wrong bits | even numbers; address faults unless the address is in the parity |
+| ECC, distance 4 or more | high | continuous | one and two wrong bits, a part of the larger errors | address faults unless the address is in the code; a write that did not happen: the old word is valid |
+| Duplicated memory with compare | high | continuous | every difference between the copies | shared address, write enable and clock; store the second copy inverted and place it apart. Large area: only for small memories |
+| Running checksum or CRC over a RAM block | high | periodic | changed content between two calculations | contents must not change during the calculation; polynomial must fit the block length; slow for transient faults |
+| Memory signature (CRC over ROM or flash) | high | start-up or periodic | one-bit and most multi-bit errors | an 8-bit CRC is too short for more than about 4 k; a random error is missed with probability 2^-n |
+| Modified checksum over ROM | low | start-up or periodic | single wrong bits | errors that cancel each other |
+| RAM pattern test | medium | periodic, in the background | stuck and transition faults | address faults, coupled cells, soft errors; interrupts off for each location |
+| RAM March test | high | start-up, usually MBIST | stuck, transition, address and coupling faults, by the order of its steps | soft errors; destroys the content, so normally not in operation |
+| Self-test of logic by software | medium | start-up or periodic | permanent faults that the program reaches | transient faults; needs a measured coverage |
+| Self-test of logic by hardware (LBIST) | medium, more with measured coverage | start-up | permanent faults | transient faults; judge the coverage on the netlist |
+| Interconnect: one redundant line (parity) | low | continuous | odd number of wrong lines | even numbers |
+| Interconnect: several redundant lines (EDC) | medium; high with data, address and control interleaved and the arbiter duplicated | continuous | errors up to the code distance | wrong routing with a valid code, unless address and ID are in the code |
+| Interconnect: complete duplicate | high | continuous | every difference | common causes |
+| Interconnect: test patterns | high, by pattern | start-up or on demand | permanent faults of lines and multiplexers | transient faults |
+
+Self-tests give latent coverage and coverage of permanent faults only within their test interval (R-035). When the interval is longer than the FTTI, they do not count against single-point faults.
+
 ## Protection from A to B
 
 For each route answer four questions, and enter the answers as spans:
@@ -40,6 +63,7 @@ For each route answer four questions, and enter the answers as spans:
 
 ## Common mistakes
 
+- Redundant flops merged by synthesis; the equivalence check still passes (R-043).
 - ECC over data only: a wrong row returns a valid code word.
 - Corrected errors are not counted or reported: a permanent fault stays latent.
 - Self-test or LBIST credited against transient faults.
