@@ -185,7 +185,7 @@ def add_extensions(text):
 
 def table_rows(block):
     """Return (header cells, [row cells]) of the first Markdown table in block, or (None, [])."""
-    rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in block.splitlines() if l.strip().startswith("|")]
+    rows = [[c.strip() for c in re.split(r"(?<!\\)\|", l.strip().strip("|"))] for l in block.splitlines() if l.strip().startswith("|")]
     rows = [r for r in rows if not all(re.fullmatch(r":?-{3,}:?", c) for c in r if c)]
     return (rows[0], rows[1:]) if rows else (None, [])
 
@@ -525,6 +525,147 @@ GENERIC_APP_RE = re.compile(r"(used in (many|various|several)|many (other )?(sys
                             r"general[- ]purpose|any (system|application)|and so on|\betc\b)", re.I)
 
 
+def dv_trace_rows(block, configurations):
+    for header, rows in all_tables(strip_code(block)):
+        if header and header[0] == "Requirement ID":
+            for row in rows:
+                if len(row) >= 6 and REQ_RE.fullmatch(row[0].strip("` ")):
+                    yield (row[0].strip("` "), set(SCENARIO_RE.findall(row[5])),
+                           dv_configurations(row[4], configurations), set(VERIF_ID_RE.findall(row[2])))
+
+
+def dv_top_checks(text, sec, requirements, errors):
+    config_pattern = re.compile(r"CFG-[A-Z0-9]+(?:-[A-Z0-9]+)*")
+    configurations = {r[0].strip("` ") for head, rows in all_tables(sec.get(4, ""))
+                      if head and head[0] == "Configuration ID" for r in rows
+                      if r and config_pattern.fullmatch(r[0].strip("` "))}
+    scenarios = dv_top_scenarios(text, requirements, configurations, errors)
+    properties = dv_rows(subsection(text, "15.3"), "SVA ID", SVA_RE,
+                         ("TOP REQ IDs and scenario", "trigger or invariant", "required or forbidden outcome",
+                          "response window", "clock and reset conditions", "mode or configuration",
+                          "checker owner and acceptance criterion"), "section 15.3", "R-092", errors, optional=True)
+    tests = {row[0].strip("` "): (set(REQ_RE.findall(row[1])), dv_configurations(row[5], configurations))
+             for head, rows in all_tables(subsection(text, "15.2"))
+             if head and head[0] == "Test ID" for row in rows if len(row) >= 6}
+    trace = list(dv_trace_rows(sec.get(19, ""), configurations))
+    sva_points = set()
+    for prop, row in properties.items():
+        reqs = set(REQ_RE.findall(row[1]))
+        scenario_ids = set(SCENARIO_RE.findall(row[1]))
+        cfgs = dv_configurations(row[6], configurations)
+        if not reqs or not scenario_ids or not cfgs:
+            errors.append("%s: specify TOP REQ IDs, scenario IDs and CFG scope (rule R-092)" % prop)
+        linked_reqs = set()
+        for sid in sorted(scenario_ids):
+            scenario = scenarios.get(sid)
+            if scenario is None or not reqs.intersection(scenario[0]) or not cfgs <= scenario[1]:
+                errors.append("%s: scenario %s has unknown or incompatible REQ/CFG scope (rule R-092)" % (prop, sid))
+                continue
+            linked = reqs.intersection(scenario[0])
+            linked_reqs.update(linked)
+            sva_points.update((req, sid, cfg, prop) for req in linked for cfg in cfgs)
+        if reqs - linked_reqs:
+            errors.append("%s: REQ IDs %s have no linked behavior (rule R-092)" % (prop, ", ".join(sorted(reqs - linked_reqs))))
+
+    trace_points = {(req, sid, cfg, proof) for req, sids, cfgs, proofs in trace
+                    for sid in sids for cfg in cfgs for proof in proofs}
+    for req, sid, cfg, prop in sorted(sva_points - trace_points):
+        errors.append("section 19: missing %s / %s / %s / %s trace (rule R-092)" % (req, sid, cfg, prop))
+    for req, sids, cfgs, proofs in trace:
+        for prop in sorted(proofs.intersection(properties)):
+            points = {(req, sid, cfg, prop) for sid in sids for cfg in cfgs}
+            # A row may also trace an independent scenario or check.
+            matched_cfgs = {point[2] for point in points.intersection(sva_points)}
+            if not matched_cfgs or cfgs != matched_cfgs:
+                errors.append("section 19: %s / %s has incorrect REQ, scenario or CFG trace (rule R-092)" % (req, prop))
+    sva_coverage = {point[:3] for point in sva_points}
+    for sid, (reqs, cfgs, applicability) in scenarios.items():
+        needed = {(req, sid, cfg) for req in reqs for cfg in cfgs}
+        if applicability.strip("` ").lower() == "required":
+            if not needed <= sva_coverage:
+                errors.append("%s: missing required SVA for one or more REQ/CFG pairs (rule R-092)" % sid)
+            continue
+        alternate = re.fullmatch(r"Alternative:\s*(TEST-[A-Z0-9-]*\d+)\s+-\s+(.+)", applicability, re.I)
+        if not alternate or alternate[1] not in tests or not dv_cell_filled(alternate[2]):
+            errors.append("%s: use Required or Alternative: TEST-ID - reason (rule R-092)" % sid)
+        else:
+            test_id = alternate[1]
+            test_reqs, test_cfgs = tests[test_id]
+            if (not reqs <= test_reqs or not cfgs <= test_cfgs
+                    or any((*point, test_id) not in trace_points for point in needed)):
+                errors.append("%s: alternate %s lacks matching REQ/scenario/CFG trace (rule R-092)" % (sid, test_id))
+
+
+SCENARIO_RE = re.compile(r"\b(?:OP|COL)-\d+\b")
+MODULE_SCENARIO_RE = re.compile(r"\b(?:MFN|MCOL)-\d+\b")
+SVA_RE = re.compile(r"\bSVA-(?:[A-Z]+-)*\d+\b")
+CFG_RE = re.compile(r"\bCFG-[A-Z0-9]+(?:-[A-Z0-9]+)*\b")
+EMPTY_DV_CELL = re.compile(r"^(?:[-\u2013\u2014]+|TBD|TODO|N/A|\.\.\.)$", re.I)
+
+
+def dv_cell_filled(cell):
+    cell = cell.strip(" `*")
+    return bool(cell and not EMPTY_DV_CELL.fullmatch(cell) and not re.search(PLACEHOLDER, cell))
+
+
+def dv_rows(block, header, id_pattern, columns, location, rule, errors, optional=False):
+    """Read one structured table and report missing or incomplete rows."""
+    block = strip_code(block)
+    rows = {}
+    for headings, entries in all_tables(block):
+        if not headings or headings[0] != header:
+            continue
+        for row in entries:
+            key = row[0].strip("` ") if row else ""
+            if not id_pattern.fullmatch(key):
+                errors.append("%s: invalid %s '%s' (rule %s)" % (location, header, key, rule))
+                continue
+            if key in rows:
+                errors.append("%s: duplicate %s (rule %s)" % (location, key, rule))
+                continue
+            rows[key] = row
+            if len(row) != len(columns) + 1:
+                errors.append("%s: %s needs %d columns (rule %s)" % (location, key, len(columns) + 1, rule))
+                continue
+            for label, cell in zip(columns, row[1:]):
+                if not dv_cell_filled(cell):
+                    errors.append("%s: %s is missing %s (rule %s)" % (location, key, label, rule))
+    if not rows and not (optional and (NR_RE.search(block) or re.search(
+            r"(?im)^\s*(?:No(?: applicable)? collisions|None|N/A)\s*:\s*\S.*$", block))):
+        errors.append("%s: no %s rows (rule %s)" % (location, header, rule))
+    return {key: row for key, row in rows.items() if len(row) == len(columns) + 1}
+
+
+def dv_configurations(cell, defined):
+    if "all configurations" in cell.lower():
+        return defined
+    return set(CFG_RE.findall(cell))
+
+
+def dv_top_scenarios(text, requirements, configurations, errors):
+    operations = dv_rows(subsection(text, "10.2"), "Operation / scenario ID",
+                         re.compile(r"OP-\d+"),
+                         ("feature and REQ IDs", "inputs, configuration and prior state", "trigger",
+                          "expected changes", "expected holds", "clock edge and latency", "SVA applicability"),
+                         "section 10.2", "R-090", errors)
+    collisions = dv_rows(subsection(text, "10.4"), "Collision ID", re.compile(r"COL-\d+"),
+                         ("events", "state, configuration and clock edge", "priority or combined action",
+                          "final values, holds and observation cycle", "governing requirement", "SVA applicability"),
+                         "section 10.4", "R-091", errors, optional=True)
+    scenarios = {}
+    for sid, row in {**operations, **collisions}.items():
+        is_operation = sid in operations
+        rule = "R-090" if is_operation else "R-091"
+        reqs = set(REQ_RE.findall(row[1 if is_operation else 5]))
+        cfgs = dv_configurations(row[2], configurations)
+        if not reqs or reqs - requirements:
+            errors.append("%s: specify defined TOP REQ IDs (rule %s)" % (sid, rule))
+        if not cfgs or cfgs - configurations:
+            errors.append("%s: specify defined CFG IDs or All configurations (rule %s)" % (sid, rule))
+        scenarios[sid] = (reqs, cfgs, row[-1])
+    return scenarios
+
+
 def check_applications(text, errors):
     """R-041: section 1.4 names the real-world application of every feature of 1.3, with a need, a number and a consequence."""
     s13, s14 = subsection(text, "1.3"), subsection(text, "1.4")
@@ -683,12 +824,22 @@ def findings_for(text, base=None, naming="default", existing=False):
     check_empty_subsections(text, errors)
     check_template_text(text, errors)
     check_verification_ids(sec, errors)
+    if 10 in sec:
+        dv_top_checks(text, sec, set(defined), errors)
     check_csr_sections(text, base, errors)
     check_applications(text, errors)
     check_timing_targets(text, errors)
     errors.extend(vlsit_safety_link.findings(text, base))
     if base is not None and hierarchy_rows(text) is not None:
-        errors.extend(module_spec_findings(text, base)[1])
+        modules, missing = module_spec_findings(text, base)
+        errors.extend(missing)
+        if modules:
+            for module, link in modules[1]:
+                path = Path(base) / link if link else None
+                if path is not None and path.is_file():
+                    module_errors = []
+                    dv_module_checks(read(path), text, module_errors)
+                    errors.extend("%s: %s" % (module, error) for error in module_errors)
     if not existing:
         errors.extend(top_findings(text))
     tbd_secs = [n for n, _, s, e in secs if n != 20 and re.search(r"\bTBD\b", strip_code("\n".join(lines[s + 1:e])))]
@@ -804,6 +955,67 @@ def module_titles():
     return [(int(n), t.strip()) for n, t in re.findall(r"(?m)^## (\d+)\. (.+)$", read(MODULE_TEMPLATE))]
 
 
+def dv_module_checks(text, top_text, errors):
+    lines = text.splitlines()
+    sections = {n: "\n".join(lines[start:end]) for n, _, start, end in split_sections(text)}
+    if 3 not in sections:
+        return
+    functions = dv_rows(sections[3], "Function / scenario ID", re.compile(r"MFN-\d+"),
+                        ("TOP operation and REQ", "inputs, configuration and prior state", "trigger",
+                         "expected changes", "expected holds", "clock edge and latency"),
+                        "module section 3", "R-090", errors)
+    collisions = dv_rows(sections[3], "Module collision ID", re.compile(r"MCOL-\d+"),
+                         ("events and applicability", "priority or combined action", "final values and timing",
+                          "TOP collision and REQ"), "module section 3", "R-091", errors, optional=True)
+    local = {}
+    for sid, row in {**functions, **collisions}.items():
+        link = row[1] if sid in functions else row[4]
+        reqs, top_ids = set(REQ_RE.findall(link)), set(SCENARIO_RE.findall(link))
+        prefix, rule = ("OP-", "R-090") if sid in functions else ("COL-", "R-091")
+        if not reqs or not top_ids or any(not item.startswith(prefix) for item in top_ids):
+            errors.append("%s: missing linked TOP scenario and REQ ID (rule %s)" % (sid, rule))
+        local[sid] = (reqs, top_ids)
+
+    top_trace = None
+    if top_text is not None:
+        lines = top_text.splitlines()
+        top_sections = {n: "\n".join(lines[start:end]) for n, _, start, end in split_sections(top_text)}
+        configs = {row[0].strip("` ") for head, rows in all_tables(top_sections.get(4, ""))
+                   if head and head[0] == "Configuration ID" for row in rows if row}
+        top_trace = list(dv_trace_rows(top_sections.get(19, ""), configs))
+
+    covered = set()
+    for head, rows in all_tables(strip_code(sections.get(12, ""))):
+        if not head or head[0] != "Module function / collision ID":
+            continue
+        for row in rows:
+            if len(row) != 6 or not all(dv_cell_filled(cell) for cell in row):
+                errors.append("module section 12: incomplete verification row (rule R-092)")
+                continue
+            local_ids = set(MODULE_SCENARIO_RE.findall(row[0]))
+            reqs = set(REQ_RE.findall(row[1]))
+            proofs = set(VERIF_ID_RE.findall(row[2]))
+            if not local_ids or not reqs or not proofs:
+                errors.append("module section 12: verification row needs scenario, REQ and check IDs (rule R-092)")
+                continue
+            for sid in sorted(local_ids):
+                if sid not in local or not reqs <= local[sid][0]:
+                    errors.append("%s: module verification row has incorrect scenario or REQ (rule R-092)" % sid)
+                    continue
+                covered.add(sid)
+                if top_trace is None:
+                    continue
+                cfgs = dv_configurations(row[4], configs)
+                for req in sorted(reqs):
+                    for proof in sorted(proofs):
+                        traced = set().union(*(cfg for top_req, top_ids, cfg, checks in top_trace
+                                               if top_req == req and top_ids.intersection(local[sid][1]) and proof in checks))
+                        if not cfgs or not cfgs <= traced:
+                            errors.append("%s: %s lacks matching TOP REQ/scenario/CFG trace (rule R-092)" % (sid, proof))
+    for sid in sorted(local.keys() - covered):
+        errors.append("%s: missing module verification trace in section 12 (rule R-092)" % sid)
+
+
 def module_findings(text, base=None):
     errors = []
     got = [(int(n), t.strip()) for n, t in re.findall(r"(?m)^## (\d+)\. (.+)$", text)]
@@ -838,6 +1050,15 @@ def module_findings(text, base=None):
     for f in re.findall(r"\(([^)\s]+\.svg)\)", sec8):
         if base is not None and not (Path(base) / f).is_file():
             errors.append("section 8: waveform figure %s is missing (rule R-084)" % f)
+    top_text = None
+    link = re.search(r'(?m)^top_specification:\s*"([^"\n]+)"\s*$', text.split("---", 2)[1]) if text.startswith("---") else None
+    if base is not None:
+        top = Path(base) / link[1] if link else None
+        if top is not None and top.is_file():
+            top_text = read(top)
+        else:
+            errors.append("module: missing linked TOP specification for verification trace (rule R-092)")
+    dv_module_checks(text, top_text, errors)
     return errors
 
 

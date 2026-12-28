@@ -493,6 +493,7 @@ endmodule
 | P35 | `[NEW]` An unguarded variable index or part-select that can fall outside the declared range | Range guard or full-range sizing (COM-12) |
 | P36 | `[NEW]` A `` `default_nettype `` directive, with any value, in design RTL | Explicit declarations; lint finds undeclared identifiers (TYP-03) |
 | P37 | `[NEW]` One signal assigned by two or more independent top-level statements of the same process (`if (a) x <= 0; if (b) x <= 1;`) | One `if` / `else if` chain or one `case` / `casez` per signal, priority written explicitly (COM-13) |
+| P38 | A bit-select or part-select directly on a function call result, including a constant or indexed range, such as `f(x)[i]`, `f(x)[7:4]`, or `f(x)[base +: 4]`. IEEE 1800-2017 Annex A.8.4 does not allow this syntax for function calls | Assign the result to a variable of the return type and select from that variable. Use a destination-width cast (ARI-02) when only the low bits are needed and the narrowing is intentional |
 
 ## 11. Tapeout readiness checklist
 

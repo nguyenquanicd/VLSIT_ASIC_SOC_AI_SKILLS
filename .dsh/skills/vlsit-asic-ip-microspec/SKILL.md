@@ -32,7 +32,7 @@ Copy this list into your working notes and tick each step as it is done; it mirr
 - [ ] 9. Registers (rules: see step 9)
 - [ ] 10. Waveform plan, block diagram and waveforms (rules: see step 10)
 - [ ] 10b. Module specifications (rules: R-081, R-082, R-084, R-083)
-- [ ] 11. Check and review (rules: R-089, R-021)
+- [ ] 11. Check and review (rules: R-089, R-090 to R-092, R-021)
 - [ ] 12. Export the selected deliverables (rules: R-045)
 - [ ] 13. Verify against the rules (rules: R-046 to R-066, R-076, R-077)
 <!-- VLSIT_CHECKLIST_END -->
@@ -162,9 +162,11 @@ Keep a module file shorter than the TOP format and refer to the TOP file for wha
 <python> "<skill folder>/scripts/vlsit_spec_tool.py" check-module "<folder>/modules/M01_m_x_ctrl.md"
 ```
 
+Apply R-090 to R-092 across the TOP and module specifications. Define observable update and hold behavior, resolve simultaneous events, and link each critical scenario to its assertion requirement or other verification method. Record undecided priorities or timings as open items for the design owner.
+
 ### 11. Check and review
 
-Run `vlsit_spec_tool.py check` (add `--existing-rtl` when the IP keeps an existing hierarchy whose top holds logic, R-089; add `--naming user` when the user supplied their own naming rule, and then check the names by hand against that rule) and fix every error. Review the open items (section 20) with the user and ask which are resolved. When a step recurred without a script, propose a new script (rule R-021).
+Run `vlsit_spec_tool.py check` (add `--existing-rtl` when the IP keeps an existing hierarchy whose top holds logic, R-089; add `--naming user` when the user supplied their own naming rule, and then check the names by hand against that rule) and fix every error. The checker validates the structured fields and links for R-090 to R-092. Review scenario coverage, event priority, timing intent and the choice of SVA or alternate test by hand. Review the open items (section 20) with the user and ask which are resolved. When a step recurred without a script, propose a new script (rule R-021).
 
 ### 12. Export the selected deliverables
 

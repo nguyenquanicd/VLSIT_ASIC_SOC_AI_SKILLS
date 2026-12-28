@@ -84,6 +84,7 @@ COVERAGE = OrderedDict([
     ("COM-12", ("script", "variable index in range: literal widths are checked (WARN), parameterized widths stay manual (P35)")),
     ("P34", ("script", "no function reading a module signal by name, no task")),
     ("P35", ("script", "unguarded out-of-range variable index; literal widths only, see COM-12")),
+    ("P38", ("script", "no bit-select or part-select directly on a function call result")),
     ("P36", ("script", "no `default_nettype directive; same check as R-038")),
     ("R-102", ("script", "RTL reads the same in simulation, synthesis and equivalence checking: P34 and COM-12 by script; an equivalence-tool read log is reviewed by hand")),
     ("ARI-01", ("lint", "explicit operand sizes (width warnings)")),
@@ -1169,6 +1170,39 @@ def collect_version_ports(files):
                 VERSION_PORTS[m.group(1)] = ports
 
 
+def check_function_result_select(code, name, f):
+    """Detect selects on call syntax in the comment-stripped RTL."""
+    f.mark("P38")
+    select_after_call = re.compile(r"\s*\[")
+    if not re.search(r"\)\s*\[", code):
+        return
+
+    # Macro definitions and invocations require preprocessing to classify.
+    defines = r"(?m)^[ \t]*`define\b(?:[^\n]*\\\n)*[^\n]*"
+    code = re.sub(defines, lambda m: re.sub(r"[^\n]", " ", m.group()), code)
+    identifier = r"(?:\\\S+|[A-Za-z_$][\w$]*)"
+    tokens = re.compile(r"`[A-Za-z_][\w$]*|" + identifier + r"|\S")
+    non_calls = KEYWORDS | {"assert", "assume", "cover", "expect", "restrict", "while",
+                            "repeat", "foreach", "wait", "iff", "with", "type",
+                            "inside", "dist", "property", "sequence", "strong", "weak"}
+    parens = []
+    previous = ""
+    previous_start = 0
+    for match in tokens.finditer(code):
+        token = match.group()
+        if token == "(":
+            is_call = previous not in non_calls and re.fullmatch(identifier, previous)
+            parens.append(previous_start if is_call else None)
+        elif token == ")" and parens:
+            call_start = parens.pop()
+            if call_start is not None and select_after_call.match(code, match.end()):
+                f.add("ERROR", "P38", name, line_of(code, call_start),
+                      "bit-select or part-select on a function call result is outside IEEE 1800-2017. "
+                      "Select from a variable of the return type, or use an intentional low-bit width cast.")
+        previous = token
+        previous_start = match.start()
+
+
 def check_file(path, f):
     raw = Path(path).read_text(encoding="utf-8-sig")
     name = Path(path).name
@@ -1182,6 +1216,7 @@ def check_file(path, f):
         f.add("WARN", "R-027", name, first, "lines %d-%d: %s" % (first, last, SIM_REASON))
     code, comments = strip_code(raw)
     raw_lines = raw.split("\n")
+    check_function_result_select(code, name, f)
     f.mark("ARI-05")
     # A percent inside a SystemVerilog escaped identifier is part of its name.
     arithmetic_code = re.sub(r"\\[^\s]+", lambda m: " " * len(m.group()), code)

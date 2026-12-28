@@ -26,9 +26,17 @@ This file is one section of the IP specification (rules R-081 to R-084). The TOP
 
 ## 3. Functions
 
-| Function ID | Function | Trigger | Observable result | Latency (cycles) | Requirement |
-|---|---|---|---|---|---|
-| MFN-01 | <function> | <event or condition> | <what changes at a port or in a register> | <n> | <REQ-...> |
+Define each function by observable scenario (R-090). Name affected output signals, register fields, status flags, interrupts and memory addresses or ranges. State the next value or update expression for each changed item, what holds, and when the effects are visible. Link to the TOP operation and requirement. Describe module-specific behavior and reference any policy already defined by TOP.
+
+| Function / scenario ID | TOP operation and requirement | Inputs, configuration and prior DUT state | Sampled trigger / acceptance | Expected changes and new values | Expected holds | Clock edge and latency |
+|---|---|---|---|---|---|---|
+| MFN-01 | <OP-001 / REQ-FUNC-001> | <inputs / CFG / pre-state> | <accepted or rejected event> | <item and next value / none> | <item and retained value / none> | <edge, exact cycle or min-max window> |
+
+For events that can coincide, specify the priority or combined result per affected item (R-091). Use the TOP collision ID to reference shared policy and add any module-level effects. State the invariant if coincidence is impossible. Link unresolved outcomes to section 13. If no module collision applies, write None: followed by the reason.
+
+| Module collision ID | Concurrent events and applicability | Priority / combined action | Final values, holds and observation cycle | TOP collision / requirement |
+|---|---|---|---|---|
+| MCOL-01 | <events, prior state, configuration and edge> | <combined, winner, deferred, dropped, or unreachable with invariant> | <item, value and cycle> | <COL-001 / REQ-...> |
 
 ## 4. Architecture
 
@@ -99,9 +107,11 @@ Area and power estimate: <flip-flop count, memories, relative size, activity ass
 
 ## 12. Verification notes
 
-| Item | Method | Check |
-|---|---|---|
-| <MFN-01> | <simulation / formal / both> | <what must be observed> |
+List the module's verification checks and link critical behaviors to the SystemVerilog Assertions (SVA) requirements in TOP section 15.3 (R-092). Use the TOP SVA ID for a shared property and identify the module that owns the check. For module-specific details, define the local signal or state observations, trigger, required or forbidden outcome, cycle window, clock edge, reset enable/disable behavior and configuration. Link each property back to the TOP requirement and the local function or collision. Record why an assertion is not applicable and give an alternate verification method when needed.
+
+| Module function / collision ID | TOP REQ ID | TOP SVA / TEST ID | Trigger and required or forbidden observation | Clock / edge, reset, cycle window and configuration | Checker owner / method or alternate check |
+|---|---|---|---|---|---|
+| <MFN-01 or MCOL-01> | <REQ-...> | <SVA-001 / TEST-001> | <sampled event or invariant and expected changes or holds> | <domain, edge, disable and resume conditions, cycles, CFG> | <module / simulation or formal / alternative with rationale> |
 
 ## 13. Open items
 

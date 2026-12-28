@@ -15,7 +15,7 @@ Each rule is one checkable requirement. It has a permanent ID (R-NNN) that is ne
 | General | R-001 .. R-005 | 5 |
 | Protocols and reference documents | R-006 .. R-009 | 4 |
 | Reference IP | R-010 .. R-012 | 3 |
-| Specification content | R-013 .. R-056 | 27 |
+| Specification content | R-013 .. R-092 | 30 |
 | Diagrams and waveforms | R-017 .. R-024 | 11 |
 | Scripts and tools | R-021 .. R-089 | 35 |
 <!-- VLSIT_RULE_MAP_END -->
@@ -123,6 +123,24 @@ MUST write the exact line `**Not required (confirmed by user, YYYY-MM-DD):** rea
 MUST give every mandatory requirement a unique REQ-<AREA>-<NNN> identifier with a verification method in section 3 and a row in the traceability table of section 19.
 - Why: testable and traceable requirements are what turns a specification into verified silicon.
 - Check: `scripts/vlsit_spec_tool.py check` reports no duplicate, untraced or undefined requirement.
+
+### R-090 Specify observable feature behavior
+
+MUST define each feature's applicable scenarios in TOP section 10 and the owning module's section 3. For each scenario specify the input and configuration conditions, DUT state before the event, sampled trigger or acceptance point, and the exact next value or hold behavior of each relevant output, register or field, status flag, interrupt, and memory location or affected range. State the clock edge and exact cycle or allowed latency range for observable effects.
+- Why: DV needs expected values and observation times for stimulus, scoreboards, and assertions.
+- Check: the checker validates scenario fields and TOP REQ/CFG links. By hand, confirm every applicable feature has linked, observable scenarios, including applicable rejected, boundary, and hold cases.
+
+### R-091 Resolve simultaneous events
+
+MUST document which events can coincide and specify their combined effects in TOP section 10.4 and the owning module's section 3, with links to the governing CSR, interrupt, or protocol requirement where applicable. State whether both events take effect, one has priority, an event is deferred or dropped, or coincidence is impossible under a stated invariant. Define final values and timing per affected object. Consider simultaneous FIFO enqueue/dequeue, counter updates, software write with hardware update, and interrupt set, clear, or acknowledge when applicable. Record unresolved policies in TOP section 20 or module section 13 and refer them to the design owner.
+- Why: Priority and combined effects determine what DV must expect when separate event descriptions overlap.
+- Check: the checker validates collision fields and references or a reason for no collisions. By hand, confirm applicable collisions have explicit outcomes and timing or a linked open item.
+
+### R-092 Specify and trace SVA requirements
+
+MUST write verifiable SystemVerilog Assertions (SVA) requirements for critical features in TOP section 15.3 and identify the check owner in module section 12. Consider FIFO boundaries, counter updates and wrap or saturation, handshake and latency, and simultaneous-event priority when applicable. Each property has a unique SVA ID linked to a TOP requirement and behavior or collision scenario. Specify the sampled trigger or invariant condition, required or forbidden outcome, exact cycle or allowed window, clock and edge, reset and disable or re-enable conditions, and applicable modes or configurations. Keep executable assertions in verification source sets. Give a reason and verification method for critical behavior where an assertion is not applicable. Link every required property and its configuration in TOP section 19 and mark unresolved intent as an open item.
+- Why: DV needs a testable property contract and traceability from design intent to each check.
+- Check: the checker validates SVA applicability, property fields and structured traceability. By hand, confirm coverage of critical behavior and matching intent, conditions and outcomes.
 
 ### R-016 Registers only in the workbook
 MUST define software-visible registers only in the VLSIT CSR workbook, filled by `scripts/vlsit_csr_tool.py` from a JSON description and validated before delivery, with no register, field, offset, width, type or reset value declared in the specification; sections 11.2 to 11.4 name registers and fields only by their workbook names.

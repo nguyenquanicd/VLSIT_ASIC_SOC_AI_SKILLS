@@ -279,11 +279,11 @@ Describe any global update, configuration dependency and invalid encoding recove
 
 ### 10.2 Operations
 
-For every operation define inputs, preconditions, acceptance point, exact function, result, completion, latency, ordering, and exceptions.
+Describe each feature by observable scenario (R-090). Use one row per distinct outcome, including applicable success, rejection, boundary, and hold cases. Name the relevant output signals, register fields, status flags, interrupts, and memory addresses or ranges. Give their next values or update expressions, and state which relevant items hold. State when the DUT accepts the operation and when each effect can be observed.
 
-| Operation ID | Inputs / preconditions | Processing semantics | Result / completion | Latency / ordering |
-|---|---|---|---|---|
-| OP-001 | <...> | <...> | <...> | <...> |
+| Operation / scenario ID | Feature / TOP REQ IDs | Inputs, configuration and prior DUT state | Sampled trigger / acceptance and processing | Expected changes and new values | Expected holds | Clock edge, latency and ordering | SVA applicability |
+|---|---|---|---|---|---|---|---|
+| OP-001 | <feature / REQ-FUNC-001> | <inputs / CFG / pre-state> | <event, acceptance or rejection> | <item and next value / none> | <item and retained value / none> | <sampling edge, exact cycle or min-max window> | <Required or Alternative: TEST-001 - reason> |
 
 ### 10.3 Cycle-level behavior
 
@@ -296,6 +296,12 @@ Use timing diagrams/cycle tables where prose can be ambiguous; state active edge
 ### 10.4 Arbitration, buffering, and throughput
 
 Define arbitration/tie-breaking, fairness or starvation guarantees, FIFO depths, simultaneous enqueue/dequeue, backpressure, outstanding limits, cross-port ordering, acceptance-to-result latency, initiation interval, and sustained throughput.
+
+Record simultaneous-event behavior here or link the governing case in sections 10.1, 11 or 12 (R-091). Consider FIFO enqueue/dequeue at empty and full, counter update and clear, software write and hardware update, and interrupt set, clear or acknowledge wherever applicable. Define whether the effects combine, one has priority, an event is deferred or dropped, or coincidence is ruled out by a stated invariant. Cover relevant combinations of more than two events. Use the approved policy for each mode or configuration. Link unresolved policy to section 20. If no collision applies, write None: followed by the reason.
+
+| Collision ID | Events and coincidence condition | State, configuration and clock edge | Priority / combined action | Final values, holds and observation cycle | Governing requirement / section | SVA applicability |
+|---|---|---|---|---|---|---|
+| COL-001 | <events sampled together> | <DUT state / CFG / edge> | <combined, winner, deferred, dropped, or unreachable with invariant> | <final values or holds and when> | <REQ-... / section / module case> | <Required or Alternative: TEST-001 - reason> |
 
 ### 10.5 Memories and storage
 
@@ -484,11 +490,17 @@ Cover reset/release, min/max parameters, backpressure, simultaneous events, orde
 
 ### 15.3 Assertions and coverage
 
-Keep SVA and verification-only logic outside synthesis RTL. For each property define invariant, clock/reset disable conditions, linked requirements, and acceptance criteria. Define functional coverage points/crosses, protocol checker, X policy, and how resetless payload is validity-guarded.
+Specify SystemVerilog Assertions (SVA) requirements for critical behavior (R-092). Review FIFO acceptance, overflow/underflow and occupancy, counter update and wrap or saturation, handshake timing, and event priority wherever applicable. Describe the property in testable terms. Keep executable assertions in the verification source set. For each operation and collision, enter Required or Alternative: TEST-ID - reason in its SVA applicability cell. Define the alternate test in section 15.2 and trace it in section 19. If no SVA applies anywhere, write None: followed by the reason in this subsection. Use CFG IDs from section 4 or All configurations in applicability and trace rows.
 
-| Property / coverage ID | Intent | Requirements | Checker / source set | Acceptance criterion |
+| SVA ID | TOP REQ IDs and behavior / collision | Sampled trigger or invariant condition | Required or forbidden observable outcome | Response cycle or allowed window | Clock / edge and reset, disable or re-enable conditions | Modes / configurations | Checker owner / source set and acceptance criterion |
+|---|---|---|---|---|---|---|---|
+| SVA-001 | REQ-FUNC-001 / OP-001 | <accept event or condition> | <must occur, hold, or must never occur> | <same edge / exact or min-max cycles from trigger> | <clock, edge, reset and when checking resumes> | CFG-BASE | <owner, verification source set and pass criterion> |
+
+Define functional coverage points and crosses, protocol checkers, X policy, and validity guards for resetless payload.
+
+| Coverage ID | Intent / sample condition | Requirements / scenario IDs | Configuration | Acceptance criterion |
 |---|---|---|---|---|
-| SVA-001 / COV-001 | <...> | <...> | Verification | <...> |
+| COV-001 | <point or cross and sample condition> | <REQ-... / OP-... or COL-...> | CFG-BASE | <required bins or crosses> |
 
 ### 15.4 Formal, CDC, and RDC
 
@@ -610,9 +622,11 @@ Mark each topic Required, N/A with reason, or TBD.
 
 ## 19. Requirement-to-verification traceability
 
-| Requirement ID | RTL module/location | Test/property | Verification method / analysis | Configuration |
-|---|---|---|---|---|
-| REQ-FUNC-001 | <...> | TEST-001 | <...> | CFG-BASE |
+Map every TOP requirement to its owner and verification evidence. Trace applicable behavior and collision IDs to the matching TEST, SVA or COV IDs defined in section 15, with configurations explicit. Use separate rows where configuration or verification responsibility changes. Each required assertion in section 15.3 must appear here under its governing requirement.
+
+| Requirement ID | RTL module/location | Test/property | Verification method / analysis | Configuration | Behavior / collision and module reference |
+|---|---|---|---|---|---|
+| REQ-FUNC-001 | <owner / module link> | TEST-001, SVA-001 | <simulation or formal> | CFG-BASE | <OP-001 / COL-001 / module function ID> |
 
 ## 20. Assumptions, dependencies, and decisions
 
