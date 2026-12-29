@@ -346,6 +346,12 @@ class FunctionalMatrixTests(unittest.TestCase):
         self.assertFalse(any("'read'" in m for m in messages))
         self.assertTrue(any("'ghost'" in m for m in messages))
 
+    def test_high_risk_directed_case_precedes_lower_risk_combination(self):
+        rows = [self.row("reset", "t_reset_during_transfer", priority="high"),
+                self.row("bus", "t_combined", "combined", "bus+reset+irq", priority="low")]
+        self.assertEqual([name for name, _ in matrix_order(matrix_model(rows)[0])],
+                         ["t_reset_during_transfer", "t_combined"])
+
     def test_widest_combined_test_comes_first_and_interaction_is_listed(self):
         rows=[self.row('a','t_two','combined','a+b'),self.row('a','t_three','combined','a+b+c'),self.row('a','t_one')]
         rows[1]['interaction']='shared buffer'

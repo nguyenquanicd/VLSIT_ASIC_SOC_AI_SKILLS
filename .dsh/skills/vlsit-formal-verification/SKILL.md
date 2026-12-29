@@ -134,6 +134,8 @@ For `events` rows with a bounded engine write each assertion and assumption as a
 
 If the user's profile or confirmation allows an opt-in group, put the properties that use it in a separate group, because the tool checks them with a different command (R-019).
 
+Rank formal checks by the defects they can expose. Use the specification to target boundary values, saturation and wrap, reset during activity, simultaneous event priority and backpressure or timeout when applicable. For each target, name the plausible defect, write a property that fails on the wrong outcome and a cover that demonstrates activation under the same setup (R-013, R-015, R-039, R-040).
+
 ### 8. Check the plan, the SVA and the inventory
 
 ```powershell
@@ -201,6 +203,8 @@ Read [reference/vlsit_report_template.md](reference/vlsit_report_template.md). F
 ```powershell
 <python> "<skill folder>/scripts/vlsit_formal_report.py" compare "<older results.json>" "<results>/results.json"
 ```
+
+For an uncovered case, identify the risk before adding an assertion or cover. Use a reachable witness to activate the associated correctness check under the approved setup. Mark a cover-only probe as exploratory. Classify any counterexample against the specification and assumptions. Reproduce and report confirmed design defects before using coverage improvements as evidence of closure.
 
 ### 12. Measure the strength of the properties
 

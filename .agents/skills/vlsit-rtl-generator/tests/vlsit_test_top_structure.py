@@ -90,9 +90,26 @@ class TopStructure(unittest.TestCase):
         self.assertIn(".i_data", run(conn="~i_data")[1][0])
         self.assertEqual(run(conn="{i_data[3:0], 4'd0}")[1], [])
 
-    def test_existing_rtl_is_a_warning(self):
-        found = run("  assign o_data = ~w_a;", args=["--existing-rtl", "--top", "m_x_top"])[1]
-        self.assertEqual([f.split()[0] for f in found], ["WARN"])
+    def test_existing_rtl_logic_is_an_error(self):
+        for args in ([], ["--top", "m_x_top"]):
+            for extra in ([], ["--existing-rtl"]):
+                with self.subTest(args=args + extra):
+                    code, found = run("  assign o_data = ~w_a;", args=args + extra)
+                    self.assertEqual(code, 1)
+                    self.assertEqual([f.split()[0] for f in found], ["ERROR"])
+                    self.assertEqual(run("  assign o_data = w_a;", args=args + extra)[1], [])
+
+    def test_inline_logic_is_an_error(self):
+        for body in ("wire w_ok; and (o_data[0], w_a[0], w_a[1]);",
+                     "pullup (w_a[0]);",
+                     "logic w_initialized = 1'b0;",
+                     "assign w_b = w_a, o_data = ~w_a;",
+                     "assign w_b = w_a, o_data = (w_a == 8'd0);",
+                     "assign o_data = $random;"):
+            with self.subTest(body=body):
+                code, found = run("  " + body, args=["--existing-rtl", "--top", "m_x_top"])
+                self.assertEqual(code, 1)
+                self.assertTrue(any(f.startswith("ERROR HIE-02 ") for f in found), found)
 
     def test_child_logic_is_not_reported(self):
         self.assertEqual(run("  assign o_data = w_a;", args=["--top", "m_x_top"])[1], [])

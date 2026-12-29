@@ -166,7 +166,7 @@ Apply R-090 to R-092 across the TOP and module specifications. Define observable
 
 ### 11. Check and review
 
-Run `vlsit_spec_tool.py check` (add `--existing-rtl` when the IP keeps an existing hierarchy whose top holds logic, R-089; add `--naming user` when the user supplied their own naming rule, and then check the names by hand against that rule) and fix every error. The checker validates the structured fields and links for R-090 to R-092. Review scenario coverage, event priority, timing intent and the choice of SVA or alternate test by hand. Review the open items (section 20) with the user and ask which are resolved. When a step recurred without a script, propose a new script (rule R-021).
+Run `vlsit_spec_tool.py check` and fix every error. R-089 applies to every IP top, including existing IP. Add `--naming user` for a user-supplied naming rule and then check those names by hand. The checker validates the structured fields and links for R-090 to R-092. Review scenario coverage, event priority, timing intent and the choice of SVA or alternate test by hand. Review the open items (section 20) with the user and ask which are resolved. When a step recurred without a script, propose a new script (rule R-021).
 
 ### 12. Export the selected deliverables
 

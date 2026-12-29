@@ -62,3 +62,11 @@ candidates. Only approved exclusions reduce the adjusted denominator.
 | <run matrix, logs and manifests links> | Replay configuration, evidence and baseline integrity |
 | <G5 decision link> | Named coverage decision and approval of exclusions |
 | <formal proof links if used> | Evidence for unreachable points with configuration and limits |
+
+## Evidence from coverage-driven scenarios
+
+Record the planned failure mode, requirement, targeted corner case, executed checker or assertion, named functional coverage or activation point, and evidence for both the hit and the check. Use the same configuration and run context for the link. Record raw coverage and exploratory runs separately from credited verification evidence. An unchecked hit remains a verification gap. Record actual defects by bug ID and keep injected-fault results separate.
+
+| Requirement / failure mode | Corner case and configuration | Checker / SVA and result | Functional bin / activation cover and hit | Evidence | Closure decision / bug ID |
+|---|---|---|---|---|---|
+| <REQ / possible defect> | <scenario and setup> | <ID, result, activation> | <ID and hit> | <run / waveform / witness> | <credit, gap, or BUG ID> |

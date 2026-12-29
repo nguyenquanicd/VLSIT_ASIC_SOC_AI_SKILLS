@@ -41,7 +41,7 @@ Checks  : all 22 sections present in order with the template titles; leftover te
           target for every clock domain of 7.1 (R-079) and every path of 13.2 has a target and a decision
           (R-080); when section 18 names an ASIL, the functional safety analysis is linked, current and
           traced (R-087, R-088); the IP top of 14.2 is structural, has child modules and no function
-          block in 5.2 (R-089; a warning with --existing-rtl). Not checked: 6.1 interfaces against 6.2 ports.
+          block in 5.2 (R-089, including with --existing-rtl). Not checked: 6.1 interfaces against 6.2 ports.
 Exit    : 0 success, 1 findings or error, 3 prerequisite missing.
 Standard library only; text is read and written as UTF-8.
 Examples:
@@ -840,8 +840,7 @@ def findings_for(text, base=None, naming="default", existing=False):
                     module_errors = []
                     dv_module_checks(read(path), text, module_errors)
                     errors.extend("%s: %s" % (module, error) for error in module_errors)
-    if not existing:
-        errors.extend(top_findings(text))
+    errors.extend(top_findings(text))
     tbd_secs = [n for n, _, s, e in secs if n != 20 and re.search(r"\bTBD\b", strip_code("\n".join(lines[s + 1:e])))]
     if tbd_secs and "TBD" not in s20:
         errors.append("TBD used in section(s) %s but section 20 records none" % tbd_secs)
@@ -879,7 +878,7 @@ def top_findings(text):
     if not tops:
         errors.append("section 14.2: no module has the Source 'top' (rule R-089)")
     for r in tops:
-        if not re.search(r"\bstructural\b", r["role"], re.I):
+        if not re.match(r"[\s\x60*]*structural\b", r["role"], re.I):
             errors.append("section 14.2: the top %s is not described as structural; it holds interface, parameters, interconnect "
                           "and instances only, and its logic belongs in a child module (rule R-089)" % r["module"])
     if tops and len(rows) == len(tops):
@@ -1074,9 +1073,6 @@ def action_check_module(a):
 def action_check(a):
     text = read(a.file)
     errors = findings_for(text, Path(a.file).resolve().parent, a.naming, a.existing_rtl)
-    if a.existing_rtl and not a.json:
-        for w in top_findings(text):
-            print("WARN: " + w)
     if a.json:
         print(json.dumps({"errors": errors}, indent=2))
     else:
@@ -1132,7 +1128,7 @@ def main():
     c = sub.add_parser("check")
     c.add_argument("file")
     c.add_argument("--json", action="store_true")
-    c.add_argument("--existing-rtl", action="store_true", help="IP whose hierarchy is kept: logic in the top is a warning (R-089)")
+    c.add_argument("--existing-rtl", action="store_true", help="compatibility flag for existing specs; R-089 remains an error")
     c.add_argument("--naming", choices=("default", "user"), default="default",
                    help="default = check port names against the default naming rule of vlsit-rtl-generator; "
                         "user = the user supplied another rule, check it by hand")

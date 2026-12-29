@@ -112,6 +112,7 @@ MUST write the test plan with these sections: summary, specification facts, spec
 
 ### R-013 Every requirement is planned or excluded
 MUST give every requirement that can be expressed as a finite single-clock behavior at least one property, and give every other requirement a line `Not required (confirmed by user, YYYY-MM-DD): reason`.
+- Prioritize properties by the likelihood and impact of real design failures. Plan each high-risk corner or interaction as a spec-linked violation hypothesis, an assertion and an activation scenario.
 - Why: a requirement without a property or a reason is a silent coverage hole.
 - Check: `scripts/vlsit_formal_inventory.py check <inventory> --requirements <ids>` reports no uncovered requirement.
 
@@ -194,6 +195,7 @@ MUST name design signals in the property code as the specification names its por
 
 ### R-040 A cover shows that something happens
 MUST write each cover as events that happen together or in sequence, without an implication operator or a negated alternative such as `!a || b`, give each behavior that has covers at least one cover that reads a design output or a reference model, and write a scenario that must never happen as an assertion instead of a cover.
+- A coverage-driven scenario MUST target a stated failure mode and link to an assertion or checker that would reject the wrong outcome. Record the specification source, the boundary or event combination, the required or forbidden outcome, and the matching assertion and cover IDs. Standalone reachability probes are exploratory and receive no correctness or closure credit.
 - Why: an implication or a negated alternative is reached by traces in which nothing of interest occurs, and a cover of inputs alone shows only that the assumptions admit the stimulus.
 - Check: the lint reports `COVER-SHAPE` as an error and `INPUT-ONLY` as a warning; manual - each behavior has a cover that reads an output or a model.
 

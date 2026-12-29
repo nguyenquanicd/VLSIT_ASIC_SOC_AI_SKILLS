@@ -13,7 +13,7 @@ Actions:
                                      Without it, a module that no other checked file instantiates and that has a
                                      child in the checked files is taken as the top; with several, the largest tree is the
                                      top and the others are reported as WARN.
-                    --existing-rtl   HIE-02 is a WARN: existing RTL keeps its hierarchy (R-108)
+                    --existing-rtl   compatibility flag for existing RTL; HIE-02 remains an error
   coverage          list which rule IDs this script checks, which need lint, which stay manual
 
 Findings are ERROR (a MUST / MUST NOT rule is broken), WARN (a heuristic or a SHOULD rule) or
@@ -1705,7 +1705,7 @@ def check_file(path, f):
 
 # ------------------------------------------------------------------- HIE-02: the top holds connections only
 
-GATES = r"and|or|not|nand|nor|xor|xnor|buf|bufif[01]|notif[01]"
+GATES = r"and|or|not|nand|nor|xor|xnor|buf|bufif[01]|notif[01]|(?:r?tran)(?:if[01])?|r?[np]mos|r?cmos|pullup|pulldown"
 NUMBER = re.compile(r"(?<![\w'])\d*\s*'\s*[sS]?[bodhBODH]\s*[0-9a-fA-FxXzZ_?]+|'[01xXzZ](?!\w)|\b\d[\d_]*\b")
 
 
@@ -1724,6 +1724,8 @@ def match_bracket(text, start, pair):
 
 def constant_expr(text, consts):
     """True when an expression uses only numbers, parameters, enum members and genvars: it is fixed at elaboration."""
+    if set(re.findall(r"\$([A-Za-z_]\w*)", text)) - (SYSTEM_OK | {"signed"}):
+        return False
     names = re.findall(r"(?<![\w$'])[A-Za-z_]\w*", NUMBER.sub(" ", re.sub(r"\$(?:bits|size)\s*\([^()]*\)|\$\w+", " ", text)))
     return all(n in consts or re.match(r"(L?PARA|ENUM)_", n) for n in names)
 
@@ -1745,9 +1747,9 @@ def connection_problem(expr, consts):
     for m in re.finditer(r"\{([^{}]*)(?=\{)", text):                    # the count of a replication
         if m.group(1).strip() and "," not in m.group(1) and constant_expr(m.group(1), consts):
             text = blank(text, m.start(1), m.end(1))
-    m = re.search(r"\b([A-Za-z_]\w*)\s*\(", text)
+    m = re.search(r"\$[A-Za-z_]\w*|\b[A-Za-z_]\w*(?=\s*\()", text)
     if m:
-        return "function call '%s'" % m.group(1)
+        return "function call '%s'" % m.group()
     m = re.search(r"===?|!==?|<<<?|>>>?|<=|>=|&&|\|\||~[&|^]|[~!&|^+\-*/%<>?]", text)
     return "operator '%s'" % m.group() if m else None
 
@@ -1787,18 +1789,26 @@ def top_logic(code, start, end):
     for m in list(re.finditer(r"\b(?:localparam|parameter|typedef)\b[^;]*;", body)):
         body = blank(body, m.start(), m.start() + (match_bracket(body, body.find("{", m.start()), "{}") - m.start() + 1
                                                  if "{" in m.group() and m.group().startswith("typedef") else len(m.group())))
-    for m in re.finditer(r"(?m)^\s*(%s)\b\s*(?:\w+\s*)?\(" % GATES, body):
+    for m in re.finditer(r"\b(%s)\b\s*(?:\w+\s*)?\(" % GATES, body):
         out.append((m.start(1), "a gate primitive (%s)" % m.group(1)))
-    for m in re.finditer(r"\bassign\b([^;=]*(?:\[[^\]]*\][^;=]*)*)=([^;]*);", body):
-        for side in (m.group(1), m.group(2)):
-            why = connection_problem(side, consts)
+    for m in re.finditer(r"\bassign\b([^;]*);", body):
+        for assignment in split_top(m.group(1)):
+            lhs, *rhs = split_top(assignment, sep="=")
+            sides = lhs, "=".join(rhs)
+            why = next((issue for issue in (connection_problem(side, consts) for side in sides) if issue), None)
             if why:
                 out.append((m.start(), "an assign with %s" % why))
                 break
-    for m in re.finditer(r"(?m)^\s*(?:wire|logic|reg|tri)\b([^;]*);", body):
-        for part in split_top(m.group(1)):
-            if "=" in part and connection_problem(part.split("=", 1)[1], consts):
-                out.append((m.start(1), "a declaration with %s" % connection_problem(part.split("=", 1)[1], consts)))
+    for m in re.finditer(r"\b(wire|logic|reg|tri)\b([^;]*);", body):
+        for part in split_top(m.group(2)):
+            if "=" not in part:
+                continue
+            # A net declaration assignment is wiring; a variable initializer sets state.
+            why = ("a variable initializer" if m.group(1) in ("logic", "reg")
+                   else connection_problem(part.split("=", 1)[1], consts))
+            if why:
+                out.append((m.start(), "a declaration with %s" % why))
+                break
     for m in re.finditer(r"\.\s*(\w+)\s*\(", body):
         why = connection_problem(body[m.end():max(m.end(), match_paren(body, m.end() - 1))], consts)
         if why:
@@ -1806,7 +1816,7 @@ def top_logic(code, start, end):
     return sorted(out)
 
 
-def check_top(files, f, tops, existing):
+def check_top(files, f, tops):
     """HIE-02 (R-109): the IP top holds its interface, parameters, declarations, connections and instances only."""
     mods = {}
     for path in files:
@@ -1828,7 +1838,7 @@ def check_top(files, f, tops, existing):
                 seen |= new
                 todo += new
             return len(seen)
-        # The largest tree is the IP; another root is a wrapper variant or an unused module and gets a WARN only.
+        # Check each inferred root; --top selects specific integration roots when the file set includes other wrappers.
         chosen = sorted((n for n in mods if n not in children and used[n]), key=lambda n: (-reach(n), n))
         if not chosen and mods:
             f.add("INFO", "HIE-02", "-", 0, "no top recognised (no module instantiates another checked one); pass --top to check that "
@@ -1842,7 +1852,7 @@ def check_top(files, f, tops, existing):
             if line in seen:
                 continue
             seen.add(line)
-            f.add("WARN" if existing or not tops and name != chosen[0] else "ERROR", "HIE-02", Path(path).name, line, "top '%s' contains %s; the top holds connections and "
+            f.add("ERROR", "HIE-02", Path(path).name, line, "top '%s' contains %s; the top holds connections and "
                   "instances only, move the logic into a child module%s" % (name, text, "" if tops else " (top recognised from the "
                                                                           "instances; pass --top when it is another module)"))
 
@@ -1879,7 +1889,7 @@ def action_check(args):
         except UnicodeDecodeError:
             print("ERROR: %s is not valid UTF-8" % path)
             return 2
-    check_top(files, f, args.top, args.existing_rtl)
+    check_top(files, f, args.top)
     order = {"ERROR": 0, "WARN": 1, "INFO": 2}
     items = sorted(f.items, key=lambda x: (order[x[0]], x[1], x[2], x[3]))
     errors = [i for i in items if i[0] == "ERROR"]
@@ -1932,7 +1942,7 @@ def main(argv=None):
     c = sub.add_parser("check", help="check .sv files")
     c.add_argument("paths", nargs="+")
     c.add_argument("--top", action="append", default=[], help="top module of the IP, which holds connections only (HIE-02)")
-    c.add_argument("--existing-rtl", action="store_true", help="existing RTL that keeps its hierarchy: HIE-02 is a WARN")
+    c.add_argument("--existing-rtl", action="store_true", help="compatibility flag for existing RTL; HIE-02 remains an error")
     c.add_argument("--report", help="also write the findings to this Markdown file")
     c.add_argument("--limit", type=int, default=60, help="findings printed (default 60)")
     sub.add_parser("coverage", help="show which rules are checked how")

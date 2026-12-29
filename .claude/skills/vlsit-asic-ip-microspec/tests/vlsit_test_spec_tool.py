@@ -165,10 +165,14 @@ class TopHoldsConnectionsOnly(unittest.TestCase):
     def test_no_top_row(self):
         self.assertEqual(len(T.top_findings(self.HEAD + self.CHILD)), 1)
 
-    def test_check_uses_it_unless_the_rtl_exists(self):
-        text = self.spec(role="Counter")
-        self.assertTrue(any("R-089" in x for x in T.findings_for(text)))
-        self.assertFalse(any("R-089" in x for x in T.findings_for(text, existing=True)))
+    def test_structural_top_is_required_in_both_modes(self):
+        for existing in (False, True):
+            for role, block in (("Counter", "instance"), ("Non-structural counter", "instance"),
+                                ("Structural top", "function"), ("Structural top", "instance")):
+                with self.subTest(existing=existing, role=role, block=block):
+                    text = self.spec(role=role, block=block)
+                    errors = [x for x in T.findings_for(text, existing=existing) if "R-089" in x]
+                    self.assertEqual(bool(errors), (role, block) != ("Structural top", "instance"))
 
 
 if __name__ == "__main__":

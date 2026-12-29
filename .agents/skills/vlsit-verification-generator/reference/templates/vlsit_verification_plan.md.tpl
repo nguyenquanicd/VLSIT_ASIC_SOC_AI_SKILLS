@@ -94,7 +94,7 @@ Workspace: `sim/` as in `vlsit_sim_workspace.md`. Tools: <simulator and version,
 
 ### 6.1 Test list
 
-One row per test, in the order of the matrix of section 6.1a (the test with the most combined functions first). A combined test names every function it combines and describes the interaction it checks (R-247), in the same words as the vplan `combines` and `interaction` columns; every test runs with all checkers of section 5.3.
+One row per test, in the order of the matrix of section 6.1a (highest defect risk first and wider combinations first at equal priority). A combined test names every function it combines and describes the interaction it checks (R-247), in the same words as the vplan `combines` and `interaction` columns; every test runs with all checkers of section 5.3.
 
 | Test ID | Type | Purpose: what the test proves | Functions / requirements | Scenario outline | Stimulus and constraints (source) | Failure modes | Expected bins | Method | Tier | Priority |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -102,7 +102,7 @@ One row per test, in the order of the matrix of section 6.1a (the test with the 
 
 ### 6.1a Functional verification matrix (R-246)
 
-Paste the output of `<python> scripts/vlsit_verify_plan.py matrix sim/docs/00_plan/vplan.csv` here (or link `sim/docs/00_plan/functional_matrix.md`). The test with the most functions runs first; a function with no combined test has a `combine_na=<reason>` note in the vplan.
+Paste the output of `<python> scripts/vlsit_verify_plan.py matrix sim/docs/00_plan/vplan.csv` here (or link `sim/docs/00_plan/functional_matrix.md`). The highest-priority test runs first; break ties by combination breadth; a function with no combined test has a `combine_na=<reason>` note in the vplan.
 
 | Order | Test | Kind | Test type | Priority | Functions exercised | Count | Interaction checked | Requirements |
 |---:|---|---|---|---|---|---:|---|---|

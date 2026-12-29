@@ -124,8 +124,12 @@ def main():
         top.write_text(TOP.replace("o_data = w_data", "o_data = ~w_data"), encoding="utf-8")
         top_logic = run(CHECK, "check", rtl, "--top", "m_top", expected=1)
         require(any(line.startswith("ERROR HIE-02 ") for line in top_logic.splitlines()), top_logic)
-        existing = run(CHECK, "check", rtl, "--top", "m_top", "--existing-rtl")
-        require(any(line.startswith("WARN HIE-02 ") for line in existing.splitlines()), existing)
+        existing = run(CHECK, "check", rtl, "--top", "m_top", "--existing-rtl", expected=1)
+        require(any(line.startswith("ERROR HIE-02 ") for line in existing.splitlines()), existing)
+        for options in ([], ["--existing-rtl"]):
+            spec_logic = run(spec_script, "check", spec, *options, expected=1)
+            require(any(line.startswith("ERROR: ") and "R-089" in line for line in spec_logic.splitlines()),
+                    spec_logic)
         top.write_text(TOP.replace("`timescale", "`default_nettype none\n`timescale"), encoding="utf-8")
         forbidden = run(CHECK, "check", rtl, expected=1)
         require(any(line.startswith("ERROR R-038 ") for line in forbidden.splitlines()), forbidden)

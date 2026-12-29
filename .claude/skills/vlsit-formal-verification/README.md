@@ -42,6 +42,10 @@
 - `coverage/coverage_report.md` — one report for calculation method, raw and adjusted coverage, reachability audit, approved exclusions and related files with their purposes / báo cáo thống nhất về cách tính, coverage trước và sau exclusion, audit và bảng file liên quan.
 - On request: `mutation.md` and `mutation.json`, the faults that no property noticed / khi được yêu cầu: danh sách lỗi cài vào mà không property nào phát hiện.
 
+**EN** — Prioritize properties that can expose real design defects in boundary, reset, timing and concurrent-event scenarios. Use a spec-linked assertion to judge the outcome and a cover to establish activation under the same setup. A cover-only probe is reachability information; closure requires an executed or proven correctness check with the agreed scope.
+
+**VI** — Ưu tiên property có khả năng phát hiện bug thật ở điều kiện biên, reset, timing và sự kiện đồng thời. Dùng assertion theo đặc tả để kiểm kết quả và cover để chứng minh điều kiện kích hoạt đạt được trong cùng setup. Cover riêng lẻ cung cấp thông tin reachability và không được tính là bằng chứng kiểm đúng hành vi.
+
 ## Requirements / Yêu cầu
 
 **EN** — Python 3.8 or later, standard library only. A formal tool is needed only for the run step; the network only for a standard document or a tool that the user approved.

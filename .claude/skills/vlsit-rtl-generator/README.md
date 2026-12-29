@@ -34,7 +34,7 @@ Tạo RTL SystemVerilog tổng hợp được từ specification theo mẫu ASIC
 
 **EN / VI:** COM-13 (P37, skill rule R-107) forbids assigning one signal from several independent statements of a process, such as `if (a) x <= 0; if (b) x <= 1;`: all assignments of a signal sit in one `if` / `else if` chain or one `case` / `casez` with the priority written explicitly; `vlsit_rtl_check.py` reports it. / COM-13 (P37, rule R-107 của skill) cấm gán một tín hiệu trong nhiều phát biểu độc lập của một process, ví dụ `if (a) x <= 0; if (b) x <= 1;`: mọi phép gán của một tín hiệu nằm trong một chuỗi `if` / `else if` hoặc một `case` / `casez` với độ ưu tiên viết rõ; `vlsit_rtl_check.py` báo vi phạm này.
 
-**EN / VI:** HIE-02 (skill rule R-109): the IP top holds its interface, parameters, declarations, connections and instances only. `vlsit_rtl_check.py check <folder> --top <module>` reports every process, function, operator or run-time selection in the top as ERROR, or as WARN with `--existing-rtl` for an IP that keeps its hierarchy. / HIE-02 (rule R-109 của skill): TOP của IP chỉ chứa port, parameter, khai báo, dây nối và instance. Script báo ERROR cho mọi process, function, toán tử hoặc phép chọn theo tín hiệu nằm trong TOP; với IP có sẵn giữ nguyên hierarchy, dùng `--existing-rtl` để chỉ báo WARN.
+**EN / VI:** HIE-02 (R-109) limits every IP top to interface, parameters, declarations, static wiring and named child instances. The RTL checker reports functional logic as ERROR even with `--existing-rtl`. / HIE-02 báo lỗi logic chức năng tại IP top, kể cả với `--existing-rtl`.
 
 ## Inputs and output / Đầu vào và đầu ra
 

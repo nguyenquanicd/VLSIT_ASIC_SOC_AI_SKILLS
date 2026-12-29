@@ -13,7 +13,7 @@ Actions:
   export  write the plan as a Markdown table or JSON.
   matrix  write the functional verification matrix (R-246): per test the
           functions it exercises, per function the tests that exercise it;
-          the widest combined test first (order number per test).
+          tests in defect-risk order, with wider combinations first at equal priority.
   stats   print inventory/status counts; never grants measured closure.
 
 Standard library only (Python 3.8 or later). Exit codes: 0 success, 1 findings,
@@ -330,16 +330,20 @@ def matrix_findings(rows):
 
 
 def matrix_order(tests):
-    """Order of work: combined tests first, the one with the most functions first, then priority, then ID."""
+    """Rank tests by defect risk, then by interaction breadth and ID."""
     rank = {"high": 0, "medium": 1, "low": 2}
-    return sorted(tests.items(), key=lambda item: (not item[1]["combined"], -len(item[1]["functions"]),
-                                                   rank.get(sorted(item[1]["priority"])[0], 3), item[0]))
+    def key(item):
+        name, record = item
+        priority = min((rank.get(value, 3) for value in record["priority"]), default=3)
+        return priority, not record["combined"], -len(record["functions"]), name
+
+    return sorted(tests.items(), key=key)
 
 
 def matrix_text(rows):
     tests, functions = matrix_model(rows)
     lines = ["## Test to function matrix", "",
-             "Order: combined tests first, the test with the most functions first (R-246).", "",
+             "Order by defect risk. At equal priority, put combined tests first and wider combinations first (R-246).", "",
              "| Order | Test | Kind | Test type | Priority | Functions exercised | Count | Interaction checked | Requirements |",
              "|---:|---|---|---|---|---|---:|---|---|"]
     for number, (test, record) in enumerate(matrix_order(tests), 1):
