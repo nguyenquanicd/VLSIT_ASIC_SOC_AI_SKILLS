@@ -29,6 +29,12 @@ questions. No property rests on an open Blocker (R-037).
 A standard rule that a limitation excludes: `Not verified: limitation <locator>`.
 
 ## 5. Formal configuration
+
+Link the R-052 configuration matrix and record its legal parameter options and specification
+locators. For each configuration, identify the applicable basic checks and activation covers,
+the project and profile groups, and the planned inventory and result paths. Document the
+configuration restrictions and combinations required by the specification.
+
 | Config | Parameter values | Start state of the runs (`reset ... cycles N`, `initial`, or none and why) | Why this size | Not checked in this size |
 Small enough to prove, large enough to show the behavior (for example the slot count, the data width, the ID width); name what the narrowed values leave unchecked (R-016). A profile without a start-state directive is a limit to state here (R-044).
 

@@ -16,10 +16,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SKILL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SKILL / "scripts"))
 import vlsit_formal_inventory as INV  # noqa: E402
+import vlsit_formal_config as CONFIG  # noqa: E402
 import vlsit_formal_mutate as MUT  # noqa: E402
 import vlsit_formal_report as REP  # noqa: E402
 import vlsit_formal_rtl_profile as RTL  # noqa: E402
@@ -799,6 +801,95 @@ Parameter PARA_DEPTH sets the depth.
             with contextlib.redirect_stdout(out):
                 self.assertEqual(INV.action_check(argv), 1)
             self.assertIn("open Blocker", out.getvalue())
+
+
+class FormalConfigurationTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.matrix_path = self.root / "matrix.json"
+        template = Path(CONFIG.__file__).parents[1] / "reference" / "vlsit_formal_configurations.json.tpl"
+        self.matrix = json.loads(template.read_text(encoding="utf-8"))
+        self.report = self.root / "report.md"
+
+    def checker(self, *extra):
+        self.matrix_path.write_text(json.dumps(self.matrix), encoding="utf-8")
+        diagnostics = io.StringIO()
+        with patch.object(sys, "argv", ["check", str(self.matrix_path), *map(str, extra)]):
+            with contextlib.redirect_stderr(diagnostics), contextlib.redirect_stdout(io.StringIO()):
+                return CONFIG.main(), diagnostics.getvalue()
+
+    def write_run(self, name, value, omit_cover=False):
+        run = self.matrix["configurations"][name]["runs"][0]
+        inventory = self.root / run["inventory"]
+        result_file = self.root / run["results"]
+        result_file.parent.mkdir(parents=True)
+        rows = [{"plan_id": "P1", "requirement": "REQ-1", "property": label, "kind": kind, "status": "PLANNED"}
+                for label, kind in (("as_fifo", "assert"), ("c_fifo", "cover"))]
+        INV.write_rows(inventory, [{**dict.fromkeys(INV.COLUMNS, ""), **row} for row in rows])
+        properties = []
+        for row, status in zip(rows, ("PROVEN", "COVERED")):
+            properties.append({**row, "parameters": {"FIFO_DEPTH": value}, "status": status, "tool_status": status,
+                               "command": ["formal", "--property", row["property"]], "start_state": "declared: reset"})
+        result_file.write_text(json.dumps({"inventory_planned_sha256": INV.planned_digest(inventory),
+                                          "results": properties[:1] if omit_cover else properties}), encoding="utf-8")
+
+    def test_all_options_have_formal_results(self):
+        self.write_run("depth_4", "4")
+        self.write_run("depth_8", "8")
+        self.assertEqual(self.checker(), (0, ""))
+        self.assertEqual(self.checker("--out", self.report), (0, ""))
+        report = self.report.read_text(encoding="utf-8")
+        for value in ("4", "8"):
+            self.assertIn(f"## depth_{value}\n\nParameters: FIFO_DEPTH={value}", report)
+        self.assertEqual(report.count("| REQ-1 | PROVEN |"), 2)
+
+    def test_missing_option_in_plan(self):
+        del self.matrix["configurations"]["depth_8"]
+        status, diagnostics = self.checker()
+        self.assertEqual(status, 1)
+        self.assertIn("no planned configuration for option FIFO_DEPTH=8", diagnostics)
+
+    def test_missing_option_execution(self):
+        self.write_run("depth_4", "4")
+        status, diagnostics = self.checker("--out", self.report)
+        self.assertEqual(status, 1)
+        self.assertIn("no complete formal execution for option FIFO_DEPTH=8", diagnostics)
+        self.assertIn("MISSING EVIDENCE", self.report.read_text(encoding="utf-8"))
+
+    def test_run_with_wrong_parameters_cannot_cover_an_option(self):
+        self.write_run("depth_4", "4")
+        self.write_run("depth_8", "4")
+        status, diagnostics = self.checker("--out", self.report)
+        self.assertEqual(status, 1)
+        self.assertIn("executed parameters do not match", diagnostics)
+
+    def test_run_missing_activation_cover_is_incomplete(self):
+        self.write_run("depth_4", "4")
+        self.write_run("depth_8", "8", omit_cover=True)
+        status, diagnostics = self.checker("--out", self.report)
+        self.assertEqual(status, 1)
+        self.assertIn("properties not run: c_fifo", diagnostics)
+        self.assertIn("ACTIVATION UNCHECKED", self.report.read_text(encoding="utf-8"))
+
+    def test_runner_records_manifest_parameters_in_each_result(self):
+        configuration = self.matrix["configurations"]["depth_4"]["runs"][0]
+        self.write_run("depth_4", "4")
+        inventory = self.root / configuration["inventory"]
+        project = self.root / "formal.q3a"
+        project.write_text("Q3AFORMAL_PROJECT 2\nparameter FIFO_DEPTH 4\n", encoding="utf-8")
+        output = self.root / "runner-output"
+        args = argparse.Namespace(exe=sys.executable, project=str(project), inventory=str(inventory),
+                                  out_dir=str(output), tool="q3aformal", only=None, no_state=True,
+                                  any_start_state=None, parameter=[], engine="pdr", frames=8, timeout_ms=1000)
+        tool_output = [(0, json.dumps({"status": status}), "", 0.0) for status in ("PROVEN", "COVERED")]
+        with patch.object(RUN, "check_approval", return_value={}), patch.object(RUN, "load_problem", return_value=None):
+            with patch.object(RUN, "run_tool", side_effect=tool_output), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(RUN.action_run(args), 0)
+        configuration["results"] = "runner-output/results.json"
+        self.write_run("depth_8", "8")
+        self.assertEqual(self.checker("--out", self.report), (0, ""))
 
 
 if __name__ == "__main__":

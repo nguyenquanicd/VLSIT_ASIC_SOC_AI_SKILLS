@@ -136,6 +136,13 @@ MUST NOT report a bounded result of an assertion as passing unless the depth tha
 - Why: a bounded run that stops before the behavior can happen passes a wrong design, and a depth chosen from how far the tool got proves nothing about the requirement.
 - Check: `scripts/vlsit_formal_inventory.py check` reports a bounded assertion without `required_depth` and `depth_reason` or with a smaller bound, and the report gives `BOUND SHORT`; manual - the reason follows from the specification.
 
+### R-052 Formal checks for every legal parameter option
+MUST inventory every configurable parameter and its legal options from the specification, with source locators. Plan legal elaborations so every option appears in at least one configuration, including disabled modes and specification-required combinations. Record the legal domain and obligations for ranged parameters. A sampling plan may guide defect discovery, but unsampled legal values remain open unless the verified scope is explicitly narrowed and reported. Use a default configuration with an empty parameter map for a design without configurable parameters.
+
+MUST run the applicable assertions and activation covers for each planned configuration and profile group after its project and plan are approved. Run the basic specified behavior first, including applicable reset and disabled-mode behavior, and prioritize boundary and interaction checks by defect risk. Record actual tool results for each configuration. An unsupported option or a missing run is a gap. A failure, inconclusive result, bounded pass or unactivated assertion retains its own verdict.
+
+- Check: before approval, run `scripts/vlsit_formal_config.py <matrix>`. After execution, run it with `--out <report>` and require exit 0 for execution completeness. It flags missing options, missing runs or properties, and evidence with mismatched project parameter settings. Review the inventory and scope against the specification and use the per-configuration requirement verdicts for formal sign-off.
+
 ## Writing the SVA
 
 ### R-017 Write only the active tool profile

@@ -48,6 +48,9 @@
 
 ## Requirements / Yêu cầu
 
+- Kiểm tra formal cho mọi option parameter hợp lệ theo spec (R-052). `vlsit_formal_config.py` kiểm tra ma trận trước khi duyệt và đối chiếu bằng chứng sau khi chạy, với kết quả và khoảng trống theo từng cấu hình.
+- Run formal checks for every legal parameter option in the specification (R-052). `vlsit_formal_config.py` checks the plan and reports execution evidence and gaps per configuration.
+
 **EN** — Python 3.8 or later, standard library only. A formal tool is needed only for the run step; the network only for a standard document or a tool that the user approved.
 
 **VI** — Python 3.8 trở lên, chỉ dùng thư viện chuẩn. Chỉ cần tool formal ở bước chạy; chỉ cần mạng để tải tài liệu chuẩn hoặc tool mà user đã đồng ý.

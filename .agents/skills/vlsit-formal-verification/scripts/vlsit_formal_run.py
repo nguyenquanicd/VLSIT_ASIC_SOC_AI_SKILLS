@@ -386,6 +386,15 @@ def start_directives(project):
     return [line for line in manifest_lines(project) if line.split()[0] in START_DIRECTIVES]
 
 
+def manifest_parameters(project):
+    parameters = {}
+    for line in manifest_lines(project):
+        words = line.split(None, 2)
+        if len(words) == 3 and words[0] == "parameter":
+            parameters[words[1]] = re.split(r"\s+(?:#|//)", words[2], maxsplit=1)[0].strip()
+    return parameters
+
+
 def check_approval(args):
     path = Path(args.approval)
     if not path.is_file():
@@ -418,6 +427,9 @@ def check_approval(args):
         if sha256_file(args.project) != loaded["project_sha256"]:
             print("REFUSED: the project file (sources, defines, parameters or start state) changed after the approval; "
                   "run load again and ask for a new approval (R-048)")
+            return None
+        if dict(getattr(args, "parameter", [])) != dict(loaded.get("parameters", [])):
+            print("REFUSED: parameter overrides differ from the approved load (R-048)")
             return None
         edited = sorted(f["name"] for f in loaded.get("files", []) if f["sha256"] not in present)
         approved_names = {f["name"] for f in record.get("property_files", [])}
@@ -613,7 +625,8 @@ def load_evidence(args, files):
     if absent:
         return None, "the loaded project did not hold this version of %s; run load again" % ", ".join(absent)
     return {"loaded": {"project_sha256": record["project_sha256"],
-                       "source_set_sha256": record.get("source_set_sha256", ""), "files": record.get("files", [])}}, None
+                       "source_set_sha256": record.get("source_set_sha256", ""), "files": record.get("files", []),
+                       "parameters": record.get("parameters", [])}}, None
 
 
 def action_run(args):
@@ -655,6 +668,7 @@ def action_run(args):
     out.mkdir(parents=True, exist_ok=True)
     project_dir = Path(args.project).resolve().parent
     args.exe, args.project = str(exe.resolve()), str(Path(args.project).resolve())
+    project_parameters = {} if args.tool == "custom" else manifest_parameters(args.project)
     results = []
     for row in rows:
         prop = row["property"].strip()
@@ -676,6 +690,12 @@ def action_run(args):
             status = classify(raw) if raw else ("OTHER:no-json-status" if code else "OTHER:no-json-status")
         mode = (row.get("mode") or "prove").strip() or "prove"
         configuration = data.get("run_configuration") or {}
+        if args.tool == "custom":
+            parameters = configuration.get("parameters", {})
+        else:
+            parameters = project_parameters.copy()
+            if "--parameter" in command[3:]:
+                parameters.update(args.parameter)
         record = {k: configuration.get(k, data.get(k)) for k in RECORD_KEYS if configuration.get(k, data.get(k))}
         if args.tool == "custom":
             start_state = "set by the user's tool"
@@ -695,7 +715,7 @@ def action_run(args):
                 "status": status, "tool_status": raw, "exit_code": code, "elapsed_s": round(elapsed, 2),
                 "evidence": str(evidence) if evidence.exists() else "",
                 "bundle": str(out / "bundles" / prop) if (out / "bundles" / prop).exists() else "", "assumptions": (data.get("run_configuration") or {}).get("assumptions", []),
-                "command": command}
+                "command": command, "parameters": parameters}
         if mode == "events":
             item["event_model"] = "full" if engine == "pdr" else getattr(args, "event_model", "cone")
         reason = (data.get("stop_detail") or {}).get("reason", "")
@@ -711,6 +731,7 @@ def action_run(args):
         print("%-10s %-40s tool=%s exit=%s %.1fs" % (status, prop, raw or "-", code, elapsed), flush=True)
     summary = {"tool": str(exe), "project": args.project, "date": datetime.date.today().isoformat(),
                "project_sha256": sha256_file(args.project) if Path(args.project).is_file() else "",
+               "inventory_planned_sha256": INVENTORY.planned_digest(args.inventory),
                "engine_default": args.engine, "results": results}
     (out / "results.json").write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
     counts = {}

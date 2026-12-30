@@ -118,6 +118,8 @@ For each standard without a document, ask the user to provide it; when the user 
 
 ### 7. Write the test plan and the SVA
 
+Build the R-052 matrix from [reference/vlsit_formal_configurations.json.tpl](reference/vlsit_formal_configurations.json.tpl). Record all legal options with their spec locators and choose legal combinations that exercise every option and every combination required by the specification. Give every planned configuration the complete parameter assignment and the inventory and result paths of each profile group. Use relative paths from the matrix folder. Include the matrix in the approved plan with its option and configuration tables. Confirm ambiguous legal values and combinations during specification review.
+
 Read [reference/vlsit_test_plan_template.md](reference/vlsit_test_plan_template.md) and [reference/vlsit_sva_style_guide.md](reference/vlsit_sva_style_guide.md). Write `<design>_formal_test_plan.md` with the sections of R-012 (the review findings and their resolutions are its section 3), the property inventory CSV and the SVA file (`<design>_formal.sv`). Write the SVA in a wrapper around the design (R-047); start it from the port table, giving a value to each parameter that a width uses:
 
 ```powershell
@@ -137,6 +139,8 @@ If the user's profile or confirmation allows an opt-in group, put the properties
 Rank formal checks by the defects they can expose. Use the specification to target boundary values, saturation and wrap, reset during activity, simultaneous event priority and backpressure or timeout when applicable. For each target, name the plausible defect, write a property that fails on the wrong outcome and a cover that demonstrates activation under the same setup (R-013, R-015, R-039, R-040).
 
 ### 8. Check the plan, the SVA and the inventory
+
+Before approval, require `vlsit_formal_config.py "<matrix.json>"` to exit 0. Review the declared domain, the legality of each combination and each inventory's applicable assertions and covers against the specification.
 
 ```powershell
 <python> "<skill folder>/scripts/vlsit_sva_lint.py" check "<sva>" --profile "<profile>" --ports "<output>/spec_facts.json" --emit "<output>/lint.json"
@@ -174,6 +178,8 @@ The approval holds for that exact plan, property code and inventory (the `status
 
 ### 10. Run the tool
 
+Run each approved configuration and profile group into its own results folder. Set every tracked parameter explicitly in the Q3AFORMAL manifest (or with matching load/run overrides in supported modes). A custom tool must emit the actual parameter map as string values in `run_configuration.parameters` in each property's JSON result. Run the full planned property inventory for each matrix entry. Keep targeted `--only` reruns as diagnostic evidence and use a full run for the matrix.
+
 Read [reference/vlsit_tool_install_q3aformal.md](reference/vlsit_tool_install_q3aformal.md). If the user gave a tool (a path or a link) use it. If the user has none, suggest Q3AFORMAL with its GitHub link and ask whether to download and install it, stating the file, source, size and licence; proceed only on a yes (R-029). Use the project of step 9; when the RTL arrived only after the approval, build it as in step 9, load it and ask for approval again. To confirm the profile in the tool with `vlsit_formal_rtl_profile.py <rtl> --exe <tool> --top <module> --clock <signal> --work <new folder>`; if it names another profile than the plan, update the plan and ask for approval again (R-028). Then run:
 
 ```powershell
@@ -183,6 +189,14 @@ Read [reference/vlsit_tool_install_q3aformal.md](reference/vlsit_tool_install_q3
 It refuses to run without a valid approval (exit 3), and it first loads the real project once: when the design and the wrapper do not fit (a port name or a parameter), it prints the diagnostic and runs nothing (exit 2); correct the wrapper, compile and ask for approval again. Bounded Event Mask rows run with `--model cone` (cone of influence), which needs far less memory; `--event-model full` switches it off. The Event Mask commands read no `--parameter`, so write `parameter NAME VALUE` in the project. A row that ends `RESOURCE_LIMIT` is neither a pass nor a failure: check the free memory, close what the user agrees to close and rerun only those rows with `--only` into a new folder. For a failed Event Mask row the script writes the waveform `<property>.vcd`; read it before blaming the design, because the first suspects are the property's reading of the specification and the environment. It also refuses a `prove` or `events` run whose project declares no start state (R-044): add the `reset` or `initial` line that the profile accepts (see the tool profile document); use `--no-state` only for a design without state, and `--any-start-state "<reason>"` only when no directive is possible, and then no cover of that run counts. The results keep the build, profile, digests, engine, bound and start state of each property (R-030). Each assert and cover row runs once; the script keeps the standard output, the raw status, the exit code, the evidence folder and the counterexample bundle. Use `--engine pdr` for proofs, `bmc` for one bounded check, or `sweep` for `bmc-sweep` (every depth up to the bound; latest source build). Set the inventory column `mode` to `prove`, `four-state`, `liveness` or `events` (Event Mask: `--engine bmc` runs `dev-check-events`, `--engine pdr` runs `dev-prove-events`). For another tool use `--tool custom --command-template ...` with the pass and fail expressions the user confirmed. Never change a property or an assumption to make a run pass (R-032). If a property is rejected by the tool, report the diagnostic and stop for the user's decision (R-020).
 
 ### 11. Report the result
+
+Generate the R-052 report and check for missing evidence. Link it from the formal and coverage reports, and include the parameter values, proof and activation verdicts, and gaps for each configuration.
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_formal_config.py" "<matrix.json>" --out "<configuration report.md>"
+```
+
+An exit of 0 confirms execution completeness. Use the property and requirement verdicts to determine which claims are proven, bounded, failed or open.
 
 Use [reference/vlsit_coverage_report.md.tpl](reference/vlsit_coverage_report.md.tpl)
 to write or update one `coverage/coverage_report.md`. In a combined simulation
@@ -270,6 +284,7 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 | `scripts/vlsit_formal_inventory.py` | Steps 7, 8 and 11: `init`, `check`, `check-plan`, `to-vplan`, `update` |
 | `scripts/vlsit_formal_run.py` | Steps 3, 9 and 10: `find-tool`, `probe`, `load`, `approve`, `run`, `tools` |
 | `scripts/vlsit_formal_report.py` | Step 11: `generate` and `check` the report, `compare` two result files |
+| `scripts/vlsit_formal_config.py` | Check legal option coverage before approval and report actual execution per configuration |
 | `scripts/vlsit_formal_mutate.py` | Step 12: mutation check of the passing properties on copies of the RTL |
 | `scripts/vlsit_bug_report.py` | Step 12b: `init`, `add`, `sync`, `check` and `summary` of the bug reports |
 
