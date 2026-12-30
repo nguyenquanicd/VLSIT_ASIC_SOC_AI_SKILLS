@@ -13,6 +13,11 @@
   "configurations": [
     "cfg"
   ],
+  "parameter_inventory": {
+    "path": "parameter_inventory.json",
+    "sha256": "<actual SHA-256>"
+  },
+  "configuration_basics": [],
   "scope_matrix": {
     "path": "scope_matrix.json",
     "sha256": "<actual SHA-256>"

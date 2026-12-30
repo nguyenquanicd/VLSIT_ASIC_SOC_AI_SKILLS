@@ -240,3 +240,17 @@ Use these together, replacing placeholders with actual reviewed project facts:
 Templates deliberately contain pending/not_run values. They are not verification
 evidence. `scripts/vlsit_verify_selftest.py` exercises positive and adversarial
 synthetic campaigns; it verifies helper behavior, not a hardware DUT.
+
+## Parameter inventory and basic configuration gate
+
+Store the reviewed, specification-derived `parameter_inventory.json` separately from the vplan. Its `specification_sha256` must match the contract's specification baseline. In `parameters`, give each entry a `name`, a `spec_ref` and an `options` list of boolean, integer or string values. Use the same typed values in each configuration's manifest `parameters` map, including defaults. Capture every legal discrete option. For broad numeric ranges list the approved representatives, including the default, legal endpoints and behavior boundaries. Choose configurations from legal combinations only. Review the inventory against the specification before approval. The checker compares the review artifact to the matrix and cannot infer legal domains from free-form prose. For a parameterless IP the inventory has an empty parameter list.
+
+In the approved closure contract, reference the inventory as `parameter_inventory` (path and SHA-256). Add one entry per selected basic build in `configuration_basics`, for example `{"configuration":"CFG_FIFO_ON","obligations":["OB-BASIC-FIFO-ON"]}`. Each declared option must appear in a selected basic build. Each listed obligation is a normal or reset simulation check scoped to that build, with an active checker or SVA and a functional bin. Review that the checked observable behavior covers each option mapped to the build. A parameterless IP may use an empty basic mapping.
+
+Use the same approved vplan, requirement inventory and contract for all stages.
+
+1. Run `vlsit_verify_closure.py --vplan VPLAN --spec-index INDEX --contract CONTRACT --configuration-plan` before simulation. A missing option fails this check.
+2. Run the basic tests and collect qualified simulation receipts. For a campaign with basic obligations, the producer records timezone-aware `started_at` and `finished_at` in each normalized run and its source receipt. Run the closure checker with `--observations BASIC_OBSERVATIONS --basic-gate`. This checks passing evidence and actual check/bin activity without requiring completed extended coverage totals.
+3. Start extended runs only after the basic gate passes. Run full closure with the campaign observations. Any run with extended obligations, including a mixed basic and extended run, must start after all planned basic builds have completed their required passing checks. Review retries and retain their history according to the existing receipt rules.
+
+Closure JSON lists `parameter_options`, `basic_configurations` and each metric's `configuration` and `family`. Coverage remains scoped to a configuration and reports hits, total and target for each metric. Waivers cannot supply basic-gate evidence.

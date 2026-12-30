@@ -136,8 +136,107 @@ def check_property(prop, definition):
     return True
 
 
+def configuration_basics(contract, base, baseline, configs, obligations):
+    """Validate the independent spec inventory and map options to planned basic configurations."""
+    inventory = load(artifact(base, contract['parameter_inventory']))
+    need(inventory['specification_sha256'] == baseline['specification'],
+         'parameter inventory refers to a different specification')
+    parameters = unique(inventory['parameters'], 'name')
+    option_values = {}
+    for name, item in parameters.items():
+        need(bool(item['spec_ref'].strip()), 'parameter %s lacks a specification reference' % name)
+        options = item['options']
+        need(isinstance(options, list) and options
+             and all(type(value) in (bool, int, str) for value in options),
+             'parameter %s needs a list of legal options' % name)
+        option_values[name] = {canonical(value): value for value in options}
+        need(len(option_values[name]) == len(options), 'duplicate option for ' + name)
+    for cfg, config in configs.items():
+        values = config['parameters']
+        need(set(values) == set(parameters), 'parameter inventory/configuration keys differ: ' + cfg)
+        for name, value in values.items():
+            need(canonical(value) in option_values[name], 'unknown option for %s in %s' % (name, cfg))
+
+    basics = unique(contract['configuration_basics'], 'configuration')
+    required = {}
+    option_configs = {(name, key): [] for name, values in option_values.items() for key in values}
+    for cfg, entry in basics.items():
+        need(cfg in configs, 'unknown basic configuration: ' + cfg)
+        required[cfg] = ids(entry['obligations'])
+        need(bool(required[cfg]), 'basic configuration needs checked obligations: ' + cfg)
+        for oid in sorted(required[cfg]):
+            need(oid in obligations, 'unknown basic obligation: ' + oid)
+            ob = obligations[oid]
+            need(ob['configuration'] == cfg and ob['dimension'] in ('normal', 'reset') and ob['bins']
+                 and (ob['checks'] or ob['assertions']), 'basic obligation needs normal/reset scope, a bin and a check: ' + oid)
+            need(not any(p['kind'] == 'formal' for p in ob['assertions']), 'basic obligation requires simulation: ' + oid)
+        for name, value in configs[cfg]['parameters'].items():
+            option_configs[name, canonical(value)].append(cfg)
+    report = []
+    for (name, key), candidates in sorted(option_configs.items()):
+        option = option_values[name][key]
+        need(bool(candidates), 'no basic configuration planned for %s=%s' % (name, json.dumps(option)))
+        report.append(dict(parameter=name, option=option, basic_configurations=sorted(candidates)))
+    return required, report
+
+
+def run_time(run, field):
+    value = run[field]
+    timestamp = datetime.datetime.fromisoformat(value[:-1] + '+00:00' if value.endswith('Z') else value)
+    need(timestamp.utcoffset() is not None, 'basic-gate run timestamps need a timezone: ' + run['id'])
+    return timestamp
+
+
+def basic_gate(required, options, runs, valid_runs, obligations, errors):
+    """Only credited, source-bound basic runs can open the gate for extended runs."""
+    if not required:
+        return []
+    finished = {}
+    extended = []
+    for rid, run in runs.items():
+        start, end = run_time(run, 'started_at'), run_time(run, 'finished_at')
+        need(start <= end, 'run completed before it started: ' + rid)
+        run_obligations = set(run['obligations'])
+        cfg = run['configuration']
+        expected = required.get(cfg, set())
+        if not run_obligations or run_obligations - expected:
+            extended.append((rid, start))
+        if rid in valid_runs:
+            for oid in run_obligations & expected:
+                ob = obligations[oid]
+                if set(ob['checks']) <= set(run['checks']) and set(ob['bins']) <= set(run['bins']):
+                    key = cfg, oid
+                    finished[key] = min(end, finished.get(key, end))
+    ready = {}
+    for cfg, expected in sorted(required.items()):
+        missing = sorted(oid for oid in expected if (cfg, oid) not in finished)
+        if missing:
+            errors.append('basic configuration %s missing passing checked evidence: %s' % (cfg, ', '.join(missing)))
+        else:
+            ready[cfg] = max(finished[cfg, oid] for oid in expected)
+    if len(ready) == len(required):
+        gate_time = max(ready.values())
+        for rid, start in extended:
+            if start < gate_time:
+                errors.append('extended run started before the basic configuration gate passed: ' + rid)
+    for item in options:
+        item['status'] = ('passing' if any(cfg in ready for cfg in item['basic_configurations']) else 'unmet')
+    return [dict(configuration=cfg, status='passing' if cfg in ready else 'unmet',
+                 completed_at=ready[cfg].isoformat() if cfg in ready else None)
+            for cfg in sorted(required)]
+
+
+def emit_result(label, result, output, force):
+    if output:
+        need(force or not output.exists(), 'output exists; use --force')
+        output.write_text(json.dumps(result, indent=2)+'\n', encoding='utf-8')
+    for error in result.get('errors', []):
+        print('ERROR '+error)
+    print(label+': '+json.dumps(result, sort_keys=True))
+
+
 def assess(plan_path, index_path, contract_path, observations_path, today,
-           allow_waivers=False, output=None, force=False):
+           allow_waivers=False, output=None, force=False, phase='closure'):
     plan_output = io.StringIO()
     with contextlib.redirect_stdout(plan_output):
         plan_status = check_plan(plan_path, None, str(index_path), None, today)
@@ -145,8 +244,10 @@ def assess(plan_path, index_path, contract_path, observations_path, today,
         print(plan_output.getvalue(), end='')
         return 1
     _, rows = read_rows(plan_path)
-    contract, observed = load(contract_path), load(observations_path)
-    need(contract['schema_version'] == 2 and observed['schema_version'] == 2, 'schema_version 2 required')
+    contract = load(contract_path)
+    observed = None if phase == 'configuration-plan' else load(observations_path)
+    need(contract['schema_version'] == 2 and (observed is None or observed['schema_version'] == 2),
+         'schema_version 2 required')
     contract_hash = canonical({k: v for k, v in contract.items() if k != 'approval'})
     approval = load(artifact(contract_path.parent, contract['approval']))
     reviewed(approval, today)
@@ -157,7 +258,8 @@ def assess(plan_path, index_path, contract_path, observations_path, today,
     for key in ('specification', 'rtl_manifest'):
         path = artifact(contract_path.parent, contract['baseline'][key])
         baseline[key] = digest(path.read_bytes())
-    need(observed['baseline'] == baseline, 'observation baseline mismatch')
+    if observed is not None:
+        need(observed['baseline'] == baseline, 'observation baseline mismatch')
     manifest_path = artifact(contract_path.parent, contract['baseline']['rtl_manifest'])
     manifest = load(manifest_path)
     need(manifest['schema_version'] == 2 and bool(manifest['top'].strip()), 'invalid RTL/build manifest')
@@ -209,6 +311,12 @@ def assess(plan_path, index_path, contract_path, observations_path, today,
                 need((row['req_id'], row['configuration'], row['dimension']) == (req, cfg, dimension), 'vplan obligation scope mismatch')
                 matrix_obligations.add(key)
     need(matrix_obligations == set(obligations), 'obligation outside reviewed scenario matrix')
+    required_basics, option_report = configuration_basics(contract, contract_path.parent, baseline,
+                                                          build_configs, obligations)
+    if phase == 'configuration-plan':
+        emit_result('CONFIGURATION_PLAN', dict(verdict='PLANNED', options=option_report,
+                    basic_obligations={cfg: sorted(oids) for cfg, oids in required_basics.items()}), output, force)
+        return 0
     checkers = unique(contract['checkers'])
     producers = unique(contract['producers'])
     need(bool(producers), 'no qualified result producer')
@@ -321,6 +429,8 @@ def assess(plan_path, index_path, contract_path, observations_path, today,
                 content = re.sub(r'^\s*UVM_(?:ERROR|FATAL)\s*:\s*0\s*$', '', content, flags=re.M | re.I)
                 raw_failed |= bool(FAILURE.search(content))
         need('compile_log' in roles and ('simulation_log' in roles or 'formal_log' in roles), 'receipt lacks compile and execution logs')
+        if set(run['obligations']) & required_basics.get(cfg, set()):
+            need('simulation_log' in roles, 'basic configuration test lacks simulation evidence: ' + key)
         good = (run['compile'] == 'pass' and run['result'] == 'pass'
                 and type(run['exit_code']) is int and run['exit_code'] == 0 and not raw_failed)
         check_values = run['checks']
@@ -370,6 +480,11 @@ def assess(plan_path, index_path, contract_path, observations_path, today,
                 hits[mid].update(bin_ids);metric_runs[mid].add(key)
         else:
             errors.append('failed/unexecuted/contradictory run: '+key)
+    basic_report = basic_gate(required_basics, option_report, runs, valid_runs, obligations, errors)
+    if phase == 'basic-gate':
+        emit_result('BASIC_GATE_RESULT', dict(verdict='UNMET' if errors else 'MET', errors=errors,
+                    options=option_report, basic_configurations=basic_report), output, force)
+        return 1 if errors else 0
     if not valid_runs:
         errors.append('no successfully executed measured run')
     waivers = unique(observed.get('waivers', []), 'obligation_id')
@@ -406,25 +521,30 @@ def assess(plan_path, index_path, contract_path, observations_path, today,
         need(number(actual,'covered')==covered and number(actual,'total')==total
              and ids(actual['bin_ids'])==hits[mid], 'coverage counters disagree with measured bin union')
         percent=100*covered/total
-        metric_report.append(dict(id=mid,covered=covered,total=total,percent=percent,target=g['target_percent']))
+        metric_report.append(dict(id=mid, configuration=g['configuration'], family=g['family'],
+                                  covered=covered,total=total,percent=percent,target=g['target_percent']))
         if percent<g['target_percent']:errors.append('coverage target missed: '+mid)
     verdict='UNMET' if errors else 'MET_WITH_WAIVERS' if waivers else 'MET'
     result=dict(schema_version=2,verdict=verdict,measured=closed,waived=len(waivers),total=len(obligations),
                 metrics=metric_report,errors=errors,human_signoff=False,
+                parameter_options=option_report,basic_configurations=basic_report,
                 not_applicable_metrics=[p for p in policy.values() if not p['applicable']],
                 contract_sha256=contract_hash,baseline=baseline)
-    if output:
-        need(force or not output.exists(),'output exists; use --force')
-        output.write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
-    for error in errors:print('ERROR '+error)
-    print('CLOSURE_RESULT: '+json.dumps(result,sort_keys=True))
+    emit_result('CLOSURE_RESULT', result, output, force)
     return 1 if errors else 3 if waivers and not allow_waivers else 0
 
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
-    for name in ('vplan','spec-index','contract','observations'):
+    for name in ('vplan','spec-index','contract'):
         parser.add_argument('--'+name,required=True,type=Path)
+    parser.add_argument('--observations',type=Path)
+    phases=parser.add_mutually_exclusive_group()
+    phases.add_argument('--configuration-plan',dest='phase',action='store_const',const='configuration-plan',
+                        help='check specification option inventory and basic test mapping before simulation')
+    phases.add_argument('--basic-gate',dest='phase',action='store_const',const='basic-gate',
+                        help='check passing basic evidence before starting extended regression')
+    parser.set_defaults(phase='closure')
     waiver=parser.add_mutually_exclusive_group()
     waiver.add_argument('--allow-waivers',action='store_true',help='allow exit 0 for MET_WITH_WAIVERS; verdict remains conditional')
     waiver.add_argument('--require-no-waivers',action='store_true',help='strict default: conditional closure returns exit 3')
@@ -432,8 +552,11 @@ def main(argv=None):
     parser.add_argument('--force',action='store_true')
     parser.add_argument('--today',type=datetime.date.fromisoformat,default=datetime.date.today())
     args=parser.parse_args(argv)
+    if args.phase != 'configuration-plan' and args.observations is None:
+        parser.error('--observations is required for measured checks')
     try:
-        return assess(args.vplan,args.spec_index,args.contract,args.observations,args.today,args.allow_waivers,args.output,args.force)
+        return assess(args.vplan,args.spec_index,args.contract,args.observations,args.today,
+                      args.allow_waivers,args.output,args.force,args.phase)
     except (OSError,ValueError,TypeError,KeyError,AttributeError,PlanError) as error:
         print('ERROR invalid/untrusted closure input: '+str(error));return 2
 

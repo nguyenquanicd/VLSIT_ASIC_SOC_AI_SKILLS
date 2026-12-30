@@ -70,3 +70,11 @@ Record the planned failure mode, requirement, targeted corner case, executed che
 | Requirement / failure mode | Corner case and configuration | Checker / SVA and result | Functional bin / activation cover and hit | Evidence | Closure decision / bug ID |
 |---|---|---|---|---|---|
 | <REQ / possible defect> | <scenario and setup> | <ID, result, activation> | <ID and hit> | <run / waveform / witness> | <credit, gap, or BUG ID> |
+
+## Configuration coverage and basic gate
+
+Give each selected configuration its own metric denominator and result. Show basic status for each parameter option mapped to its supporting configuration. Record seeds or run IDs and list failed, not-run and inapplicable items explicitly.
+
+| Configuration and parameter values | Basic checks / evidence | Metric family | Hit / total and target | Unmet options or gaps |
+|---|---|---|---|---|
+| <configured values> | <result and receipt> | <functional, code, assertion or mutation> | <counts and target> | <gap or none> |

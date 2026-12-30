@@ -20,6 +20,8 @@
       "seed": 7,
       "tool": "<tool and exact version>",
       "command": "<actual command>",
+      "started_at": "<producer timestamp with timezone>",
+      "finished_at": "<producer timestamp with timezone>",
       "baseline": {
         "specification": "<actual SHA-256>",
         "rtl_manifest": "<actual SHA-256>"

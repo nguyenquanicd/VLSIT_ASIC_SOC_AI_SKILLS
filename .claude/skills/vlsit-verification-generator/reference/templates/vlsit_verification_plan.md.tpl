@@ -94,11 +94,19 @@ Workspace: `sim/` as in `vlsit_sim_workspace.md`. Tools: <simulator and version,
 
 ### 6.1 Test list
 
-One row per test, in the order of the matrix of section 6.1a (highest defect risk first and wider combinations first at equal priority). A combined test names every function it combines and describes the interaction it checks (R-247), in the same words as the vplan `combines` and `interaction` columns; every test runs with all checkers of section 5.3.
+One row per test. Schedule the required basic configuration tests first, then follow the matrix of section 6.1a (highest defect risk first and wider combinations first at equal priority). A combined test names every function it combines and describes the interaction it checks (R-247), in the same words as the vplan `combines` and `interaction` columns; every test runs with all checkers of section 5.3.
 
 | Test ID | Type | Purpose: what the test proves | Functions / requirements | Scenario outline | Stimulus and constraints (source) | Failure modes | Expected bins | Method | Tier | Priority |
 |---|---|---|---|---|---|---|---|---|---|---|
 | <t_...> | <directed / constrained_random / combined / fault_injection / formal / stress / use_case / boot / compliance> | <one or two sentences> | <function+function; REQ-...> | <setup -> action -> check> | <ranges, distribution, clause> | <FM-...> | <cg_...> | <simulation / formal> | <smoke / nightly / full> | <high / medium / low> |
+
+#### Basic option test matrix (R-265, R-304)
+
+Reference the independent parameter inventory from the approved specification. Plan a legal build and checked basic behavior for every option before extended tests. Include enabled and disabled behavior where applicable. Mark gaps explicitly.
+
+| Parameter / option | Specification reference | Legal build / parameter settings | Basic test, checker and functional bin | Status / receipt |
+|---|---|---|---|---|
+| <parameter / value> | <section> | <configuration / values> | <test / checker or SVA / bin> | <planned / passed / unmet> |
 
 ### 6.1a Functional verification matrix (R-246)
 

@@ -14,7 +14,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from vlsit_verify_closure import assess, canonical, digest, DIMENSIONS, QUAL_EXPECTED
+from vlsit_verify_closure import assess, basic_gate, canonical, digest, DIMENSIONS, QUAL_EXPECTED
 from vlsit_verify_plan import REQUIRED_COLUMNS, check_plan, plan_stats, matrix_findings, matrix_text, matrix_order, matrix_model
 
 
@@ -54,6 +54,9 @@ class ClosureTests(unittest.TestCase):
                            'vacuity','invalid_counter','wrong_baseline'},producer_id='producer',
                            implementation_sha256=self.ref('producer.py')['sha256'])
         self.contract=dict(schema_version=2,baseline=baseline,configurations=['cfg'],
+                           parameter_inventory=self.jsonref('parameter_inventory.json',
+                               dict(specification_sha256=self.baseline['specification'],parameters=[])),
+                           configuration_basics=[],
                            scope_matrix=self.jsonref('scope_matrix.json',scope),
                            obligations=[dict(id='OB-1',req_id='REQ-1',configuration='cfg',dimension='normal',
                               checks=['chk_data'],bins=['cg_ok'],assertions=[dict(id='a_stable',kind='implication')])],
@@ -128,6 +131,67 @@ class ClosureTests(unittest.TestCase):
             except (ValueError,KeyError,TypeError,OSError,AttributeError):return 2
 
     def reject(self):self.assertNotEqual(self.outcome(),0)
+
+    def set_fifo_parameter(self, options):
+        manifest = load_json(self.root/'rtl_manifest.json')
+        self.config['parameters'] = {'PARA_FIFO_EN': 0}
+        manifest['configurations'] = [self.config]
+        self.contract['baseline']['rtl_manifest'] = self.jsonref('rtl_manifest.json', manifest)
+        self.baseline['rtl_manifest'] = self.contract['baseline']['rtl_manifest']['sha256']
+        self.observed['baseline'] = copy.deepcopy(self.baseline)
+        model = load_json(self.root/'model_contract.json')
+        for owning_record, field, path in (
+                (model, 'qualification', 'model_qualification.json'),
+                (self.contract['checkers'][0], 'qualification', 'checker_qualification.json')):
+            qualification = load_json(self.root/path)
+            qualification['build_manifest_sha256'] = self.baseline['rtl_manifest']
+            owning_record[field] = self.jsonref(path, qualification)
+        self.contract['models'][0]['contract'] = self.jsonref('model_contract.json', model)
+        run = self.observed['runs'][0]
+        run.update(baseline=copy.deepcopy(self.baseline), configuration_sha256=canonical(self.config),
+                   started_at='2026-11-14T08:00:00Z', finished_at='2026-11-14T08:01:00Z')
+        run['build']['parameters'] = copy.deepcopy(self.config['parameters'])
+        self.contract['parameter_inventory'] = self.jsonref('parameter_inventory.json', dict(
+            specification_sha256=self.baseline['specification'], parameters=[
+                dict(name='PARA_FIFO_EN', spec_ref='Specification section 8', options=options)]))
+        self.contract['configuration_basics'] = [dict(configuration='cfg', obligations=['OB-1'])]
+
+    def test_configuration_plan_rejects_missing_legal_option(self):
+        self.set_fifo_parameter([0, 1])
+        self.persist()
+        with self.assertRaisesRegex(ValueError, 'no basic configuration planned for PARA_FIFO_EN=1'):
+            assess(self.plan, self.index, self.root/'contract.json', None, self.today,
+                   phase='configuration-plan')
+
+    def test_configuration_basic_gate_and_scoped_metric_report(self):
+        self.set_fifo_parameter([0])
+        self.persist()
+        result = self.root/'basic.json'
+        args = (self.plan, self.index, self.root/'contract.json', self.root/'observations.json', self.today)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(assess(*args, output=result, phase='basic-gate'), 0)
+            self.assertEqual(assess(*args, output=result, force=True), 0)
+        report = load_json(result)
+        self.assertEqual(report['parameter_options'][0]['status'], 'passing')
+        self.assertTrue(all(metric['configuration'] == 'cfg' for metric in report['metrics']))
+
+    def test_basic_gate_requires_check_evidence_and_precedes_deep_runs(self):
+        required = {'cfg': {'OB-1'}}
+        obligations = {'OB-1': dict(checks=['chk_data'], bins=['cg_ok'])}
+        basic = dict(id='basic', configuration='cfg', obligations=['OB-1'], checks={'chk_data': {}},
+                     bins=['cg_ok'], started_at='2026-11-14T08:00:00Z', finished_at='2026-11-14T08:01:00Z')
+        deep = dict(id='deep', configuration='cfg', obligations=['OB-2'],
+                    started_at='2026-11-14T08:00:30Z', finished_at='2026-11-14T08:02:00Z')
+        errors = []
+        basic_gate(required, [], {'basic': basic, 'deep': deep}, {'basic', 'deep'}, obligations, errors)
+        self.assertTrue(any('extended run started before' in e for e in errors), errors)
+        deep['started_at'] = '2026-11-14T08:01:00Z'
+        errors = []
+        basic_gate(required, [], {'basic': basic, 'deep': deep}, {'basic', 'deep'}, obligations, errors)
+        self.assertEqual(errors, [])
+        basic['bins'] = []
+        basic_gate(required, [], {'basic': basic}, {'basic'}, obligations, errors)
+        self.assertTrue(any('missing passing checked evidence' in e for e in errors), errors)
 
     def test_complete_campaign(self):self.assertEqual(self.outcome(),0)
     def test_missing_requirement(self):self.index.write_text('REQ-1\nREQ-MISSING\n',encoding='utf-8');self.reject()

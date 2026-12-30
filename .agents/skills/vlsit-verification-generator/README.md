@@ -150,6 +150,12 @@ Checker xác minh liên kết và tính nhất quán; vẫn cần review tính �
 mô phỏng dữ liệu không phải bằng chứng verification DUT.
 
 
+## Basic configuration tests / Test cơ bản theo cấu hình
+
+**EN** — Inventory every legal parameter option from the approved specification. Run checked basic behavior for all options before the extended regression. Report basic status and coverage per configuration.
+
+**VI** — Lấy danh sách mọi option hợp lệ từ đặc tả đã duyệt. Chạy test chức năng cơ bản có kiểm tra đúng sai cho toàn bộ option trước regression mở rộng. Báo trạng thái basic và coverage riêng theo từng cấu hình.
+
 ## Retained simulation workspace / Lưu môi trường simulation
 
 **EN:** Every new simulation project uses a separate sim/ directory outside the
