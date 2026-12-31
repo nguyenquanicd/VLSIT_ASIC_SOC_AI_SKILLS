@@ -25,6 +25,8 @@ import re
 import sys
 from pathlib import Path
 
+from vlsit_formal_constraints import diagnostic
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 COLUMNS = ["plan_id", "property", "kind", "requirement", "source", "clause", "config", "engine", "bound", "claim",
@@ -119,6 +121,8 @@ def activation_gate(item, covers):
 def requirement_verdict(items):
     """Verdict of one requirement or standard clause from its assert and cover items."""
     statuses = [i["status"] for i in items]
+    if any(status == "DIAGNOSTIC" for status in statuses):
+        return "DIAGNOSTIC ONLY"
     asserts = [i for i in items if i["kind"] == "assert"]
     covers = [i for i in items if i["kind"] == "cover"]
     if any(i["status"] in ("FAILED", "TOOL_FAIL") for i in (asserts or items)):
@@ -320,7 +324,11 @@ def action_to_vplan(args):
 
 def action_update(args):
     rows = read_rows(args.inventory)
-    results = json.loads(Path(args.results).read_text(encoding="utf-8"))["results"]
+    data = json.loads(Path(args.results).read_text(encoding="utf-8"))
+    if diagnostic(data):
+        print("ERROR R-053 diagnostic results cannot update the sign-off inventory")
+        return 1
+    results = data["results"]
     by_property = {r["property"]: r for r in results}
     out = Path(args.out)
     if out.exists() and not args.force:

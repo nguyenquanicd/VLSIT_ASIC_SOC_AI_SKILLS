@@ -237,6 +237,10 @@ def action_compile(args):
     texts = [strip_comments(f.read_text(encoding="utf-8-sig")) for f in files]
     wrapper = find_wrapper(texts, args.design)
     top = args.top or (wrapper[0] if wrapper else args.design)
+    try:
+        RUN.CONSTRAINTS.authorize(RUN.CONSTRAINTS.audit(files, top, facts), getattr(args, "constraint_exception", None))
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise InputError(str(error)) from error
     stub = stub_source(facts, args.design, wrapper, args.param)
     out = Path(args.out_dir).resolve()
     if out.exists() and any(out.iterdir()):
@@ -344,6 +348,7 @@ def main(argv=None):
     compile_.add_argument("--param", nargs=2, action="append", default=[], metavar=("NAME", "VALUE"),
                           help="stub parameter when no wrapper declares it")
     compile_.add_argument("--timeout-ms", type=int, default=60000)
+    compile_.add_argument("--constraint-exception", help="prior user approval JSON for diagnostic constraints (R-053)")
     args = parser.parse_args(argv)
     try:
         return {"scaffold": action_scaffold, "compile": action_compile}[args.action](args)

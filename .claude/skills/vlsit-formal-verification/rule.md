@@ -121,6 +121,15 @@ MUST limit `assume property` to constraints on design inputs that the specificat
 - Why: an assumption that constrains an output or invents an input rule removes the behavior that the proof should find, and a rule assumed on one side of an internal interface is proven by nobody until the other side asserts it.
 - Check: manual - each assumption row names its source and either the assertion that guarantees it or why its driver is outside the design, and the lint reports no assumption that constrains a design output.
 
+### R-053 Preserve the DUT boundary for proof and cover
+MUST make activation and correctness follow from the documented DUT interfaces, legal environment assumptions (R-014), and the specified start state. MUST NOT use `force`, deposits, cut points, `assume`, or equivalent tool constraints to set or constrain an internal DUT signal to obtain a proof or cover. Observe internal state in assertions or diagnostic traces where the plan and profile allow it. An assumption on a separately verified block's actual input still needs the upstream obligation of R-014 when that driver is part of the supplied design.
+
+If a diagnostic needs an internal override, MUST first record the requirement, exact signal/condition, why interface-driven checks are insufficient, alternatives tried, and the impact on reachability, vacuity and proof scope. Present that analysis and ask the user for an explicit decision before applying or running the exception, including compile checks that exercise properties on a stub. An approval records the exact source locations and digests, decision, approver, time and evidence. The regular plan approval of R-028 also applies.
+
+MUST run an approved exception in a separate diagnostic folder. Preserve raw tool statuses and mark the run and each property as diagnostic. Its proof and cover results cannot close a requirement, count as activation or configuration coverage, update the sign-off inventory, or serve as the mutation baseline.
+
+- Check: `vlsit_formal_constraints.py` reports explicit overrides and unresolved assumption references. The compile, load and run scripts enforce prior documented approval for exceptions. Inventory, configuration and report checks keep the diagnostic results out of sign-off. Review indirect constraints and tool-specific syntax manually.
+
 ### R-015 Every checked behavior has a cover
 MUST pair every behavior that an assertion checks with a cover property that shows the antecedent can occur, or record on the assertion why no cover is possible (`cover_na=<reason>` in the inventory notes).
 - Why: an assertion whose antecedent never occurs passes without checking anything.

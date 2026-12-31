@@ -180,11 +180,23 @@ def main(argv=None):
     parser.add_argument("--frames", type=int, default=20)
     parser.add_argument("--timeout-ms", type=int, default=60000)
     parser.add_argument("--parameter", nargs=2, action="append", default=[])
+    parser.add_argument("--facts", help="reviewed spec_facts.json for formal constraints (R-053)")
+    parser.add_argument("--constraint-source", action="append", default=[])
     args = parser.parse_args(argv)
     args.tool, args.command_template, args.sva = "q3aformal", None, None
     if Path(args.exe).is_file():
         args.exe = str(Path(args.exe).resolve())
-    if RUN.check_approval(args) is None:
+    approval = RUN.check_approval(args)
+    if approval is None:
+        return 3
+    data = json.loads(Path(args.results).read_text(encoding="utf-8"))
+    if RUN.CONSTRAINTS.diagnostic(data) or approval.get("constraint_exception_sha256"):
+        print("ERROR R-053 a diagnostic run cannot be the mutation baseline")
+        return 2
+    try:
+        RUN.constraint_preflight(args)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        print("REFUSED: %s" % error)
         return 3
     project = Path(args.project).resolve()
     folder = project.parent
@@ -210,7 +222,7 @@ def main(argv=None):
     if sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()) > MAX_COPY_BYTES:
         print("ERROR the project folder is larger than %d MB" % (MAX_COPY_BYTES // 1048576))
         return 2
-    baseline = {r["property"]: r["status"] for r in json.loads(Path(args.results).read_text(encoding="utf-8"))["results"]}
+    baseline = {r["property"]: r["status"] for r in data["results"]}
     rows = RUN.read_inventory(args.inventory)
     asserts = [r for r in rows if r["kind"].lower() == "assert"
                and baseline.get(r["property"]) in ("PROVEN", "BOUNDED_PASS", "NO_VIOLATION")]

@@ -28,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vlsit_formal_inventory import requirement_verdict  # noqa: E402,F401
+from vlsit_formal_constraints import diagnostic
 
 CAUSES = ("DESIGN_BUG_SUSPECTED", "SPECIFICATION_AMBIGUITY", "ASSUMPTION_GAP", "PROPERTY_ERROR", "TOOL_LIMIT")
 HOLE = "<<FILL"
@@ -64,15 +65,28 @@ def verdict_rows(inventory, results):
             for req, items in sorted(groups.items())]
 
 
+DIAGNOSTIC_NOTICE = "R-053 diagnostic only. This run provides no formal sign-off or activation coverage."
+
+
+def report_results(data):
+    if not diagnostic(data):
+        return data["results"]
+    return [dict(row, status="DIAGNOSTIC") for row in data["results"]]
+
+
 def action_generate(args):
     inventory = read_inventory(args.inventory)
     data = json.loads(Path(args.results).read_text(encoding="utf-8"))
+    diagnostic_run = diagnostic(data)
+    data["results"] = report_results(data)
     results = {r["property"]: r for r in data["results"]}
     out = Path(args.out)
     if out.exists() and not args.force:
         print("ERROR %s exists; pass --force to replace it (R-002)" % out)
         return 2
     lines = ["# Formal verification report: %s" % args.title, ""]
+    if diagnostic_run:
+        lines += [DIAGNOSTIC_NOTICE, ""]
     counts = {}
     for r in data["results"]:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
@@ -148,9 +162,15 @@ def action_check(args):
     text = Path(args.report).read_text(encoding="utf-8")
     data = json.loads(Path(args.results).read_text(encoding="utf-8"))
     findings = []
+    diagnostic_run = diagnostic(data)
+    data["results"] = report_results(data)
+    if diagnostic_run and (DIAGNOSTIC_NOTICE not in text or not args.inventory):
+        findings.append("R-053 diagnostic report needs its exclusion notice and --inventory")
     for r in data["results"]:
         if "`%s`" % r["property"] not in text and r["property"] not in text:
             findings.append("property %s is not in the report (R-030)" % r["property"])
+        elif diagnostic_run and not re.search(r"\|\s*%s\s*\|[^|\n]*\|\s*DIAGNOSTIC\s*\|" % re.escape(r["property"]), text):
+            findings.append("R-053 property %s must be reported as DIAGNOSTIC" % r["property"])
         elif r["status"] != "NOT_RUN" and not re.search(r"\|\s*%s\s*\|\s*%s\s*\|" % (re.escape(r["property"]), re.escape(r["status"])), text) \
                 and not re.search(re.escape(r["property"]) + r".*" + re.escape(r["status"]), text):
             findings.append("property %s does not show its status %s (R-030)" % (r["property"], r["status"]))
@@ -182,8 +202,8 @@ STRENGTH = {"PROVEN": 4, "COVERED": 4, "TOOL_PASS": 4, "BOUNDED_PASS": 3, "NO_VI
 def compare_results(old, new):
     """Return (weaker or missing lines, changed lines) between two results dictionaries (R-045)."""
     weaker, changed = [], []
-    after = {r["property"]: r for r in new["results"]}
-    before = {r["property"]: r for r in old["results"]}
+    after = {r["property"]: r for r in report_results(new)}
+    before = {r["property"]: r for r in report_results(old)}
     for name, was in sorted(before.items()):
         now = after.get(name)
         if now is None:

@@ -39,6 +39,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vlsit_formal_inventory as INVENTORY  # noqa: E402
+import vlsit_formal_constraints as CONSTRAINTS
 
 GITHUB = "https://github.com/nguyenquanicd/Q3AFORMAL"
 RELEASES = GITHUB + "/releases/tag/r17-preview"
@@ -333,6 +334,14 @@ def action_approve(args):
               "approved_by": args.approver, "date": datetime.date.today().isoformat(), "statement": args.statement}
     record.update(compiled)
     record.update(loaded)
+    exception = getattr(args, "constraint_exception", None)
+    if exception:
+        try:
+            CONSTRAINTS.authorize([], exception)
+            record["constraint_exception_sha256"] = sha256_file(exception)
+        except (OSError, ValueError) as error:
+            print("REFUSED: %s" % error)
+            return 3
     out.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
     print("WROTE %s (plan sha256 %s, %d property file(s))" % (out, record["plan_sha256"][:16], len(files)))
     print("Record the same date and approver in the approval section of the plan (R-028).")
@@ -384,6 +393,21 @@ def project_files(project):
 
 def start_directives(project):
     return [line for line in manifest_lines(project) if line.split()[0] in START_DIRECTIVES]
+
+
+def constraint_preflight(args):
+    """Inspect the selected project before elaboration or checking properties."""
+    if getattr(args, "tool", "q3aformal") == "custom":
+        files = list(args.sva or [])
+        top = getattr(args, "constraint_top", None)
+    else:
+        files, _properties = project_files(args.project)
+        top = next((line.split()[1] for line in manifest_lines(args.project)
+                    if line.startswith("top ") and len(line.split()) > 1), None)
+    files = [args.project, *files, *getattr(args, "constraint_source", [])]
+    findings = CONSTRAINTS.audit(files, top, CONSTRAINTS.read_facts(getattr(args, "facts", None)),
+                                 getattr(args, "command_template", None))
+    return CONSTRAINTS.authorize(findings, getattr(args, "constraint_exception", None))
 
 
 def manifest_parameters(project):
@@ -577,6 +601,11 @@ def action_load(args):
     if out.exists() and not args.force:
         print("ERROR %s exists; pass --force to replace it" % out)
         return 2
+    try:
+        constraint_preflight(args)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        print("REFUSED: %s" % error)
+        return 3
     rows = [r for r in read_inventory(args.inventory)
             if (r.get("kind") or "").strip().lower() in ("assert", "cover")
             and (r.get("status") or "").strip().upper() != "NOT_REQUIRED"]
@@ -596,6 +625,8 @@ def action_load(args):
               "project_sha256": sha256_file(args.project), "source_set_sha256": data.get("source_set_sha256", ""),
               "files": [{"name": f.name, "sha256": sha256_file(f)} for f in used if f.is_file()],
               "parameters": args.parameter, "listed": len(data.get("properties", [])), "problem": problem or ""}
+    if getattr(args, "facts", None):
+        record["constraint_facts_sha256"] = sha256_file(args.facts)
     out.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
     if problem:
         print("ERROR the project does not load: %s" % problem)
@@ -626,11 +657,13 @@ def load_evidence(args, files):
         return None, "the loaded project did not hold this version of %s; run load again" % ", ".join(absent)
     return {"loaded": {"project_sha256": record["project_sha256"],
                        "source_set_sha256": record.get("source_set_sha256", ""), "files": record.get("files", []),
-                       "parameters": record.get("parameters", [])}}, None
+                       "parameters": record.get("parameters", []),
+                       "constraint_facts_sha256": record.get("constraint_facts_sha256")}}, None
 
 
 def action_run(args):
-    if check_approval(args) is None:
+    approved = check_approval(args)
+    if approved is None:
         return 3
     exe = Path(args.exe)
     if not exe.is_file():
@@ -639,6 +672,19 @@ def action_run(args):
     if args.tool == "custom" and not args.command_template:
         print("ERROR --tool custom needs --command-template")
         return 2
+    try:
+        exception = getattr(args, "constraint_exception", None)
+        digest = sha256_file(exception) if exception else None
+        if digest != approved.get("constraint_exception_sha256"):
+            raise ValueError("R-053 diagnostic approval differs from the approved formal plan")
+        facts = getattr(args, "facts", None)
+        approved_facts = approved.get("loaded", {}).get("constraint_facts_sha256")
+        if approved_facts and (not facts or sha256_file(facts) != approved_facts):
+            raise ValueError("R-053 port facts differ from the approved load")
+        diagnostic = constraint_preflight(args)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        print("REFUSED: %s" % error)
+        return 3
     rows = [r for r in read_inventory(args.inventory)
             if (r.get("kind") or "").strip().lower() in ("assert", "cover")
             and (r.get("status") or "").strip().upper() not in ("NOT_REQUIRED",)]
@@ -727,12 +773,18 @@ def action_run(args):
             if wave.startswith("$"):
                 (out / ("%s.vcd" % prop)).write_text(wave, encoding="utf-8")
                 item["waveform"] = str(out / ("%s.vcd" % prop))
+        if diagnostic is not None:
+            item["diagnostic_status"] = status
+            item["status"] = "DIAGNOSTIC"
         results.append(item)
-        print("%-10s %-40s tool=%s exit=%s %.1fs" % (status, prop, raw or "-", code, elapsed), flush=True)
+        print("%-10s %-40s tool=%s exit=%s %.1fs" % (item["status"], prop, raw or "-", code, elapsed), flush=True)
     summary = {"tool": str(exe), "project": args.project, "date": datetime.date.today().isoformat(),
                "project_sha256": sha256_file(args.project) if Path(args.project).is_file() else "",
                "inventory_planned_sha256": INVENTORY.planned_digest(args.inventory),
                "engine_default": args.engine, "results": results}
+    if diagnostic is not None:
+        summary.update(signoff_eligible=False, constraint_exception=diagnostic)
+        print("R-053 diagnostic only; results do not count toward formal sign-off.")
     (out / "results.json").write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
     counts = {}
     for item in results:
@@ -772,6 +824,7 @@ def main():
     approve.add_argument("--statement", default="approved by the user in the conversation")
     approve.add_argument("--out", required=True)
     approve.add_argument("--force", action="store_true")
+    approve.add_argument("--constraint-exception", help="separate prior user approval JSON for a diagnostic run (R-053)")
     load = sub.add_parser("load", help="elaborate the real project before asking for the approval; checks no property")
     load.add_argument("--exe", required=True)
     load.add_argument("--project", required=True)
@@ -802,6 +855,11 @@ def main():
     run.add_argument("--command-template", help="custom tool command with {exe} {project} {property} {evidence} {engine} {bound}")
     run.add_argument("--pass-regex")
     run.add_argument("--fail-regex")
+    for phase in (load, run):
+        phase.add_argument("--facts", help="reviewed spec_facts.json for the formal boundary (R-053)")
+        phase.add_argument("--constraint-source", action="append", default=[], help="additional used constraint source, repeatable")
+        phase.add_argument("--constraint-exception", help="prior user approval JSON, diagnostic only (R-053)")
+    run.add_argument("--constraint-top", help="formal boundary top for a custom project")
     args = parser.parse_args()
     return {"find-tool": action_find_tool, "tools": action_tools, "probe": action_probe,
             "approve": action_approve, "load": action_load, "run": action_run}[args.action](args)

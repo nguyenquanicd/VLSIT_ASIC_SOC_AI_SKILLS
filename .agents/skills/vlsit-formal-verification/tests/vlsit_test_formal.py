@@ -22,6 +22,7 @@ SKILL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SKILL / "scripts"))
 import vlsit_formal_inventory as INV  # noqa: E402
 import vlsit_formal_config as CONFIG  # noqa: E402
+import vlsit_formal_constraints as CONSTRAINTS  # noqa: E402
 import vlsit_formal_mutate as MUT  # noqa: E402
 import vlsit_formal_report as REP  # noqa: E402
 import vlsit_formal_rtl_profile as RTL  # noqa: E402
@@ -890,6 +891,126 @@ class FormalConfigurationTests(unittest.TestCase):
         configuration["results"] = "runner-output/results.json"
         self.write_run("depth_8", "8")
         self.assertEqual(self.checker("--out", self.report), (0, ""))
+
+    def test_r053_configuration_rejects_diagnostic_proof_and_cover(self):
+        self.write_run("depth_4", "4")
+        self.write_run("depth_8", "8")
+        path = self.root / self.matrix["configurations"]["depth_8"]["runs"][0]["results"]
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["signoff_eligible"] = False
+        path.write_text(json.dumps(data), encoding="utf-8")
+        status, message = self.checker("--out", self.report)
+        self.assertEqual(status, 1)
+        self.assertIn("R-053 diagnostic run", message)
+
+
+class ConstraintBoundaryTests(unittest.TestCase):
+    FACTS = {"ports": [{"name": "clk", "direction": "Input"}, {"name": "req", "direction": "Input"},
+                       {"name": "ready", "direction": "Output"}], "parameters": {"PARA_EN": {}}}
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.project = self.root / "dut.q3a"
+        self.project.write_text('Q3AFORMAL_PROJECT 2\ntop formal_top\nproperty_source systemverilog "checks.sv"\n',
+                                encoding="utf-8")
+        self.sva = self.root / "checks.sv"
+        self.facts = self.root / "facts.json"
+        self.facts.write_text(json.dumps(self.FACTS), encoding="utf-8")
+        self.inventory = self.root / "inventory.csv"
+        rows = [dict(dict.fromkeys(INV.COLUMNS, ""), property=name, plan_id="P1", requirement="REQ-1",
+                     status="PLANNED", kind=kind) for name, kind in (("as_ok", "assert"), ("c_ok", "cover"))]
+        INV.write_rows(self.inventory, rows)
+        self.output = self.root / "results"
+        self.args = argparse.Namespace(exe=sys.executable, project=str(self.project), inventory=str(self.inventory),
+                                       out_dir=str(self.output), tool="q3aformal", only=None, no_state=True,
+                                       any_start_state=None, parameter=[], engine="pdr", frames=8, timeout_ms=1000,
+                                       facts=self.facts)
+
+    def write_sva(self, text):
+        self.sva.write_text("module formal_top(input logic clk, req, output logic ready);\n" + text
+                            + "\nendmodule\n", encoding="utf-8")
+
+    def execute(self, approved=None):
+        outcomes = [(0, json.dumps({"status": status}), "", 0.0) for status in ("PROVEN", "COVERED")]
+        messages = io.StringIO()
+        with patch.object(RUN, "check_approval", return_value=approved or {}), \
+                patch.object(RUN, "load_problem", return_value=None), \
+                patch.object(RUN, "run_tool", side_effect=outcomes) as tool, contextlib.redirect_stdout(messages):
+            result = RUN.action_run(self.args)
+        return result, tool.call_count, messages.getvalue()
+
+    def test_legal_input_assumptions_and_passive_internal_observation(self):
+        self.write_sva("// force u_dut.state = 1;\nam_req: assume property "
+                       "(@(posedge clk) ready |-> req && PARA_EN);\n"
+                       "c_ok: cover property (@(posedge clk) u_dut.state);")
+        self.assertEqual(self.execute()[:2], (0, 2))
+
+    def test_force_and_internal_assumptions_refused_before_tool(self):
+        for constraint in ("initial force u_dut.state = 1'b1;", "assume property (@(posedge clk) hidden);",
+                           "assume property (@(posedge clk) u_dut.req |-> req);",
+                           "assume property (@(posedge clk) $root.formal_top.u_dut.state |-> req);",
+                           "assume property (@(posedge clk) req |-> ready);"):
+            with self.subTest(constraint=constraint):
+                self.write_sva(constraint)
+                code, calls, message = self.execute()
+                self.assertEqual((code, calls), (3, 0))
+                self.assertIn("R-053 requires prior user approval", message)
+        self.assertFalse(self.output.exists())
+
+    def test_force_in_literal_include_is_refused(self):
+        self.write_sva('`include "constraints.svh"')
+        (self.root / "constraints.svh").write_text("initial force u_dut.state = 1;", encoding="utf-8")
+        code, calls, message = self.execute()
+        self.assertEqual((code, calls), (3, 0))
+        self.assertIn("constraints.svh:1", message)
+
+    def test_spec_name_does_not_turn_an_internal_net_into_an_input(self):
+        self.sva.write_text("module formal_top(input logic clk); logic req;\n"
+                            "assume property (@(posedge clk) req);\nendmodule\n", encoding="utf-8")
+        code, calls, message = self.execute()
+        self.assertEqual((code, calls), (3, 0))
+        self.assertIn("unresolved reference(s): req", message)
+
+    def approved_exception(self):
+        findings = CONSTRAINTS.audit([self.sva], "formal_top", self.FACTS)
+        record = dict(decision="approved", approved_by="Test user", approved_at="2000-01-01T00:00:00Z",
+                      evidence="Synthetic approval", reason="Isolate the behavior", alternatives="Legal inputs tried",
+                      impact="May suppress reachable failures", scope="REQ-1 state diagnostic", sites=findings)
+        path = self.root / "exception.json"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.args.constraint_exception = path
+        return {"constraint_exception_sha256": RUN.sha256_file(path)}
+
+    def test_approved_override_is_diagnostic_even_if_proven_and_covered(self):
+        self.write_sva("assume property (@(posedge clk) u_dut.state);")
+        approved = self.approved_exception()
+        self.assertEqual(self.execute(approved)[:2], (0, 2))
+        result_file = self.output / "results.json"
+        data = json.loads(result_file.read_text(encoding="utf-8"))
+        self.assertIs(data["signoff_eligible"], False)
+        self.assertEqual([row["status"] for row in data["results"]], ["DIAGNOSTIC", "DIAGNOSTIC"])
+        self.assertEqual([row["tool_status"] for row in data["results"]], ["PROVEN", "COVERED"])
+        inventory_out = self.root / "updated.csv"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(INV.action_update(argparse.Namespace(inventory=self.inventory, results=result_file,
+                                                                  out=inventory_out, force=False)), 1)
+        self.assertFalse(inventory_out.exists())
+        report = self.root / "report.md"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(REP.action_generate(argparse.Namespace(inventory=self.inventory, results=result_file,
+                                                                    out=report, title="Test", plan_name="Plan",
+                                                                    force=False)), 0)
+        self.assertIn("| REQ-1 | DIAGNOSTIC ONLY |", report.read_text(encoding="utf-8"))
+
+    def test_source_change_invalidates_exception_approval(self):
+        self.write_sva("initial force u_dut.state = 1'b1;")
+        approved = self.approved_exception()
+        self.write_sva("initial force u_dut.state = 1'b0;")
+        code, calls, message = self.execute(approved)
+        self.assertEqual((code, calls), (3, 0))
+        self.assertIn("unapproved or changed site", message)
 
 
 if __name__ == "__main__":

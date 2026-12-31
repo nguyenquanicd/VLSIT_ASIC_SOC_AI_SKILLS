@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 from vlsit_formal_inventory import planned_digest, read_rows
+from vlsit_formal_constraints import diagnostic
 from vlsit_formal_report import verdict_rows
 
 
@@ -66,6 +67,8 @@ def check_run(base, run, parameters):
     if not any(row["kind"].lower() == "assert" for row in rows) or len(rows) != len(planned):
         raise ValueError("inventory needs at least one assertion and unique property names")
     data = read_json(result_path)
+    if diagnostic(data):
+        raise ValueError("R-053 diagnostic run cannot supply configuration sign-off evidence")
     if data.get("inventory_planned_sha256") != planned_digest(inventory):
         raise ValueError("result does not match the planned inventory")
     if not isinstance(data.get("results"), list):

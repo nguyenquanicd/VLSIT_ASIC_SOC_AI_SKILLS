@@ -140,6 +140,14 @@ Rank formal checks by the defects they can expose. Use the specification to targ
 
 ### 8. Check the plan, the SVA and the inventory
 
+For R-053, check that assumptions use the reviewed signals at the DUT boundary and that the SVA, RTL, project and tool scripts contain no internal force or assumption:
+
+```powershell
+<python> "<skill folder>/scripts/vlsit_formal_constraints.py" <SVA, RTL and project files> --top <formal top> --facts "<output>/spec_facts.json"
+```
+
+Review indirect constraints and macro-generated or tool-specific syntax. If an internal override is necessary for diagnosis, stop before applying it. Present the affected requirement and signal, legal alternatives, reason and effect on proof or reachability. Ask the user to decide. Record the approved diagnostic exception as described in [reference/vlsit_formal_constraint_approval.md](reference/vlsit_formal_constraint_approval.md), then use `--constraint-exception` with compile, load, approve and run for that diagnostic. Continue with a clean project for sign-off.
+
 Before approval, require `vlsit_formal_config.py "<matrix.json>"` to exit 0. Review the declared domain, the legality of each combination and each inventory's applicable assertions and covers against the specification.
 
 ```powershell
@@ -163,7 +171,7 @@ Add `--profile Q3A-P0-R0.10` when the `prove` rows need it. Compile each group t
 When RTL exists, build the tool project now, not after the approval (for Q3AFORMAL a `.q3a` manifest with `top <design>_formal` (the wrapper), the RTL sources, `property_source` for the SVA file, the start-state lines, any `define` or `parameter` line and the `option profile` line of an opt-in group; the RTL file list and any port name mapping come from the user, R-027). Copy the sources into the output folder and load the project. No property is checked (R-048):
 
 ```powershell
-<python> "<skill folder>/scripts/vlsit_formal_run.py" load --exe "<tool>" --project "<project.q3a>" --inventory "<inventory>" --out "<output>/load.json"
+<python> "<skill folder>/scripts/vlsit_formal_run.py" load --exe "<tool>" --project "<project.q3a>" --inventory "<inventory>" --facts "<output>/spec_facts.json" --out "<output>/load.json"
 ```
 
 Fix every diagnostic and load again; the script prints a hint for the usual ones (a library or cell file missing from the file list, simulation-only code behind a macro, an output port left out of an instance). Never edit the user's files: change a copy only when the behavior stays the same, and write every difference into the plan. If the diagnostic shows that the profile cannot read the design, change the profile and go back to step 7.
@@ -183,12 +191,14 @@ Run each approved configuration and profile group into its own results folder. S
 Read [reference/vlsit_tool_install_q3aformal.md](reference/vlsit_tool_install_q3aformal.md). If the user gave a tool (a path or a link) use it. If the user has none, suggest Q3AFORMAL with its GitHub link and ask whether to download and install it, stating the file, source, size and licence; proceed only on a yes (R-029). Use the project of step 9; when the RTL arrived only after the approval, build it as in step 9, load it and ask for approval again. To confirm the profile in the tool with `vlsit_formal_rtl_profile.py <rtl> --exe <tool> --top <module> --clock <signal> --work <new folder>`; if it names another profile than the plan, update the plan and ask for approval again (R-028). Then run:
 
 ```powershell
-<python> "<skill folder>/scripts/vlsit_formal_run.py" run --exe "<tool>" --project "<project.q3a>" --inventory "<inventory>" --plan "<plan>" --approval "<output>/approval.json" --out-dir "<new results folder>" --engine pdr --timeout-ms 600000
+<python> "<skill folder>/scripts/vlsit_formal_run.py" run --exe "<tool>" --project "<project.q3a>" --inventory "<inventory>" --plan "<plan>" --approval "<output>/approval.json" --facts "<output>/spec_facts.json" --out-dir "<new results folder>" --engine pdr --timeout-ms 600000
 ```
 
 It refuses to run without a valid approval (exit 3), and it first loads the real project once: when the design and the wrapper do not fit (a port name or a parameter), it prints the diagnostic and runs nothing (exit 2); correct the wrapper, compile and ask for approval again. Bounded Event Mask rows run with `--model cone` (cone of influence), which needs far less memory; `--event-model full` switches it off. The Event Mask commands read no `--parameter`, so write `parameter NAME VALUE` in the project. A row that ends `RESOURCE_LIMIT` is neither a pass nor a failure: check the free memory, close what the user agrees to close and rerun only those rows with `--only` into a new folder. For a failed Event Mask row the script writes the waveform `<property>.vcd`; read it before blaming the design, because the first suspects are the property's reading of the specification and the environment. It also refuses a `prove` or `events` run whose project declares no start state (R-044): add the `reset` or `initial` line that the profile accepts (see the tool profile document); use `--no-state` only for a design without state, and `--any-start-state "<reason>"` only when no directive is possible, and then no cover of that run counts. The results keep the build, profile, digests, engine, bound and start state of each property (R-030). Each assert and cover row runs once; the script keeps the standard output, the raw status, the exit code, the evidence folder and the counterexample bundle. Use `--engine pdr` for proofs, `bmc` for one bounded check, or `sweep` for `bmc-sweep` (every depth up to the bound; latest source build). Set the inventory column `mode` to `prove`, `four-state`, `liveness` or `events` (Event Mask: `--engine bmc` runs `dev-check-events`, `--engine pdr` runs `dev-prove-events`). For another tool use `--tool custom --command-template ...` with the pass and fail expressions the user confirmed. Never change a property or an assumption to make a run pass (R-032). If a property is rejected by the tool, report the diagnostic and stop for the user's decision (R-020).
 
 ### 11. Report the result
+
+Keep R-053 diagnostic files in their own run folder. Use the original planned inventory to generate and check their diagnostic report. Exclude their results from inventory updates, configuration matrices for sign-off, activation claims and coverage totals.
 
 Generate the R-052 report and check for missing evidence. Link it from the formal and coverage reports, and include the parameter values, proof and activation verdicts, and gaps for each configuration.
 
@@ -225,7 +235,7 @@ For an uncovered case, identify the risk before adding an assertion or cover. Us
 Offer this after a run with passing assertions; run it only when the user wants it. It injects one small fault at a time into a copy of the project folder and runs the passing properties again (R-041). It needs the same valid approval (R-028) and never touches the user's files:
 
 ```powershell
-<python> "<skill folder>/scripts/vlsit_formal_mutate.py" --exe "<tool>" --project "<project.q3a>" --inventory "<inventory>" --plan "<plan>" --approval "<output>/approval.json" --results "<results>/results.json" --mutate "<RTL files inside the project folder>" --work "<new folder outside the project folder>" --max 20
+<python> "<skill folder>/scripts/vlsit_formal_mutate.py" --exe "<tool>" --project "<project.q3a>" --inventory "<inventory>" --plan "<plan>" --approval "<output>/approval.json" --facts "<output>/spec_facts.json" --results "<results>/results.json" --mutate "<RTL files inside the project folder>" --work "<new folder outside the project folder>" --max 20
 ```
 
 Read `mutation.md` in the work folder. For each `SURVIVED` or `COVER-ONLY` mutant decide with the user whether the specification states the behavior (then a property is missing: add it to the plan and ask for approval again), the specification is silent (a review finding) or the mutant is equivalent. The count is not verification evidence and does not change a verdict.
@@ -279,6 +289,7 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 | `scripts/vlsit_formal_spec.py` | Steps 4 to 6: `extract` the facts of the specification; `standards` to see which documents the user provided |
 | `scripts/vlsit_formal_sva.py` | Steps 7 and 8: `scaffold` the wrapper, `compile` the property code on a stub with the tool |
 | `scripts/vlsit_sva_lint.py` | Steps 3 and 8: `check` SVA against a profile; `list` or `profile-check` a profile |
+| `scripts/vlsit_formal_constraints.py` | Step 8: check formal boundary constraints and identify exact source sites for R-053 |
 | `scripts/vlsit_formal_rtl_profile.py` | Step 3: which tool profile accepts the constructs of the RTL |
 | `scripts/vlsit_spec_review.py` | Step 5: `scan` the specification, `init` the review report, `check` it, `status` of the open blockers |
 | `scripts/vlsit_formal_inventory.py` | Steps 7, 8 and 11: `init`, `check`, `check-plan`, `to-vplan`, `update` |
