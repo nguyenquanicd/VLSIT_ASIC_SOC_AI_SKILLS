@@ -18,6 +18,7 @@ import re
 import sys
 from pathlib import Path
 from vlsit_verify_plan import read_rows, check_plan, split_ids, PlanError
+from vlsit_verify_stimulus import SV_NAME, command_overrides, source_overrides, supported_source
 
 DIMENSIONS = {'normal', 'boundary', 'error', 'recovery', 'reset', 'backpressure', 'concurrency'}
 FAMILIES = {'functional', 'code', 'assertion', 'mutation'}
@@ -180,11 +181,43 @@ def configuration_basics(contract, base, baseline, configs, obligations):
     return required, report
 
 
+def timestamp(value, label):
+    parsed = datetime.datetime.fromisoformat(value[:-1] + '+00:00' if value.endswith('Z') else value)
+    need(parsed.utcoffset() is not None, label + ' timestamp needs a timezone')
+    return parsed
+
+
 def run_time(run, field):
-    value = run[field]
-    timestamp = datetime.datetime.fromisoformat(value[:-1] + '+00:00' if value.endswith('Z') else value)
-    need(timestamp.utcoffset() is not None, 'basic-gate run timestamps need a timezone: ' + run['id'])
-    return timestamp
+    return timestamp(run[field], 'run ' + run['id'] + ' ' + field)
+
+
+def approved_override(run, base, sites, scripts, today):
+    """Reject unresolved overrides and return whether the run is diagnostic."""
+    if not sites and 'stimulus_override' not in run:
+        return False
+    label = 'R-258 run ' + run['id'] + ': '
+    record = run.get('stimulus_override')
+    need(isinstance(record, dict) and 'approval' in record,
+         label + 'internal override requires prior user approval at ' + ', '.join(sorted(sites)))
+    analysis = {k: v for k, v in record.items() if k != 'approval'}
+    try:
+        need(record['purpose'] in ('diagnostic', 'fault_injection'), 'invalid exception purpose')
+        for field in ('requirement', 'signals', 'reason', 'alternatives', 'impact',
+                      'activation', 'release', 'owner', 'removal_plan'):
+            need(isinstance(record[field], str) and bool(record[field].strip()), 'missing ' + field)
+        declared = ids(record['sites'])
+        need(bool(declared) and sites <= declared, 'unapproved override sites: ' + ', '.join(sorted(sites - declared)))
+        approval = load(artifact(base, record['approval']))
+        reviewed(approval, today)
+        need(bool(approval['review']['evidence'].strip()), 'missing user decision evidence')
+        scope = {k: run[k] for k in ('id', 'test', 'configuration', 'contract_sha256', 'command')}
+        scope.update(analysis_sha256=canonical(analysis), stimulus_scripts=scripts)
+        need(canonical(approval['scope']) == canonical(scope), 'approval is for a different run or override')
+        need(timestamp(approval['approved_at'], 'approval') < run_time(run, 'started_at'),
+             'user approval must precede execution')
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        raise ValueError(label + str(error)) from error
+    return True
 
 
 def basic_gate(required, options, runs, valid_runs, obligations, errors):
@@ -269,11 +302,23 @@ def assess(plan_path, index_path, contract_path, observations_path, today,
     files = unique(manifest['files'], 'path')
     need(bool(files), 'build manifest has no files')
     resolved_files = set()
+    dut_instance = manifest.get('dut_instance', '')
+    top_inputs = manifest.get('top_inputs')
+    need(isinstance(dut_instance, str) and (not dut_instance or SV_NAME.fullmatch(dut_instance)),
+         'R-258 invalid DUT instance path')
+    if top_inputs is not None:
+        need(bool(dut_instance) and isinstance(top_inputs, list), 'R-258 top_inputs requires dut_instance')
+        top_inputs = ids(top_inputs)
+    build_overrides = set()
     for file in files.values():
         resolved_path = artifact(source_root, file)
         need(resolved_path not in resolved_files, 'same build input repeated under multiple paths/roles')
         resolved_files.add(resolved_path)
         need(file['role'] in ('rtl', 'include', 'filelist', 'verification', 'model', 'build', 'configuration'), 'unknown build input role')
+        suffix = resolved_path.suffix.lower()
+        if supported_source(suffix):
+            build_overrides.update(source_overrides(file['path'], resolved_path.read_text(encoding='utf-8-sig', errors='replace'),
+                                                    suffix, dut_instance, top_inputs))
     need(any(f['role'] == 'rtl' for f in files.values()), 'no RTL source in manifest')
     configs = ids(contract['configurations'])
     need(bool(configs), 'no configurations')
@@ -400,6 +445,9 @@ def assess(plan_path, index_path, contract_path, observations_path, today,
     hits = {key: set() for key in goals}
     metric_runs = {key: set() for key in goals}
     valid_runs = set()
+    diagnostic_runs = set()
+    credited_runs = {rid for metric in observed.get('metrics', []) for rid in ids(metric['run_ids'])}
+    passing_evidence = {sid for row in plan.values() if row['status'] == 'passing' for sid in split_ids(row['evidence'])}
     for key, run in runs.items():
         cfg = run['configuration']
         need(cfg in configs and type(run['seed']) is int and bool(run['command'].strip()), 'invalid run identity')
@@ -419,16 +467,27 @@ def assess(plan_path, index_path, contract_path, observations_path, today,
         roles = set()
         raw_paths = set()
         raw_failed = False
+        override_sites = build_overrides | command_overrides(run['command'])
+        scripts = {}
         for raw in receipt['raw_artifacts']:
             raw_path = artifact(path.parent, raw)
             need(raw_path not in raw_paths, 'raw artifact repeated under different roles')
             raw_paths.add(raw_path)
             role = raw['role']; roles.add(role)
+            if role == 'stimulus_script':
+                scripts[raw['path']] = raw['sha256']
+                override_sites.update(source_overrides(raw['path'], raw_path.read_text(encoding='utf-8-sig', errors='replace'),
+                                                       raw_path.suffix.lower(), dut_instance, top_inputs))
             if role in ('compile_log', 'simulation_log', 'formal_log'):
                 content = raw_path.read_text(encoding='utf-8', errors='replace')
                 content = re.sub(r'^\s*UVM_(?:ERROR|FATAL)\s*:\s*0\s*$', '', content, flags=re.M | re.I)
                 raw_failed |= bool(FAILURE.search(content))
         need('compile_log' in roles and ('simulation_log' in roles or 'formal_log' in roles), 'receipt lacks compile and execution logs')
+        if approved_override(run, path.parent, override_sites, scripts, today):
+            need(key not in credited_runs and sid not in passing_evidence,
+                 'R-258 approved override run must not contribute to coverage sign-off: ' + key)
+            diagnostic_runs.add(key)
+            continue
         if set(run['obligations']) & required_basics.get(cfg, set()):
             need('simulation_log' in roles, 'basic configuration test lacks simulation evidence: ' + key)
         good = (run['compile'] == 'pass' and run['result'] == 'pass'
@@ -480,10 +539,13 @@ def assess(plan_path, index_path, contract_path, observations_path, today,
                 hits[mid].update(bin_ids);metric_runs[mid].add(key)
         else:
             errors.append('failed/unexecuted/contradictory run: '+key)
-    basic_report = basic_gate(required_basics, option_report, runs, valid_runs, obligations, errors)
+    basic_report = basic_gate(required_basics, option_report,
+                              {key: run for key, run in runs.items() if key not in diagnostic_runs},
+                              valid_runs, obligations, errors)
     if phase == 'basic-gate':
         emit_result('BASIC_GATE_RESULT', dict(verdict='UNMET' if errors else 'MET', errors=errors,
-                    options=option_report, basic_configurations=basic_report), output, force)
+                    options=option_report, basic_configurations=basic_report,
+                    diagnostic_runs=sorted(diagnostic_runs)), output, force)
         return 1 if errors else 0
     if not valid_runs:
         errors.append('no successfully executed measured run')
@@ -528,6 +590,7 @@ def assess(plan_path, index_path, contract_path, observations_path, today,
     result=dict(schema_version=2,verdict=verdict,measured=closed,waived=len(waivers),total=len(obligations),
                 metrics=metric_report,errors=errors,human_signoff=False,
                 parameter_options=option_report,basic_configurations=basic_report,
+                diagnostic_runs=sorted(diagnostic_runs),
                 not_applicable_metrics=[p for p in policy.values() if not p['applicable']],
                 contract_sha256=contract_hash,baseline=baseline)
     emit_result('CLOSURE_RESULT', result, output, force)

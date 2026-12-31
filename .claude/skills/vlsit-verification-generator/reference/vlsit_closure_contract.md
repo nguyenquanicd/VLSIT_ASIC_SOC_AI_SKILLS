@@ -166,6 +166,42 @@ obligations, checks, bins, assertions, metric_hits and source_ids. All selected
 runs must compile/execute successfully with integer exit code 0. Prior failed
 baselines stay in history and are not relabelled passing.
 
+### R-258 stimulus and internal overrides
+
+Record the DUT instance path (for example, `tb.u_dut`) as `dut_instance` and the
+documented top-level input names as `top_inputs` in the frozen build manifest.
+Existing manifests without these fields can still be checked for explicit force and
+deposit syntax. Retain each simulator stimulus script as a hashed `stimulus_script`
+raw artifact. Use a separate script or build for a diagnostic run. If a frozen
+build input contains an override, the checker treats it as a candidate for every
+run that uses that build.
+
+The checker recognizes explicit Verilog/SystemVerilog `force` statements and UVM
+HDL force/deposit calls, direct hierarchical assignments beneath the declared DUT
+or to an undeclared input, and common simulator `force`/`deposit` commands. Keep
+manual review for dynamic hierarchy, aliases, indirect API calls and unsupported
+languages. An ordinary top-level run needs no exception record.
+
+For an approved exceptional run, include a `stimulus_override` object in both the
+run observation and the receipt payload. Its `purpose` is `diagnostic` or
+`fault_injection`. List each `path:line` in `sites`, using `command:1` for a
+single-line command. Include `requirement`, `signals` (paths, widths and forced
+values), `reason`, `alternatives`, `impact`, `activation`, `release`, `owner`
+and `removal_plan`. The `approval` member is a path/SHA-256 reference to a separate
+JSON record relative to the receipt folder.
+
+The approval record contains `review` with `decision: approved`, `approver`,
+`date` and a reference to the actual user decision in `evidence`. Its timezone-aware
+`approved_at` must precede the run's `started_at`. Its `scope` contains the matching
+run `id`, `test`, `configuration`, `contract_sha256` and `command`, the
+`analysis_sha256` from the checker's `canonical` function over `stimulus_override`
+excluding `approval`, and `stimulus_scripts` (a path-to-SHA-256 map of its stimulus
+scripts). Record this evidence only after the user approves the analysis.
+
+Keep diagnostic runs and raw hits for analysis. Omit their run IDs from metric
+`run_ids`, their receipt IDs from passing vplan evidence, and their hits from
+the credited bin union. The checker returns the isolated IDs in `diagnostic_runs`.
+
 ## 6. Assertions and complete scenario checking
 
 An obligation specifies id, req_id, configuration, dimension, checks, bins and

@@ -413,7 +413,7 @@ If an internal override appears unavoidable for diagnosis or a specification-req
 MUST isolate an approved override in a diagnostic or fault-injection run. Report its results and approval separately. Do not import coverage from that run into closure or use it as evidence that the state is reachable through the DUT interfaces.
 
 - Why: internal overrides bypass the behavior under test and can hide real defects or create unreachable states.
-- Check: manual - trace stimulus to the declared top-level interfaces, review testbench, test harness and simulator commands for internal overrides, and verify that each exception has explicit prior user approval and that its run IDs are absent from credited coverage.
+- Check: `scripts/vlsit_verify_closure.py` checks hashed sources, receipt stimulus scripts and run commands, requires prior approval for detected or declared overrides, and rejects approved exception runs in coverage totals or passing vplan evidence. Manually trace stimulus through the top-level interfaces and review indirect or tool-specific overrides that static scanning cannot resolve.
 
 ### R-259 Single verification report
 MUST deliver one verification report file that contains the test results, testcase quality and human-review status, bug and fix records, coverage, exclusions, waivers, protocol deviations, VIP changes, force report, rule-ID table and residual risk, with a reason for every exception.

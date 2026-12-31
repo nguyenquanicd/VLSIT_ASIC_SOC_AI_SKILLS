@@ -36,7 +36,8 @@ class ClosureTests(unittest.TestCase):
                           ('filelist.f','filelist'),('producer.py','verification')]:
             buildfiles.append(dict(self.ref(name,'Synthetic checker fixture: '+name),role=role))
         self.config=dict(id='cfg',parameters={},defines={},options=['selftest'],tool='synthetic fixture 1')
-        manifest=dict(schema_version=2,source_root='.',top='dut',files=buildfiles,configurations=[self.config])
+        manifest=dict(schema_version=2,source_root='.',top='dut',files=buildfiles,configurations=[self.config],
+                      dut_instance='tb.u_dut',top_inputs=['req'])
         baseline=dict(specification=self.ref('spec.md'),rtl_manifest=self.jsonref('rtl_manifest.json',manifest))
         self.baseline={k:v['sha256'] for k,v in baseline.items()}
         scope=dict(schema_version=2,cells=[dict(req_id='REQ-1',configuration='cfg',dimensions=[
@@ -81,6 +82,7 @@ class ClosureTests(unittest.TestCase):
                      for g in self.contract['metrics']],waivers=[])
         self.raw=[dict(self.ref('compile.log','Synthetic compile success\n'),role='compile_log'),
                   dict(self.ref('sim.log','Synthetic simulation success\n'),role='simulation_log')]
+        self.raw_by_run = {}
         self.persist()
 
     def ref(self,name,text=None):
@@ -116,7 +118,8 @@ class ClosureTests(unittest.TestCase):
                 run['contract_sha256']=chash
                 sid=run['source_ids'][0]
                 payload={k:v for k,v in run.items() if k!='source_ids'}
-                ref=self.jsonref(run['id']+'_receipt.json',dict(schema_version=2,producer_id='producer',run=payload,raw_artifacts=self.raw))
+                ref=self.jsonref(run['id']+'_receipt.json',dict(schema_version=2,producer_id='producer',run=payload,
+                                      raw_artifacts=self.raw_by_run.get(run['id'], self.raw)))
                 self.observed['sources'].append(dict(ref,id=sid,role='run_receipt'))
             for w in self.observed.get('waivers',[]):
                 record={k:v for k,v in w.items() if k!='source_id'}
@@ -194,6 +197,74 @@ class ClosureTests(unittest.TestCase):
         self.assertTrue(any('missing passing checked evidence' in e for e in errors), errors)
 
     def test_complete_campaign(self):self.assertEqual(self.outcome(),0)
+
+    def assess_stimulus(self):
+        self.persist()
+        with contextlib.redirect_stdout(io.StringIO()):
+            return assess(self.plan, self.index, self.root/'contract.json',
+                          self.root/'observations.json', self.today)
+
+    def test_r258_accepts_top_level_stimulus_and_passive_observation(self):
+        sv = """module tb;
+    logic req;
+    dut u_dut(.req(req));
+    initial begin
+        req = 1'b1; // drive the request through the connected DUT port
+        $display("force u_dut.hidden = 0"); // text is not a command
+        // force u_dut.hidden = 0;
+        if (u_dut.hidden) $display("observed");
+    end
+endmodule
+"""
+        self.raw.append(dict(self.ref('top_stimulus.sv', sv), role='stimulus_script'))
+        self.assertEqual(self.assess_stimulus(), 0)
+
+    def test_r258_rejects_unapproved_internal_force(self):
+        for name, source in (('bad.do', 'force /tb/u_dut/hidden 1\n'),
+                             ('bad.sv', "initial force u_dut.hidden = 1'b1;\n")):
+            with self.subTest(name=name):
+                self.raw_by_run['run'] = [*self.raw, dict(self.ref(name, source), role='stimulus_script')]
+                with self.assertRaisesRegex(ValueError, 'R-258.*prior user approval.*' + name + ':1'):
+                    self.assess_stimulus()
+
+    def test_r258_rejects_unapproved_hierarchical_write(self):
+        self.raw.append(dict(self.ref('bad.sv', 'initial begin\n  u_dut.hidden = 1;\nend\n'),
+                             role='stimulus_script'))
+        with self.assertRaisesRegex(ValueError, 'R-258.*prior user approval.*bad.sv:2'):
+            self.assess_stimulus()
+
+    def setup_approved_override(self, approved_at='2026-11-14T07:59:00Z'):
+        run = copy.deepcopy(self.observed['runs'][0])
+        run.update(id='diagnostic', seed=8, source_ids=['ev_diagnostic'],
+                   command='sim -do diagnostic.do', started_at='2026-11-14T08:00:00Z')
+        self.observed['runs'].append(run)
+        script = dict(self.ref('diagnostic.do', 'force /tb/u_dut/hidden 1\n'), role='stimulus_script')
+        self.raw_by_run[run['id']] = [*self.raw, script]
+        analysis = dict(purpose='diagnostic', requirement='REQ-1', sites=['diagnostic.do:1'],
+                        signals='tb.u_dut.hidden, width 1, value 1',
+                        reason='Isolate a downstream checker during triage',
+                        alternatives='Top-level transfers cannot reproduce the corrupt state',
+                        impact='Downstream behavior isolated, no coverage credit',
+                        activation='After reset and before first traffic',
+                        release='Remove at one cycle; end run', owner='DV engineer',
+                        removal_plan='Delete after triage')
+        scope = {k: run[k] for k in ('id', 'test', 'configuration', 'contract_sha256', 'command')}
+        scope.update(analysis_sha256=canonical(analysis), stimulus_scripts={script['path']: script['sha256']})
+        approval = self.jsonref('override_approval.json', dict(
+            scope=scope, approved_at=approved_at, review=dict(self.review(), evidence='synthetic approval fixture')))
+        run['stimulus_override'] = dict(analysis, approval=approval)
+
+    def test_r258_approved_force_cannot_contribute_to_coverage_signoff(self):
+        self.setup_approved_override()
+        self.assertEqual(self.assess_stimulus(), 0)
+        self.observed['metrics'][0]['run_ids'].append('diagnostic')
+        with self.assertRaisesRegex(ValueError, 'R-258.*must not contribute to coverage sign-off: diagnostic'):
+            self.assess_stimulus()
+
+    def test_r258_rejects_approval_after_run_started(self):
+        self.setup_approved_override(approved_at='2026-11-14T08:00:01Z')
+        with self.assertRaisesRegex(ValueError, 'R-258.*user approval must precede execution'):
+            self.assess_stimulus()
     def test_missing_requirement(self):self.index.write_text('REQ-1\nREQ-MISSING\n',encoding='utf-8');self.reject()
     def test_protocol_inventory_bypass(self):self.rows[0]['req_id']='PROTO-UNKNOWN';self.write_plan();self.reject()
     def test_changed_live_rtl(self):self.ref('dut.sv','changed RTL');self.reject()
