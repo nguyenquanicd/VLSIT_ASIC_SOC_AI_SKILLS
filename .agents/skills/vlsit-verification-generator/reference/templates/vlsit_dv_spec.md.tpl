@@ -306,7 +306,7 @@ One subsection per component, in the order of the file map. Each lists the purpo
 - Formal share: <obligations proven formally, plan section 7>.
 - Clocks, resets and reset in the middle of traffic: <...>.
 - End of test: <objections / drain time / watchdog timeout> (R-127).
-- Error injection hooks: <injectors, callbacks or knobs; never `force` on the DUT (R-258)>.
+- Error injection hooks: <documented top-level injectors, callbacks or knobs; any unavoidable internal override needs prior user approval and an isolated run excluded from coverage closure (R-258)>.
 
 ### 6.2 Reuse design (R-287)
 

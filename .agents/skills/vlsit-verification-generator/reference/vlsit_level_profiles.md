@@ -43,7 +43,7 @@ Rules R-250 to R-259 apply at every level, not only to block and SoC tests:
 - Inject a fault into every safety mechanism and error path; a DCLS design needs a one-core mismatch test (R-253).
 - Reuse an existing VIP where one fits, and report before creating or changing a VIP (R-254, R-256).
 - Verify against the protocol standard and report every design deviation (R-255).
-- Record each exclusion with all fields, never force an internal signal without a force record, and deliver the one verification report (R-257, R-258, R-259).
+- Record each exclusion, drive coverage through the DUT top-level interfaces, and obtain prior user approval for unavoidable internal overrides in isolated diagnostic runs. Deliver the one verification report (R-257, R-258, R-259).
 
 Read `vlsit_test_design_guide.md` for the method and examples.
 

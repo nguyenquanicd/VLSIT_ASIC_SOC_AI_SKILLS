@@ -406,9 +406,14 @@ MUST record each coverage exclusion in the uncovered-point audit and exclusion l
 - Check: manual - `coverage/coverage_report.md` contains every field for every exclusion.
 
 ### R-258 Force prohibition
-MUST NOT drive stimulus by forcing internal design signals; an unavoidable force is permitted only when the force report records the signal, reason, rejected alternative, scope, duration, owner and removal plan.
-- Why: a force bypasses the design's legal behaviour and can hide a bug or create a state the design can never reach.
-- Check: manual - the verification report has a force table, and the static review finds no force outside it.
+MUST drive coverage scenarios through the declared DUT top module's documented inputs and interfaces (R-298), using legal transactions, clocks, resets and configuration. MUST NOT reach a coverage target by forcing an internal DUT signal or by using a hierarchical write, deposit or simulator API to override internal DUT state. Read-only observation of internal signals for assertions, coverage and debug is allowed.
+
+If an internal override appears unavoidable for diagnosis or a specification-required fault injection, analyze the affected requirement, why top-level stimulus cannot exercise it, alternatives tried or ruled out, the signal and value, the activation and release window, affected checkers and coverage, owner and removal plan. Present the analysis and ask the user to decide before adding, enabling or running the override. Continue with top-level stimulus or leave the gap open while approval is pending or if it is denied.
+
+MUST isolate an approved override in a diagnostic or fault-injection run. Report its results and approval separately. Do not import coverage from that run into closure or use it as evidence that the state is reachable through the DUT interfaces.
+
+- Why: internal overrides bypass the behavior under test and can hide real defects or create unreachable states.
+- Check: manual - trace stimulus to the declared top-level interfaces, review testbench, test harness and simulator commands for internal overrides, and verify that each exception has explicit prior user approval and that its run IDs are absent from credited coverage.
 
 ### R-259 Single verification report
 MUST deliver one verification report file that contains the test results, testcase quality and human-review status, bug and fix records, coverage, exclusions, waivers, protocol deviations, VIP changes, force report, rule-ID table and residual risk, with a reason for every exception.
@@ -429,6 +434,7 @@ MUST treat code coverage as necessary but not sufficient for sign-off.
 
 ### R-202 Coverage credit
 MUST credit coverage from accepted source-bound runs only, using approved bin catalogs and a set union by bin identity/configuration. Reconcile aggregate counts, bin IDs and contributing run IDs exactly; a high self-reported percentage is not evidence.
+Exclude diagnostic and fault-injection runs that use internal overrides (R-258).
 - Why: summed seeds, unrelated reports and invented denominators inflate coverage.
 - Check: schema v2 closure recomputes metrics and rejects mismatched catalogs/counters/sources.
 

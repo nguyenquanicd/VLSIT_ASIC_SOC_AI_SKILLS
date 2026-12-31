@@ -88,7 +88,7 @@ Every safety mechanism and error path gets a fault-injection test. The test prov
 For each fault-injection test record:
 
 - The safety mechanism or error path.
-- The fault, where it is injected and how, using a legal hook or a testbench agent, never an internal force (R-258).
+- The fault, where it is injected and how, using a documented interface or a testbench agent. Apply the prior user approval procedure in R-258 if an internal override is unavoidable.
 - The checker that observes the response.
 - The expected response and its latency, such as an error signal, an interrupt, a status bit or a bus error.
 - The recovery or escalation path when the specification defines one.
@@ -160,22 +160,23 @@ Record the calculation and the raw and adjusted coverage in `coverage/coverage_r
 
 ## 9. Force prohibition (R-258)
 
-Do not drive stimulus by forcing internal design signals. A force bypasses the design's legal behavior and can hide a bug or create a state the design can never reach. Use a legal interface, a VIP hook, a testbench agent or a backdoor that the design provides.
+Use the declared DUT top module's documented interfaces to create the scenario. For example, fill a FIFO by driving legal writes and backpressure at the top. Observe its internal full flag in an assertion if helpful. An override of the full flag cannot establish that the FIFO reached full through its interfaces.
 
-When a force is unavoidable, the verification report contains a force table with:
+When an internal override appears unavoidable for diagnosis or a required fault injection, prepare the analysis below and ask the user to decide before adding, enabling or running it. Leave any pending or rejected case open. For an approved exception, use a separate run, retain its evidence for diagnosis or fault response, and exclude its coverage from sign-off.
 
 | Field | Content |
 |---|---|
-| Signal | Hierarchical path and width |
-| Reason | Why no legal stimulus can produce the state |
-| Rejected alternative | The legal methods tried and why each failed |
-| Scope | Tests and time window where the force is active |
-| Duration | Start and release condition |
+| Requirement and signal | Requirement ID, hierarchical path, width and forced value |
+| Reason | Diagnostic or fault-injection objective and why no documented top-level sequence works |
+| Rejected alternatives | Legal methods tried or ruled out, with reasons |
+| Scope and impact | Test, configuration, affected checkers, bins and validity of results |
+| Duration | Start, release condition and cleanup |
 | Owner | Named engineer |
 | Removal plan | When the force is removed, or why it stays for the life of the testbench |
-| Approver | Named approver |
+| User decision | Approve or reject, who decided, date and approval evidence |
+| Run evidence | Isolated run IDs and proof that their coverage was excluded |
 
-A static review of the testbench finds every `force` and `release` and compares it with the table. A force outside the table is a finding.
+Review the testbench, harness and simulator commands for `force`, `release`, deposits and other internal overrides. Match each exception to explicit prior approval and verify that its run IDs contributed no credited coverage.
 
 ## 10. One verification report (R-259)
 

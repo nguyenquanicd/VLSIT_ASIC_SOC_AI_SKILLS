@@ -78,7 +78,7 @@ Status is `pass`, `fail`, `waived` or `not applicable`. Every `fail` and `waived
 | R-255 | Protocol deviations reported | <status> | <deviation table> |
 | R-256 | VIP creation or update reported | <status> | <user decision and date> |
 | R-257 | Detailed exclusions | <status> | <exclusions section> |
-| R-258 | No unjustified force | <status> | <force table> |
+| R-258 | Top-level stimulus and prior user approval for diagnostic overrides | <status> | <interface review, force table and credited run IDs> |
 | R-259 | Single verification report | <status> | <this file> |
 | R-281 | Complete testcase source header and software/transaction flow | <status> | <test sources and headers> |
 | R-282 | Non-vacuous testcase quality and demonstrated fault detection | <status> | <quality and mutation evidence> |
@@ -211,11 +211,11 @@ When no VIP was created or changed, write "None."
 
 ## 10. Force report
 
-| Signal | Width | Reason | Rejected alternative | Scope (tests) | Duration and release | Owner | Removal plan | Approver |
-|---|---|---|---|---|---|---|---|---|
-| <hierarchical path> | <n> | <why no legal stimulus works> | <legal methods tried> | <t_...> | <window> | <name> | <when removed> | <name> |
+| Requirement and signal | Reason and top-level alternatives | Scope and affected checkers or bins | Activation and release | Owner and removal plan | Prior user decision | Diagnostic evidence and coverage exclusion |
+|---|---|---|---|---|---|---|
+| <REQ, path, width, value> | <why the override is needed and why legal methods failed> | <test, configuration, impact> | <start, release and cleanup> | <name, removal criteria> | <status, user, date and approval reference> | <run IDs and confirmation of exclusion from closure> |
 
-When no force is used, write "None: no internal design signal is forced in any testbench."
+When no exception was needed, record the top-level stimulus and override review. Record pending or rejected proposals as open gaps with no diagnostic run.
 
 ## 11. Bugs and fixes
 
