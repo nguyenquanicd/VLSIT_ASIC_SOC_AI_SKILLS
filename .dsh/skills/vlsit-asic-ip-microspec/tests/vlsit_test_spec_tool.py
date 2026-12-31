@@ -141,9 +141,11 @@ class TopHoldsConnectionsOnly(unittest.TestCase):
             "|---|---|---|---|---|---|---|\n")
     CHILD = "| m_x_core | Counter | u_core | CLK | bus | new | [M01](modules/M01_m_x_core.md) |\n"
 
-    def spec(self, role="Structural top: interface, interconnect and instances only", child=CHILD, block="instance"):
-        return ('### 5.2 Block diagram\n\n```json\n{"blocks": [{"key": "core", "block_type": "%s", "row": 0}]}\n```\n\n' % block
-                + self.HEAD + "| m_x_top | %s | Parent of all | CLK | bus | top | N/A: this file |\n" % role + child)
+    def spec(self, role="Structural top: interface, interconnect and instances only", child=CHILD, block="instance",
+             ip_name="x", top="m_x"):
+        return ('---\nip_name: "%s"\n---\n\n' % ip_name
+                + '### 5.2 Block diagram\n\n```json\n{"blocks": [{"key": "core", "block_type": "%s", "row": 0}]}\n```\n\n' % block
+                + self.HEAD + "| %s | %s | Parent of all | CLK | bus | top | N/A: this file |\n" % (top, role) + child)
 
     def test_structural_top_passes(self):
         self.assertEqual(T.top_findings(self.spec()), [])
@@ -151,7 +153,7 @@ class TopHoldsConnectionsOnly(unittest.TestCase):
     def test_top_with_logic(self):
         e = T.top_findings(self.spec(role="Counter and register decode"))
         self.assertEqual(len(e), 1, e)
-        self.assertIn("m_x_top", e[0])
+        self.assertIn("m_x", e[0])
 
     def test_top_without_child(self):
         e = T.top_findings(self.spec(child=""))
@@ -168,11 +170,29 @@ class TopHoldsConnectionsOnly(unittest.TestCase):
     def test_structural_top_is_required_in_both_modes(self):
         for existing in (False, True):
             for role, block in (("Counter", "instance"), ("Non-structural counter", "instance"),
+                                ("Structural top: implements a counter", "instance"),
                                 ("Structural top", "function"), ("Structural top", "instance")):
                 with self.subTest(existing=existing, role=role, block=block):
                     text = self.spec(role=role, block=block)
                     errors = [x for x in T.findings_for(text, existing=existing) if "R-089" in x]
                     self.assertEqual(bool(errors), (role, block) != ("Structural top", "instance"))
+
+    def test_top_name_is_exact_in_both_modes(self):
+        for existing in (False, True):
+            for actual in ("m_quad_spi", "m_quad_spi_top", "m_other", "M_QUAD_SPI"):
+                with self.subTest(existing=existing, top=actual):
+                    text = self.spec(ip_name="Quad-SPI", top=actual)
+                    errors = [e for e in T.findings_for(text, naming="user", existing=existing) if "R-089" in e]
+                    if actual == "m_quad_spi":
+                        self.assertEqual(errors, [])
+                    else:
+                        self.assertEqual(len(errors), 1, errors)
+                        self.assertIn("must be named 'm_quad_spi'", errors[0])
+
+    def test_ip_name_has_one_prefix_and_must_be_explicit(self):
+        self.assertEqual(T.top_findings(self.spec(ip_name="m_x")), [])
+        errors = T.top_findings(self.spec().split("---", 2)[2])
+        self.assertTrue(any("set ip_name" in e for e in errors))
 
 
 if __name__ == "__main__":

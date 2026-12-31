@@ -99,6 +99,26 @@ class TopStructure(unittest.TestCase):
                     self.assertEqual([f.split()[0] for f in found], ["ERROR"])
                     self.assertEqual(run("  assign o_data = w_a;", args=args + extra)[1], [])
 
+    def test_ip_top_name_matches_spec_in_both_modes(self):
+        for existing in ([], ["--existing-rtl"]):
+            for name in ("m_x", "m_x_top", "m_other"):
+                with self.subTest(existing=existing, name=name):
+                    files = {"m_leaf.sv": LEAF, name + ".sv": (TOP % ("  assign o_data = w_a;", "i_data"))
+                             .replace("module m_x_top", "module " + name)}
+                    code, findings = run(files=files, args=["--top", name, "--ip-name", "m_x", *existing])
+                    if name == "m_x":
+                        self.assertEqual(findings, [])
+                    else:
+                        self.assertEqual(code, 1)
+                        self.assertTrue(any("must be named 'm_x'" in f for f in findings), findings)
+
+    def test_wrong_top_name_and_pure_rtl_report_separately(self):
+        code, findings = run("  assign o_data = w_a & i_data;",
+                             args=["--ip-name", "x", "--existing-rtl"])
+        self.assertEqual(code, 1)
+        self.assertTrue(any("must be named 'm_x'" in f for f in findings), findings)
+        self.assertTrue(any("move pure RTL logic into a child module" in f for f in findings), findings)
+
     def test_inline_logic_is_an_error(self):
         for body in ("wire w_ok; and (o_data[0], w_a[0], w_a[1]);",
                      "pullup (w_a[0]);",

@@ -150,7 +150,7 @@ The specification is a folder (R-081): `VLSIT_<DESIGN_FUNCTION>_HDS/VLSIT_<DESIG
 <python> "<skill folder>/scripts/vlsit_spec_tool.py" modules "<folder>/VLSIT_<DESIGN_FUNCTION>_HDS.md"
 ```
 
-Say, for example: "The IP has 7 modules; 5 need a module specification and a block diagram (m_x_ctrl, m_x_dp, ...); m_x_top is described by the TOP file, m_vlsit_sync is reused and m_x_csr is generated." Then create and fill each module file (R-084):
+Use `m_<ip>` as the exact IP top name derived from the front matter's `ip_name`. For example, the top for `x` is `m_x`; the TOP file describes it and all pure RTL belongs in children such as `m_x_ctrl` and `m_x_dp` (R-089). Then create and fill each required module file (R-084):
 
 ```powershell
 <python> "<skill folder>/scripts/vlsit_spec_tool.py" init-module m_x_ctrl --number 01 --top-spec ../VLSIT_<DESIGN_FUNCTION>_HDS.md --out "<folder>/modules/M01_m_x_ctrl.md"
@@ -166,7 +166,7 @@ Apply R-090 to R-092 across the TOP and module specifications. Define observable
 
 ### 11. Check and review
 
-Run `vlsit_spec_tool.py check` and fix every error. R-089 applies to every IP top, including existing IP. Add `--naming user` for a user-supplied naming rule and then check those names by hand. The checker validates the structured fields and links for R-090 to R-092. Review scenario coverage, event priority, timing intent and the choice of SVA or alternate test by hand. Review the open items (section 20) with the user and ask which are resolved. When a step recurred without a script, propose a new script (rule R-021).
+Run `vlsit_spec_tool.py check` and fix every error. R-089 enforces the exact top name and structural role, including with `--existing-rtl` or `--naming user`. Review additional user naming rules, scenario coverage, event priority, timing intent and the choice of SVA or alternate test by hand. The checker validates the structured fields and links for R-090 to R-092. Review the open items (section 20) with the user and ask which are resolved. When a step recurred without a script, propose a new script (rule R-021).
 
 ### 12. Export the selected deliverables
 

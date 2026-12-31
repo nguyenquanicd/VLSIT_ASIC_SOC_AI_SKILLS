@@ -868,8 +868,30 @@ def hierarchy_rows(text):
     return out
 
 
+def top_module_name(ip_name):
+    key = re.sub(r"[\s-]+", "_", ip_name.strip().lower())
+    if key.startswith("m_"):
+        key = key[2:]
+    if re.fullmatch(r"[a-z0-9]+(?:_[a-z0-9]+)*", key):
+        return "m_" + key
+    return None
+
+
+def spec_top_name(text):
+    header = re.match(r"\A\ufeff?---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)", text)
+    if header is None:
+        return None
+    names = re.findall(r"(?m)^ip_name:[ \t]*(.*)$", header.group(1))
+    if len(names) != 1:
+        return None
+    value = names[0].strip()
+    if value[:1] in ('"', "'") and value[-1:] == value[:1]:
+        value = value[1:-1]
+    return top_module_name(value)
+
+
 def top_findings(text):
-    """R-089: the IP top holds connections only."""
+    """R-089: the IP top is named from ip_name and holds connections only."""
     rows = hierarchy_rows(text)
     if rows is None:
         return []
@@ -877,10 +899,20 @@ def top_findings(text):
     tops = [r for r in rows if r["source"].split()[:1] == ["top"]]
     if not tops:
         errors.append("section 14.2: no module has the Source 'top' (rule R-089)")
+    expected = spec_top_name(text)
+    if tops and expected is None:
+        errors.append("set ip_name in the document front matter to check the required top name m_<ip> (rule R-089)")
     for r in tops:
-        if not re.match(r"[\s\x60*]*structural\b", r["role"], re.I):
+        if expected is not None and r["module"] != expected:
+            errors.append("section 14.2: IP top '%s' must be named '%s' (rule R-089)" % (r["module"], expected))
+        role = re.sub(r"\b(?:no|without) [^,;.]+", "", r["role"], flags=re.I)
+        functional = re.search(r"\b(?:pure RTL|functional logic|combinational logic|sequential logic|"
+                               r"counters?|FSMs?|state machines?|datapath|arithmetic|mux(?:es)?|decod(?:e|er|ing))\b",
+                               role, re.I)
+        if not re.match(r"[\s\x60*]*structural\b", role, re.I) or functional:
             errors.append("section 14.2: the top %s is not described as structural; it holds interface, parameters, interconnect "
-                          "and instances only, and its logic belongs in a child module (rule R-089)" % r["module"])
+                          "and instances only; pure RTL (functional logic) belongs in a child module (rule R-089)"
+                          % r["module"])
     if tops and len(rows) == len(tops):
         errors.append("section 14.2: the top %s has no child module to hold the logic (rule R-089)" % tops[0]["module"])
     for name in re.findall(r'\{[^{}]*"block_type"\s*:\s*"function"[^{}]*', subsection(text, "5.2")):
@@ -1079,7 +1111,7 @@ def action_check(a):
         for e in errors:
             print("ERROR: " + e)
         if a.naming == "user":
-            print("naming: the user's rule is checked by hand (rule R-026); the script checks only the default rule")
+            print("naming: the user's rule is checked by hand (R-026); the IP top name is still checked by R-089")
         print("%s: %d error(s), %d section(s)" % ("PASS" if not errors else "FAIL", len(errors), len(split_sections(text))))
     return 1 if errors else 0
 

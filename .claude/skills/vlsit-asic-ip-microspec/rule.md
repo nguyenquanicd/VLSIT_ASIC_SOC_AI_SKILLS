@@ -471,6 +471,9 @@ MUST link the analysis into section 18 with `scripts/vlsit_safety_link.py link`,
 - Check: `scripts/vlsit_spec_tool.py check` reports missing files, a changed model, untraced requirements and a failed target without an open item; manual - find each selected mechanism in sections 5, 6, 11 and 14.2, and its error injection field in the register section.
 
 ### R-089 The IP top holds connections only
+MUST name the IP top exactly `m_<ip>`, where `<ip>` comes from the document front matter's `ip_name`. Lowercase the IP name, replace spaces and hyphens with underscores, and use the `m_` prefix once if it is already present. Do not append a separate `_top` suffix. This applies with project-specific naming and to existing IP.
 MUST specify every IP top as structural under HIE-02, including existing IP. Its only responsibilities are interface, parameters, interconnect declarations and wiring, and named child instances. Each function block of section 5.1 has an owning child module in section 14.2. The top row in section 14.2 identifies it as a structural top and the diagram of section 5.2 contains child instances and interconnect without function blocks at top level.
 - Why: the RTL follows the specification, and logic that the specification leaves in the top has no module specification, no module test and no owner.
-- Check: the spec checker reports nonstructural top responsibilities, missing children and top-level function blocks as R-089 errors in every mode. Use the RTL checker with the named top to check the implementation against HIE-02. Review all function block owners in section 5.1 by hand.
+MUST NOT place pure RTL (functional logic) in the IP top. Put functional logic in named children even when it is only one operator or process.
+
+- Check: the spec checker reports incorrect top names, nonstructural top responsibilities, missing children and top-level function blocks as R-089 errors in every mode. Check implementation with `vlsit_rtl_check.py check <rtl> --top <actual top> --ip-name "<ip_name>"` against HIE-02. Review all function block owners in section 5.1 by hand.

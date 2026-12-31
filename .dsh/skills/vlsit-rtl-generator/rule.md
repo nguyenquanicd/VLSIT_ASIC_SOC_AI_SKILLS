@@ -593,6 +593,7 @@ MUST implement the module list and ownership from the approved specification. Fo
 - Check: compare module and instance boundaries against the approved plan or existing RTL and review the group comments.
 
 ### R-109 The IP top holds connections only
+MUST name every IP top exactly `m_<ip>` (HIE-02), derived from the approved TOP HDS `ip_name`. Lowercase the IP name, normalize spaces and hyphens to underscores, and keep only one `m_` prefix. Do not append a separate `_top` suffix.
 MUST keep every IP top structural (HIE-02), including existing RTL. Use declarations, static wiring and named child instances. Put every process, function, gate primitive, signal operator and run-time selection into a child module. Report existing top logic as an error and obtain approval under R-108 before moving it or changing the existing hierarchy.
 - Why: logic in the top belongs to no module specification and no module test, blocks hierarchical synthesis and equivalence checking, and is overlooked when the IP is integrated.
-- Check: the RTL checker with the named top reports functional logic as HIE-02 ERROR in every mode. Use the approved specification to confirm the child that owns each function.
+- Check: `vlsit_rtl_check.py check <rtl> --top <actual top> --ip-name "<ip_name>"` reports an incorrect top name or pure RTL (functional logic) as HIE-02 ERROR, including with `--existing-rtl`. Use the approved specification to confirm the child that owns each function.

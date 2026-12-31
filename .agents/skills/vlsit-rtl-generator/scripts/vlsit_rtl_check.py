@@ -10,6 +10,7 @@
 Actions:
   check <path>...   check .sv files (a folder is searched recursively); print findings by rule ID
                     --top M          the top module of the IP: it holds connections only (HIE-02, repeat for several).
+                    --ip-name NAME   compare the top against m_<ip> using the specification's ip_name.
                                      Without it, a module that no other checked file instantiates and that has a
                                      child in the checked files is taken as the top; with several, the largest tree is the
                                      top and the others are reported as WARN.
@@ -30,7 +31,7 @@ Standard library only. Text files are read as UTF-8.
 Examples:
   vlsit_rtl_check.py check Output/my_ip
   vlsit_rtl_check.py check m_alu.sv m_top.sv --report Output/rule_report.md
-  vlsit_rtl_check.py check Output/my_ip --top m_my_ip
+  vlsit_rtl_check.py check Output/my_ip --top m_my_ip --ip-name my_ip
   vlsit_rtl_check.py coverage
 """
 import argparse
@@ -97,7 +98,7 @@ COVERAGE = OrderedDict([
     ("RST-02", ("manual", "reset synchronizers in dedicated modules")),
     ("CLK-01", ("manual", "CDC structures (P28)")),
     ("HIE-01", ("script", "one module per file, file name equals module name")),
-    ("HIE-02", ("script", "the top holds connections only: no process, function, operator or run-time selection (R-109)")),
+    ("HIE-02", ("script", "the IP top is named m_<ip> and holds connections only (R-109)")),
     ("HIE-03", ("script", "named connections only (P13)")),
     ("HIE-05", ("script", "genvar declared in the generate-for header")),
     ("FIL-01", ("script", "file header fields")),
@@ -1816,7 +1817,16 @@ def top_logic(code, start, end):
     return sorted(out)
 
 
-def check_top(files, f, tops):
+def top_module_name(ip_name):
+    key = re.sub(r"[\s-]+", "_", ip_name.strip().lower())
+    if key.startswith("m_"):
+        key = key[2:]
+    if re.fullmatch(r"[a-z0-9]+(?:_[a-z0-9]+)*", key):
+        return "m_" + key
+    return None
+
+
+def check_top(files, f, tops, ip_names=()):
     """HIE-02 (R-109): the IP top holds its interface, parameters, declarations, connections and instances only."""
     mods = {}
     for path in files:
@@ -1840,9 +1850,29 @@ def check_top(files, f, tops):
             return len(seen)
         # Check each inferred root; --top selects specific integration roots when the file set includes other wrappers.
         chosen = sorted((n for n in mods if n not in children and used[n]), key=lambda n: (-reach(n), n))
-        if not chosen and mods:
+        if not chosen and mods and not ip_names:
             f.add("INFO", "HIE-02", "-", 0, "no top recognised (no module instantiates another checked one); pass --top to check that "
                   "the top holds connections only")
+    if ip_names:
+        expected = [top_module_name(name) for name in ip_names]
+        if not all(expected):
+            f.add("ERROR", "HIE-02", "-", 0, "--ip-name must give a valid IP name from the specification")
+        elif tops and len(tops) != len(expected):
+            f.add("ERROR", "HIE-02", "-", 0, "give one --ip-name per --top, in the same order")
+        else:
+            if not tops and not chosen:
+                chosen = [name for name in expected if name in mods]
+            actual = tops or chosen
+            if len(actual) != len(expected) or (not tops and len(expected) != 1):
+                f.add("ERROR", "HIE-02", "-", 0,
+                      "cannot identify the IP top for %s; use --top with --ip-name" % ", ".join(expected))
+            else:
+                for name, want in zip(actual, expected):
+                    if name != want:
+                        path = Path(mods[name][0]).name if name in mods else name
+                        f.add("ERROR", "HIE-02", path, 0, "IP top '%s' must be named '%s'" % (name, want))
+                    elif name not in mods:
+                        f.add("ERROR", "HIE-02", name, 0, "required IP top '%s' is missing from the checked RTL" % name)
     for name in chosen:
         path, code, start, end = mods[name]
         f.mark("HIE-02")
@@ -1853,7 +1883,7 @@ def check_top(files, f, tops):
                 continue
             seen.add(line)
             f.add("ERROR", "HIE-02", Path(path).name, line, "top '%s' contains %s; the top holds connections and "
-                  "instances only, move the logic into a child module%s" % (name, text, "" if tops else " (top recognised from the "
+                  "instances only, move pure RTL logic into a child module%s" % (name, text, "" if tops else " (top recognised from the "
                                                                           "instances; pass --top when it is another module)"))
 
 
@@ -1889,7 +1919,7 @@ def action_check(args):
         except UnicodeDecodeError:
             print("ERROR: %s is not valid UTF-8" % path)
             return 2
-    check_top(files, f, args.top)
+    check_top(files, f, args.top, args.ip_name)
     order = {"ERROR": 0, "WARN": 1, "INFO": 2}
     items = sorted(f.items, key=lambda x: (order[x[0]], x[1], x[2], x[3]))
     errors = [i for i in items if i[0] == "ERROR"]
@@ -1942,6 +1972,7 @@ def main(argv=None):
     c = sub.add_parser("check", help="check .sv files")
     c.add_argument("paths", nargs="+")
     c.add_argument("--top", action="append", default=[], help="top module of the IP, which holds connections only (HIE-02)")
+    c.add_argument("--ip-name", action="append", default=[], help="specification ip_name for checking m_<ip> (pair with --top for multiple IPs)")
     c.add_argument("--existing-rtl", action="store_true", help="compatibility flag for existing RTL; HIE-02 remains an error")
     c.add_argument("--report", help="also write the findings to this Markdown file")
     c.add_argument("--limit", type=int, default=60, help="findings printed (default 60)")

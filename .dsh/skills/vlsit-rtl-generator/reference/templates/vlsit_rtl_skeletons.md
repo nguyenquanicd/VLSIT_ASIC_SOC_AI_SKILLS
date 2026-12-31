@@ -105,7 +105,7 @@ The function part of the state names is at most 8 characters (ENM-04).
 ## Structural top
 
 ```systemverilog
-module m_<ip>_top (
+module m_<ip> (
   input wire i_clk_<domain>,
   input wire i_rst_n_<domain>,
   ...
@@ -128,7 +128,7 @@ module m_<ip>_top (
 endmodule
 ```
 
-The top holds the interface, parameters, wires and instances only. Any logic goes into a named child module (HIE-02, R-109); an `assign` or port connection may only rename, slice, concatenate or resize a signal or give a constant. Connect every port by name (HIE-03).
+Use `m_<ip>` derived from the TOP HDS `ip_name` for the top module and its file stem. The top holds interface, parameters, wires and instances. Put all pure RTL (functional logic) in named children (HIE-02, R-109). An `assign` or port connection may only rename, statically slice, concatenate or resize a signal or give a constant. Connect every port by name (HIE-03).
 
 ## Point the template at the rule
 
