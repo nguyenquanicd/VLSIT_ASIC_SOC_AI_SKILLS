@@ -382,6 +382,10 @@ The table and flowchart must agree one-to-one. Use exact register/field names an
 
 ### 11.3 CSR connection to the design
 
+**Capability contract:** [<CSR JSON or approved non-applicability record>](<capability-contract.json>)
+
+Identify the local CSR or named wrapper CSR exposing this instance's build capabilities (R-093). Classify section 8 parameters in the linked JSON, with RO encodings for each software-visible parameter. Give the driver discovery sequence in section 11.2. Keep offsets, bit ranges and encodings in the workbook and its source JSON.
+
 Name each register and field only as written in the workbook; do not repeat offsets, widths, types, or reset values.
 
 | Workbook register.field | Direction at the CSR | Design signal | Clock domain of the signal | Behavior notes |

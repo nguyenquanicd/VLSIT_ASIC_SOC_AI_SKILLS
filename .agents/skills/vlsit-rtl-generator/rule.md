@@ -414,6 +414,15 @@ MUST ask the designer, when the IP has a CSR block and before the RTL is written
 - Why: asking prevents a version that silently stays stale after a change; tie cells keep the version a physical cell that an ECO can change and that synthesis does not merge into the read logic; reusing `m_vlsit_tie` keeps one checked implementation (R-037).
 - Check: `scripts/vlsit_rtl_check.py check` reports every version port that is left unconnected on an instance of the module that declares it, or that is not driven by an `m_vlsit_tie` output; manual - the conversation shows the version question and the answer (or the default), and the local parameter equals the reset value of the workbook.
 
+### R-110 Capability CSR values follow the elaborated instance
+MUST drive each software-visible capability field from the same effective elaboration parameter or derived constant that implements that instance (spec R-093). Use RO fields and constant wiring in the owning CSR or wrapper child. Preserve the structural IP top, use the approved tie-cell implementation where required, and keep capabilities independent of runtime enable bits. A read has no side effect. A write cannot change these fields.
+
+MUST preserve the CSR-Generator design and generated RTL. Express capability fields with existing workbook `ro` support and connect the existing hardware input ports from the owning IP or wrapper.
+
+MUST exercise the actual software-visible bus with the default build and legal overrides. Check every enumerated option, the documented representative values and boundaries of ranges, applicable on/off modes and required combinations. Check each RO word with a read, a write that challenges every capability bit and a second read. Retain actual elaboration values and measured bus results. A default value returned in an overridden build is an error.
+
+- Check: `scripts/vlsit_capability_check.py <csr-json> --results <observed-bus-results>` reconciles RO layout, legal build values, default and option coverage, and pre/post-write readback. Review the build command, per-instance wiring and bus driver to confirm the evidence comes from the DUT under test.
+
 ### R-043 Workbook follows the register conventions
 MUST let `vlsit_csr_generate.py generate` compare the workbook with the register conventions of the specification skill (microspec rules R-032 to R-040), including module/register/field naming and descriptions, reserved fields, and matching enable, injection and status fields.
 - Why: the register names and descriptions go into the RTL ports and into the software documents, so a workbook that departs from the conventions makes the RTL and the specification disagree on names.

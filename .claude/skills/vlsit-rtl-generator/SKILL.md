@@ -140,6 +140,8 @@ Then elaborate every parameter configuration (R-101); lint and simulation see on
 <python> "<skill folder>/scripts/vlsit_param_elab_check.py" "<output folder>/filelist.f" --top <top module> --out "<output folder>/param_elab"
 ```
 
+For R-110, use the approved section 11.3 capability contract. Drive RO capability CSR inputs from the effective parameters of the instance. Run bus readback and write probes in the default build and legal overrides, then require `vlsit_capability_check.py "<CSR JSON>" --results "<measured capability results JSON>"` to pass before delivery. Keep the simulator build/run commands, logs and actual parameter overrides with the results. Use the wrapper's bus for wrapper-owned capabilities. See [the capability contract and evidence format](reference/vlsit_capability_registers.md).
+
 Add `--define VLSIT_SYNTHESIS --file "<cells>\VLSIT_CELL_*.sv"` when the RTL has a synthesis branch with library cells, and `--param NAME` for a binary parameter whose name does not end in `_EN`. Correct every finding with the forms of R-100 and run it again until `RESULT: 0 findings`. Exit code 3 means yosys with the slang plugin is missing: say so in the report as for lint (R-015).
 
 Then measure the combinational depth for each clock domain of section 13.1 (R-104):

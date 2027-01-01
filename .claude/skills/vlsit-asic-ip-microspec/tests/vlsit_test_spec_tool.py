@@ -6,6 +6,7 @@
 # GitHub   : https://github.com/nguyenquanicd/VLSIT_ASIC_SOC_AI_SKILLS
 # ---------------------------------------------------------------------------
 """Run: python vlsit_test_spec_tool.py   (standard library only; exit 0 when every test passes)."""
+import json
 import sys
 import tempfile
 import unittest
@@ -193,6 +194,35 @@ class TopHoldsConnectionsOnly(unittest.TestCase):
         self.assertEqual(T.top_findings(self.spec(ip_name="m_x")), [])
         errors = T.top_findings(self.spec().split("---", 2)[2])
         self.assertTrue(any("set ip_name" in e for e in errors))
+
+
+class CapabilityContractTests(unittest.TestCase):
+    def test_spec_checks_capability_link_parameter_inventory_and_default(self):
+        text = "### 11.3 CSR connections\n**Capability contract:** [CSR source](regs.json)\n"
+        params = "| PARA_DEPTH | FIFO depth | `32'd16` | 16, 32 |"
+        doc = {"registers": [{"name": "dma_cap", "offset": 4, "fields": [
+            {"name": "depth", "type": "ro", "bits": "[7:0]", "reset": 16},
+        ]}], "capabilities": {"mode": "local", "parameters": {
+            "PARA_DEPTH": {"field": "dma_cap.depth", "unit": "entries", "default": 16, "options": [16, 32]},
+        }}}
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "regs.json").write_text(json.dumps(doc), encoding="utf-8")
+            errors = []
+            T.check_capabilities(text, params, tmp, errors)
+            self.assertEqual(errors, [])
+            T.check_capabilities(text, params.replace("32'd16", "32'd32"), tmp, errors)
+            self.assertIn("disagrees with capability default", errors[-1])
+            T.check_capabilities(text, params.replace("PARA_DEPTH", "PARA_OTHER"), tmp, errors)
+            self.assertIn("missing ['PARA_OTHER']", errors[-1])
+
+    def test_non_software_exception_needs_approval(self):
+        text = "### 11.3 CSR connections\n**Capability contract:** [Disposition](regs.json)\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "regs.json"
+            path.write_text(json.dumps({"capabilities": {"mode": "none", "reason": "No software consumer"}}))
+            errors = []
+            T.check_capabilities(text, "", tmp, errors)
+            self.assertIn("recorded user approval", errors[0])
 
 
 if __name__ == "__main__":

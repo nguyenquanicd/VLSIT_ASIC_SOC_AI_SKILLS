@@ -61,6 +61,7 @@ from datetime import date
 from pathlib import Path
 
 import vlsit_safety_link
+from vlsit_capability_check import contract, uint
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "reference" / "templates" / "VLSIT_ASIC_IP_Design_Specification_Template.md"
@@ -765,6 +766,38 @@ def section_status(body):
     return "filled"
 
 
+def check_capabilities(text, section8, base, errors):
+    body = subsection(text, "11.3")
+    refs = re.findall(r"(?m)^\*\*Capability contract:\*\*\s*\[[^\]\n]+\]\(([^)\n]+\.json)\)\s*$", body)
+    if len(refs) != 1:
+        errors.append("section 11.3 must link one Capability contract JSON (R-093)")
+        return
+    if base is None:
+        return
+    try:
+        path = Path(refs[0])
+        if path.is_absolute():
+            raise ValueError("use a relative JSON link")
+        doc = json.loads((Path(base) / path).read_text(encoding="utf-8-sig"))
+        params = dict(re.findall(r"(?m)^[ \t]*\|\s*`?(PARA_[A-Z0-9_]+)`?\s*\|[^|\n]*\|([^|\n]*)\|", section8))
+        visible, _layout = contract(doc, params)
+        for name, (default, _required, _codes, _bounds) in visible.items():
+            value = params[name].strip().strip("`").replace("_", "")
+            literal = re.fullmatch(r"(?:[0-9]+)?'([bBoOdDhH])([0-9a-fA-F]+)", value)
+            if literal:
+                number = int(literal[2], {"b": 2, "o": 8, "d": 10, "h": 16}[literal[1].lower()])
+            elif re.fullmatch(r"[0-9]+|0[xX][0-9a-fA-F]+", value):
+                number = uint(value, name)
+            else:
+                continue  # Review symbolic or prose defaults against the source specification.
+            if number != default:
+                raise ValueError(f"{name}: section 8 default {number} disagrees with capability default {default}")
+        if doc["capabilities"]["mode"] == "none" and re.search(r"\]\([^)\n]+\.xlsx\)", subsection(text, "11.1"), re.I):
+            raise ValueError("a spec with a CSR workbook cannot declare no software-visible capabilities")
+    except (ValueError, TypeError, OSError, KeyError, AttributeError) as error:
+        errors.append("section 11.3 capability contract: %s (R-093)" % error)
+
+
 def findings_for(text, base=None, naming="default", existing=False):
     errors, lines = [], text.splitlines()
     secs = split_sections(text)
@@ -827,6 +860,8 @@ def findings_for(text, base=None, naming="default", existing=False):
     if 10 in sec:
         dv_top_checks(text, sec, set(defined), errors)
     check_csr_sections(text, base, errors)
+    if 11 in sec or subsection(text, "11.3"):
+        check_capabilities(text, sec.get(8, ""), base, errors)
     check_applications(text, errors)
     check_timing_targets(text, errors)
     errors.extend(vlsit_safety_link.findings(text, base))

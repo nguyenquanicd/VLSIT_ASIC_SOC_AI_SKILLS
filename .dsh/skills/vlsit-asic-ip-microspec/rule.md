@@ -391,6 +391,13 @@ MUST place a 32-bit read-only version register at offset `0x0` when the IP has a
 - Why: a fixed address identifies the IP revision before software trusts another register; a fixed field naming lets every driver read the version the same way; asking prevents a silently stale version; tie cells keep the value a physical cell that an ECO can change.
 - Check: `scripts/vlsit_csr_tool.py validate` reports a missing or wrongly named register, a field name, access type or layout other than `ver_major` [31:16] / `ver_minor` [15:0], a missing `ip_version`, a number outside 0 to 0xFFFF and a reset value that disagrees with `ip_version`; `scripts/vlsit_spec_tool.py check` reports a section 11.3 that does not name `m_vlsit_tie` when a CSR workbook exists; manual - the conversation shows the version question and the answer (or the default).
 
+### R-093 Software-visible build capabilities
+MUST expose software-visible build capabilities in dedicated read-only CSRs, readable even when their feature is disabled. Link the capability contract JSON in 11.3 and classify every overridable parameter in section 8. Map driver-relevant values to CSR fields with a unit, default and legal domain or encoding. Give each unmapped parameter a reason it has no software-visible effect. Keep runtime-controlled and live status fields separate. Preserve VERSION at offset zero and existing driver ABI offsets and encodings.
+
+MUST identify the local CSR or the wrapper/subsystem CSR that exposes capabilities for each IP instance. For a design with no software consumer, record the reason and the user's approval. Keep offsets and bit ranges in the CSR workbook and its source JSON.
+
+- Check: `vlsit_spec_tool.py check` checks the JSON link and parameter inventory using `vlsit_capability_check.py`, which checks RO mappings, encodings/defaults, fixed offsets, bit ranges and collisions. Use the existing CSR validator for workbook compatibility. Review driver-visible scope and offset compatibility against the approved specification.
+
 ### R-068 Document every FSM
 MUST inventory all FSMs in the approved design, including FSMs inside sub-blocks and FSMs enabled by configuration. In section 10.1, give each FSM its own named entry with its purpose, owning block, clock/reset context, and at least one generated draw.io figure. Describe every state in a state table, including its function, outputs or side effects, and hold behavior. Describe each transition in functional terms and state the precise trigger and priority where multiple triggers can coincide. Record an explicit applicability statement when the design has no FSM.
 - Why: every controller and state must be reviewable without reading RTL.

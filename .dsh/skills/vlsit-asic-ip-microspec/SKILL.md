@@ -132,6 +132,10 @@ If the IP has software-visible registers, the register RTL will be built by APB-
 <python> "<skill folder>/scripts/vlsit_csr_tool.py" ports regs.json
 ```
 
+Record software-visible capability registers in the source CSR JSON and workbook (R-093). Classify the section 8 parameters and link the JSON from section 11.3. For wrapper-owned capabilities, link the wrapper CSR JSON with the per-instance capability contract. For an IP with no software consumer, link the approved non-applicability record in the same format. See [the capability contract](reference/vlsit_capability_registers.md).
+
+Run `vlsit_capability_check.py regs.json` before creating or updating the workbook. Keep the CSR-Generator design and generated RTL unchanged. Use its existing `ro` inputs for the capability fields.
+
 Use the module name required by the selected project naming rule (R-026, R-054 to R-056) in the JSON. Ask for the design prefix of register names (question bank 25) and follow R-032 to R-034, R-037 and R-051 for naming and field descriptions: `<prefix>_<function>` registers, fields of at most 20 characters, a one-line register description and a field description with `Usage: `, a hexadecimal `Values:` block, `Unit: ` and `Limits: `; `validate` checks these. Fill sections 11.1, 11.3 and 11.4 from the `ports` output and generator reference; ask the user about `i_protect_en`, `i_slverr_en`, field connections and each applicable generator limit (R-031, R-049 and R-050). Then draw the 11.2 programming/use flowchart in draw.io with `vlsit_flow_diagram.py` and six-column step table under R-043 and R-060 to R-066; then give each sequence its own numbered subsection under 11.2 with scope, limitations and a step table for each applicable sequence (R-076, R-077). If there is no software-visible CSR, explain N/A and document the actual usage interface.
 
 ### 10. Waveform plan, block diagram and waveforms
