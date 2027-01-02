@@ -246,6 +246,15 @@ def check_remainder(text, errors):
             break
 
 
+def check_synthesis_snippets(text, errors):
+    """Check case/wildcard equality in synthesizable pseudocode (R-094)."""
+    trivia = re.compile(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|\\\S+', re.S)
+    for block in re.findall(r"\x60\x60\x60(?:systemverilog|verilog|sv)\b(.*?)\x60\x60\x60", text, re.S | re.I):
+        if re.search(r"===|!==|==\?|!=\?", trivia.sub(" ", block)):
+            errors.append("an RTL code block uses case or wildcard equality (ARI-06, rule R-094)")
+            break
+
+
 def check_port_names(sec6, errors):
     """R-026 with the default naming rule: direction prefix, i_clk_<domain>, i_rst_n_<domain>, at most 30
     characters, lowercase snake_case, NAM-08 abbreviations. Names fixed by a protocol (NAM-02) are exempt
@@ -844,6 +853,7 @@ def findings_for(text, base=None, naming="default", existing=False):
         errors.append("%s is used but not defined in section 3" % req)
     check_signal_table(sec.get(6, ""), errors)
     check_remainder(text, errors)
+    check_synthesis_snippets(text, errors)
     if naming == "default":
         check_port_names(sec.get(6, ""), errors)
     if not re.search(r"naming rule", sec.get(2, ""), re.I):

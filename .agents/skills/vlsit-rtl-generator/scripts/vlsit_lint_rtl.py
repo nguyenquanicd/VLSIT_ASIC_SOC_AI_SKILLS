@@ -59,6 +59,7 @@ TOOLS = [("verilator", ["verilator_bin" + EXE, "verilator" + EXE], True), ("slan
 
 
 # Warning texts of the supported tools that report an inferred latch (verilator LATCH, slang inferred-latch).
+BOUNDS_FINDING = re.compile(r"(?<!\w)(?:-W)?(?:index-oob|range-oob|SELRANGE)\b|(?:select|index|range).*out of (?:range|bounds)", re.I)
 LATCH_FINDING = re.compile(r"%Warning-LATCH\b|-Winferred-latch\b|latch inferred|inferred latch", re.I)
 
 
@@ -279,7 +280,7 @@ def action_lint(args):
         print("ERROR: filelist not found: %s" % flist)
         return 2
     files = read_filelist(flist)
-    defines = read_defines(flist)
+    defines = [*read_defines(flist), *args.define]
     cwd = flist.resolve().parent
     missing = [f for f in files if not (cwd / f).is_file()]
     if missing:
@@ -298,10 +299,16 @@ def action_lint(args):
         print("RESULT: NO LINT TOOL (lint not run)")
         return 3
     name, exe, lint = chosen
+    if args.param and name not in ("verilator", "slang"):
+        print("ERROR: parameter overrides require a Verilator or slang lint run")
+        return 2
+    if any(not re.fullmatch(r"[A-Za-z_]\w*=\S+", param) for param in args.param):
+        print("ERROR: parameter overrides must use NAME=VALUE")
+        return 2
     if name == "verilator":
-        command = [exe, "--lint-only", "-Wall", "--top-module", args.top] + ["+define+" + d for d in defines] + files
+        command = [exe, "--lint-only", "-Wall", "--top-module", args.top] + ["+define+" + d for d in defines] + ["-G" + p for p in args.param] + files
     elif name == "slang":
-        command = [exe, "--top", args.top, "-Wextra"] + [x for d in defines for x in ("-D", d)] + files
+        command = [exe, "--top", args.top, "-Wextra"] + [x for d in defines for x in ("-D", d)] + [x for p in args.param for x in ("-G", p)] + files
     elif name == "yosys":
         reads = "; ".join("read_verilog -sv %s %s" % (" ".join("-D" + d for d in defines), f) for f in files)
         command = [exe, "-q", "-p", "%s; hierarchy -check -top %s" % (reads, args.top)]
@@ -330,6 +337,9 @@ def action_lint(args):
     if latch:
         warnings = [w for w in warnings if w not in latch]
         errors = errors + ["LATCH (COM-07) " + w for w in latch]
+    bounds = [w for w in warnings if BOUNDS_FINDING.search(w)]
+    warnings = [w for w in warnings if w not in bounds]
+    errors.extend("BOUNDS (COM-12/P35) " + w for w in bounds)
     # Verilator exits with 1 for warnings too, so a non-zero code alone is an error only when nothing explains it.
     if run.returncode != 0 and not errors and not (name == "verilator" and warnings):
         errors = ["exit code %d" % run.returncode] + (lines[:3] if name in ("yosys", "iverilog") else [])
@@ -359,6 +369,8 @@ def main(argv=None):
     l.add_argument("filelist")
     l.add_argument("--top", required=True)
     l.add_argument("--tool", default="auto", choices=["auto", "verilator", "slang", "yosys", "iverilog"])
+    l.add_argument("--param", action="append", default=[], metavar="NAME=VALUE", help="override a top parameter")
+    l.add_argument("--define", action="append", default=[], metavar="NAME[=VALUE]", help="enable a synthesis variant for this run")
     l.add_argument("--log", help="log file (default: lint_<tool>.log next to the filelist, numbered if it exists)")
     l.add_argument("--limit", type=int, default=25)
     l.add_argument("--timeout", type=int, default=300)

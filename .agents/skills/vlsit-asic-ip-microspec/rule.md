@@ -391,6 +391,10 @@ MUST place a 32-bit read-only version register at offset `0x0` when the IP has a
 - Why: a fixed address identifies the IP revision before software trusts another register; a fixed field naming lets every driver read the version the same way; asking prevents a silently stale version; tie cells keep the value a physical cell that an ECO can change.
 - Check: `scripts/vlsit_csr_tool.py validate` reports a missing or wrongly named register, a field name, access type or layout other than `ver_major` [31:16] / `ver_minor` [15:0], a missing `ip_version`, a number outside 0 to 0xFFFF and a reset value that disagrees with `ip_version`; `scripts/vlsit_spec_tool.py check` reports a section 11.3 that does not name `m_vlsit_tie` when a CSR workbook exists; manual - the conversation shows the version question and the answer (or the default).
 
+### R-094 Synthesizable behavior and access bounds
+
+For every parameter option and branch, define output defaults and completeness, and specify each vector/array dimension, legal index domain, slice width and out-of-range request behavior. Document the valid window or capacity and the read value and write side effects outside it. Avoid ARI-06 operators in RTL/pseudo-RTL snippets and provide verification requirements for both boundaries and the first value outside each bound.
+
 ### R-093 Software-visible build capabilities
 MUST expose software-visible build capabilities in dedicated read-only CSRs, readable even when their feature is disabled. Link the capability contract JSON in 11.3 and classify every overridable parameter in section 8. Map driver-relevant values to CSR fields with a unit, default and legal domain or encoding. Give each unmapped parameter a reason it has no software-visible effect. Keep runtime-controlled and live status fields separate. Preserve VERSION at offset zero and existing driver ABI offsets and encodings.
 

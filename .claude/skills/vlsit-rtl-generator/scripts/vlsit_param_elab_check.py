@@ -20,14 +20,14 @@ configuration and reports:
 
 Usage:
   vlsit_param_elab_check.py <filelist.f> --top M [--out DIR] [--define NAME[=V]]... [--file F]...
-                            [--param NAME]... [--configs default,all_off,all_on,flip:NAME,...]
+                            [--matrix approved-configurations.json | --configs default,all_off,all_on,flip:NAME,...]
 Run it from the folder that the filelist paths are relative to.
 
 Configurations: default, all_off, all_on and flip:<PARA> for every binary enable of the top module (a parameter
 whose default is 0 or 1 and whose name ends in _EN or _ENABLE, plus the names given with --param). The default set
 is all of them. Add --define VLSIT_SYNTHESIS and the cell models with --file when the RTL has a synthesis branch.
 
-Exit codes: 0 no finding, 1 findings, 2 bad input or elaboration error, 3 yosys or the slang plugin not found.
+Use a JSON matrix for sign-off. Each row lists the entire legal elaboration case:\n{"configurations":[{"id":"default","parameters":{},"defines":[]},\n {"id":"wide_synth","parameters":{"PARA_WIDTH":32},"defines":["VLSIT_SYNTHESIS"]}]}\nThe script checks for latch cells before optimization and bounds diagnostics for each row.\nThe approved parameter and branch inventory must be reconciled against the rows.\n\nExit codes: 0 no finding, 1 findings, 2 bad input or elaboration error, 3 yosys or the slang plugin not found.
 Standard library only.
 
 Example:
@@ -39,6 +39,7 @@ import json
 import os
 import re
 import shutil
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -106,27 +107,59 @@ def config_params(cfg, enables):
     raise SystemExit("unknown configuration %s" % cfg)
 
 
+def reviewed_configurations(path):
+    """Read explicit legal parameter and synthesis define combinations."""
+    rows = json.loads(Path(path).read_text(encoding="utf-8"))["configurations"]
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("configurations must be a nonempty list")
+    seen = set()
+    configurations = []
+    for row in rows:
+        tag, params, defines = row["id"], row.get("parameters", {}), row.get("defines", [])
+        if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_-]*", tag) or tag.casefold() in seen:
+            raise ValueError("configuration IDs must be unique and contain only letters, digits, _ or -")
+        if not isinstance(params, dict) or not all(
+                re.fullmatch(r"[A-Za-z_]\w*", key) and (type(value) is int or (
+                    isinstance(value, str) and re.fullmatch(r"[+-]?(?:\d[\d_]*|\d+'[sS]?[bBoOdDhH][0-9a-fA-F_]+)|[A-Za-z_]\w*(?:::\w+)*", value)))
+                for key, value in params.items()):
+            raise ValueError("%s: parameters must map identifiers to integer literals or enum names" % tag)
+        if not isinstance(defines, list) or not all(
+                isinstance(d, str) and re.fullmatch(r"[A-Za-z_]\w*(?:=[A-Za-z0-9_+-]+)?", d) for d in defines):
+            raise ValueError("%s: defines must be a list of NAME or NAME=VALUE" % tag)
+        seen.add(tag.casefold())
+        configurations.append((tag, params, defines))
+    if not any(tag == "default" and not params for tag, params, _ in configurations):
+        raise ValueError("include id default without parameter overrides")
+    return configurations
+
+
 def fwd(p):
     return str(p).replace("\\", "/")
 
 
-def elaborate(yosys, cfg, params, args, extra_files, out):
-    tag = re.sub(r"[^\w]", "_", cfg)
+def elaborate(yosys, cfg, params, defines, args, extra_files, out):
+    tag = re.sub(r"[^\w-]", "_", cfg)
     js = out / ("%s.json" % tag)
-    gopts = " ".join("-G %s=%d" % (k, v) for k, v in params.items())
-    dopts = " ".join("-D %s" % d for d in args.define)
+    gopts = " ".join("-G %s=%s" % (k, v) for k, v in params.items())
+    dopts = " ".join("-D %s" % d for d in [*args.define, *defines])
     files = " ".join(fwd(f) for f in extra_files)
-    script = "read_slang %s %s -F %s --top %s %s; proc; opt_expr; opt_clean; write_json %s" % (
+    script = "read_slang %s %s -F %s --top %s %s; proc; select -assert-none t:$*latch*; opt_expr; opt_clean; write_json %s" % (
         dopts, files, fwd(args.filelist), args.top, gopts, fwd(js))
     log = out / ("%s.log" % tag)
     env = dict(os.environ)
     ybin = Path(yosys).resolve().parent
     env["PATH"] = os.pathsep.join([str(ybin), str(ybin.parent / "lib"), env.get("PATH", "")])
     with open(log, "w", encoding="utf-8") as fh:
-        rc = subprocess.run([yosys, "-q", "-m", "slang", "-p", script], stdout=fh, stderr=subprocess.STDOUT,
-                            env=env).returncode
+        command = [yosys, "-q", "-m", "slang", "-p", script]
+        fh.write("$ " + shlex.join(command) + "\n")
+        fh.flush()
+        rc = subprocess.run(command, stdout=fh, stderr=subprocess.STDOUT, env=env).returncode
+    text = log.read_text(encoding="utf-8", errors="replace").partition("\n")[2]
+    if re.search(r"(?<!\w)(?:-W)?(?:index-oob|range-oob|SELRANGE)\b|(?:index|selection|range).*out of (?:range|bounds)", text, re.I):
+        return None, "COM-12/P35 out-of-range access, see %s" % log
+    if re.search(r"(?im)^ERROR:.*(?:latch inferred|inferred latch|selection is not empty: t:\$\*latch\*)", text):
+        return None, "COM-07 inferred latch, see %s" % log
     if rc != 0 or not js.is_file():
-        text = log.read_text(encoding="utf-8", errors="replace")
         if "slang" in text and ("not found" in text or "Can't load" in text or "No such" in text):
             return None, "slang plugin not found"
         return None, "yosys exit %d, see %s" % (rc, log)
@@ -168,14 +201,16 @@ def analyse(data):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], epilog=__doc__.split("Use a JSON matrix", 1)[1], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("filelist")
     ap.add_argument("--top", required=True)
     ap.add_argument("--out", default="")
     ap.add_argument("--define", action="append", default=[])
     ap.add_argument("--file", action="append", default=[], help="extra source file or glob (cell models)")
     ap.add_argument("--param", action="append", default=[], help="extra binary parameter to vary")
-    ap.add_argument("--configs", default="")
+    options = ap.add_mutually_exclusive_group()
+    options.add_argument("--configs", default="")
+    options.add_argument("--matrix", type=Path, help="approved JSON with explicit legal parameter/define configurations")
     args = ap.parse_args(argv)
     if not Path(args.filelist).is_file():
         print("ERROR: filelist %s not found" % args.filelist)
@@ -193,12 +228,19 @@ def main(argv=None):
         return 2
     cfgs = args.configs.split(",") if args.configs else \
         ["default", "all_off", "all_on"] + ["flip:%s" % k for k in sorted(enables)]
+    try:
+        configurations = reviewed_configurations(args.matrix) if args.matrix else [(cfg, config_params(cfg, enables), []) for cfg in cfgs]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        print("ERROR: invalid configuration matrix: %s" % exc)
+        return 2
     out = Path(args.out) if args.out else Path(tempfile.mkdtemp(prefix="vlsit_param_elab_"))
     out.mkdir(parents=True, exist_ok=True)
     print("binary enables of %s: %s" % (args.top, ", ".join("%s=%d" % kv for kv in sorted(enables.items())) or "none"))
+    if not args.matrix:
+        print("Coverage scope: binary enable samples only. Use --matrix for the reviewed legal options and branches.")
     total, errors = 0, 0
-    for cfg in cfgs:
-        found, err = elaborate(yosys, cfg, config_params(cfg, enables), args, extra_files, out)
+    for cfg, params, defines in configurations:
+        found, err = elaborate(yosys, cfg, params, defines, args, extra_files, out)
         if err == "slang plugin not found":
             print("NOT RUN: the yosys slang plugin is not available (yosys -m slang); install the OSS CAD Suite")
             return 3
@@ -210,7 +252,7 @@ def main(argv=None):
         for f in sorted(found):
             print("  %-40s %-44s %d/%d bits %s %s" % (f[0][:40], f[1], f[2], f[3], f[5], f[4]))
         total += len(found)
-    print("RESULT: %d findings in %d configurations, %d errors" % (total, len(cfgs), errors))
+    print("RESULT: %d findings in %d configurations, %d errors" % (total, len(configurations), errors))
     return 2 if errors else (1 if total else 0)
 
 

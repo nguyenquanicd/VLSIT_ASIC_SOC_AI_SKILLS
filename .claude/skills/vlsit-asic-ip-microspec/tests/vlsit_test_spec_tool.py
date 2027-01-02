@@ -17,6 +17,15 @@ import vlsit_spec_tool as T  # noqa: E402
 
 
 class ContentChecks(unittest.TestCase):
+    def test_synthesizable_snippet_rejects_case_equality(self):
+        for operator in ("===", "!==", "==?", "!=?"):
+            errors = []
+            T.check_synthesis_snippets(f"```sv\nassign o_y = a {operator} b;\n```", errors)
+            self.assertIn("ARI-06", errors[0])
+        errors = []
+        T.check_synthesis_snippets("```sv\n// !==\n/* ==? */ assign o_y = a == b;\n```", errors)
+        self.assertEqual(errors, [])
+
     def test_english_flags_vietnamese(self):
         e = []
         T.check_english("a line\nXin chào, đây là tiếng Việt\n```\nkhông tính trong code\n```\n", e)

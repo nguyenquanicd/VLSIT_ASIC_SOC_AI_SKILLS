@@ -134,15 +134,17 @@ After every answered question that chooses how a function or feature is implemen
 
 Fix every lint error and run lint again (R-014); a latch finding is a lint error (COM-07), so give every always_comb signal a default at the top of the process. When the script exits with 3 there is no lint tool: continue, mark lint as not run, give the designer the install options it printed, and install nothing unasked (R-015). Read [reference/vlsit_lint_and_install.md](reference/vlsit_lint_and_install.md) to judge the warnings.
 
-Then elaborate every parameter configuration (R-101); lint and simulation see only the default build, and Design Compiler stops on a register that a configuration never loads (ELAB-395):
+Apply ARI-06, COM-07 and COM-12/P35 even with a custom project rule file. Reject `===`, `!==`, `==?` and `!=?` in synthesizable code. Use sized binary comparison or an explicit mask. Inspect every read and write for the full vector or array bounds, including each dimension and each indexed slice. Require a guard or a proven bound for runtime indexes. Elaborate and lint the approved configuration matrix with every legal option and synthesis branch represented. Treat latch and confirmed out-of-range findings as errors, with no waiver. Keep per-configuration evidence.
+
+Elaborate the default, all legal parameter options and synthesis branches (R-101). Use the approved configuration matrix, not the binary sampling shortcut, for sign-off of parameterized RTL:
 
 ```powershell
-<python> "<skill folder>/scripts/vlsit_param_elab_check.py" "<output folder>/filelist.f" --top <top module> --out "<output folder>/param_elab"
+<python> "<skill folder>/scripts/vlsit_param_elab_check.py" "<output folder>/filelist.f" --top <top module> --matrix "<approved configurations.json>" --out "<output folder>/param_elab"
 ```
 
 For R-110, use the approved section 11.3 capability contract. Drive RO capability CSR inputs from the effective parameters of the instance. Run bus readback and write probes in the default build and legal overrides, then require `vlsit_capability_check.py "<CSR JSON>" --results "<measured capability results JSON>"` to pass before delivery. Keep the simulator build/run commands, logs and actual parameter overrides with the results. Use the wrapper's bus for wrapper-owned capabilities. See [the capability contract and evidence format](reference/vlsit_capability_registers.md).
 
-Add `--define VLSIT_SYNTHESIS --file "<cells>\VLSIT_CELL_*.sv"` when the RTL has a synthesis branch with library cells, and `--param NAME` for a binary parameter whose name does not end in `_EN`. Correct every finding with the forms of R-100 and run it again until `RESULT: 0 findings`. Exit code 3 means yosys with the slang plugin is missing: say so in the report as for lint (R-015).
+Use the matrix format described by `vlsit_param_elab_check.py --help`. Put branch-specific defines in the rows. Supply `--file "<cells>\VLSIT_CELL_*.sv"` when library models are needed. Run lint for every row using its `--param NAME=VALUE` and `--define NAME[=VALUE]` options and a separate log. For each row review lint and elaboration findings and show that no latch cell survives before optimization. Static selection checks do not prove dynamic bounds. Record the range proof or guard and boundary checks for every unresolved dynamic access. Correct every finding with the forms of R-100 and run it again until `RESULT: 0 findings`. Exit code 3 means yosys with the slang plugin is missing: say so in the report as for lint (R-015).
 
 Then measure the combinational depth for each clock domain of section 13.1 (R-104):
 
@@ -214,7 +216,7 @@ Run each script as `<python> "<skill folder>/scripts/<script>.py" <action>` (use
 | `scripts/vlsit_rtl_check.py` (`check`, `coverage`) | Steps 5, 7: check the mechanical rules; list what stays manual |
 | `scripts/vlsit_csr_generate.py` (`locate`, `generate`, `verify`, `ports`) | Step 5b: run APB-CSR-Generator on the CSR workbook, adapt its synchronizer, write the manifest, check the files are unedited |
 | `scripts/vlsit_lint_rtl.py` (`tools`, `filelist`, `lint`) | Step 6: find lint tools, write `filelist.f`, run lint |
-| `scripts/vlsit_param_elab_check.py` | Step 6: elaborate the default, all-off, all-on and each inverted binary enable configuration with yosys-slang and report never-loaded registers (R-101) |
+| `scripts/vlsit_param_elab_check.py` | Step 6: elaborate reviewed parameter and define configurations with yosys-slang and report latch, bounds and never-loaded register findings (R-101) |
 | `scripts/vlsit_logic_depth.py` (`measure`, `parse`) | Step 6: synthesize to generic gates with yosys, measure the deepest combinational path and compare it with the section 13.1 target (R-104) |
 | `scripts/vlsit_sim_evidence.py` (`plan`, `check`, `cdc`) | Step 8b: list the waveform plan, check the waveform evidence folder and the logs of both simulation branches of a crossing |
 | `scripts/vlsit_dv_spec_check.py` | Step 8b: `--issue design` before the first run, `--issue as-built` after it; checks the structure and completeness of the testbench's `dv_spec.md` (R-105) |

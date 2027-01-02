@@ -72,6 +72,8 @@ It fingerprints the RTL and creates `phase_NN/`. For a later phase it closes the
 
 ### 5. Run lint
 
+Apply ARI-06, COM-07 and COM-12/P35 even with a custom project rule file. Reject `===`, `!==`, `==?` and `!=?` in synthesizable code. Use sized binary comparison or an explicit mask. Inspect every read and write for the full vector or array bounds, including each dimension and each indexed slice. Require a guard or a proven bound for runtime indexes. Elaborate and lint the approved configuration matrix with every legal option and synthesis branch represented. Treat latch and confirmed out-of-range findings as errors, with no waiver. Keep per-configuration evidence.
+
 - **Full command from the user** - run it exactly as given (R-007):
   `vlsit_lint_run.py run --phase-dir <out>/phase_NN --cmd "<command>" --cwd <run folder> --source verbatim`
 - **Only the tool** - `vlsit_lint_run.py find-tool --tool <t>` (or `--exe <path>`), then `build-cmd --tool <t> --top <top> --filelist <f> --phase-dir <out>/phase_NN`. Show the command and any `run_lint.tcl` to the user and run it with `--cmd-file <out>/phase_NN/command.txt --source built` only after approval (R-008).

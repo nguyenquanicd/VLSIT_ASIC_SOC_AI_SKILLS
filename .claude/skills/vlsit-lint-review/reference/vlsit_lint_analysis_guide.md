@@ -24,7 +24,7 @@ Guidance only; the mandatory requirements are in [rule.md](../rule.md) (R-016 to
 | Verdict | Meaning | Typical options |
 |---|---|---|
 | `real-bug` | The code does not do what the design needs (truncation that loses data, a multiple driver, an undriven output, a combinational loop) | fix RTL; there is no safe waiver |
-| `mismatch-risk` | Simulation and synthesis can disagree (incomplete sensitivity, latch inference, blocking assignment in sequential logic, `casex`, X assignment that synthesis optimizes, missing default) | fix RTL; waive only with an equivalence or gate-level argument |
+| `mismatch-risk` | Simulation and synthesis can disagree (incomplete sensitivity, latch inference, blocking assignment in sequential logic, `casex`, X assignment that synthesis optimizes, missing default) | Fix RTL. COM-07 latch and confirmed COM-12/P35 bounds violations cannot be waived. Other findings require an equivalence or gate-level argument for any waiver. |
 | `intent-ok` | The structure is intended and safe (an unused bit of a standard bus, a deliberate constant tie-off, a documented width extension) | waive with reason and condition; or make the intent explicit in RTL |
 | `style` | Coding or naming convention only (a VLSIT RTL rule, a STARC naming rule); no functional effect | fix RTL when convenient; waive or tune the ruleset if the project does not enforce it |
 | `setup-or-false-positive` | Caused by the lint setup, not the code (a missing define, a wrong top, a black box, a rule that does not apply to this design style) | fix the setup or the ruleset; rerun |

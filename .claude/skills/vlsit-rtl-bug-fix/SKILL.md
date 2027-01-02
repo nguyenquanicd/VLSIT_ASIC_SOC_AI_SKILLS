@@ -15,6 +15,8 @@ If instructions differ, follow them in this order: [rule.md](rule.md) first, the
 Terms used here: finite-state machine (FSM), SystemVerilog Assertion (SVA), device under test (DUT). The [guide](reference/vlsit_bugfix_guide.md) has the glossary.
 
 <!-- VLSIT_CHECKLIST_START -->
+Apply ARI-06, COM-07 and COM-12/P35 even with a custom project rule file. Reject `===`, `!==`, `==?` and `!=?` in synthesizable code. Use sized binary comparison or an explicit mask. Inspect every read and write for the full vector or array bounds, including each dimension and each indexed slice. Require a guard or a proven bound for runtime indexes. Elaborate and lint the approved configuration matrix with every legal option and synthesis branch represented. Treat latch and confirmed out-of-range findings as errors, with no waiver. Keep per-configuration evidence.
+
 ## Progress checklist
 
 Copy this list into your working notes and tick each step as it is done; it mirrors the workflow below and adds nothing to it.

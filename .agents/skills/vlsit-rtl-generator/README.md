@@ -32,6 +32,8 @@ Tạo RTL SystemVerilog tổng hợp được từ specification theo mẫu ASIC
 
 **EN / VI:** ARI-05 forbids `%` and `%=` in synthesizable RTL. Choose the smallest equivalent combinational logic for the specified bounds. / Cấm `%` và `%=` trong RTL tổng hợp. Chọn mạch tổ hợp tương đương nhỏ nhất theo miền giá trị đã đặc tả.
 
+ARI-06 rejects case/wildcard equality in synthesizable RTL. COM-07 and COM-12 require latch and bounds checks for the reviewed parameter/define matrix. / ARI-06 cấm toán tử so sánh case/wildcard trong RTL tổng hợp. COM-07 và COM-12 yêu cầu kiểm tra latch và giới hạn theo ma trận cấu hình.
+
 **EN / VI:** COM-13 (P37, skill rule R-107) forbids assigning one signal from several independent statements of a process, such as `if (a) x <= 0; if (b) x <= 1;`: all assignments of a signal sit in one `if` / `else if` chain or one `case` / `casez` with the priority written explicitly; `vlsit_rtl_check.py` reports it. / COM-13 (P37, rule R-107 của skill) cấm gán một tín hiệu trong nhiều phát biểu độc lập của một process, ví dụ `if (a) x <= 0; if (b) x <= 1;`: mọi phép gán của một tín hiệu nằm trong một chuỗi `if` / `else if` hoặc một `case` / `casez` với độ ưu tiên viết rõ; `vlsit_rtl_check.py` báo vi phạm này.
 
 **EN / VI:** HIE-02 (R-109) limits every IP top to interface, parameters, declarations, static wiring and named child instances. The RTL checker reports functional logic as ERROR even with `--existing-rtl`. / HIE-02 báo lỗi logic chức năng tại IP top, kể cả với `--existing-rtl`.

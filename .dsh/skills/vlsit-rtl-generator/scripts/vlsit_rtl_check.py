@@ -82,14 +82,15 @@ COVERAGE = OrderedDict([
     ("R-019", ("script", "no if / else-if chain with three or more conditions: use case or casez")),
     ("COM-05", ("lint", "no combinational loops (P23)")),
     ("COM-06", ("script", "functions are automatic and read only their arguments, locals and parameters (P34); P9 side effects stay manual")),
-    ("COM-12", ("script", "variable index in range: literal widths are checked (WARN), parameterized widths stay manual (P35)")),
+    ("COM-12", ("script", "literal vector/array bounds checked, dynamic and parameterized access requires evidence (P35)")),
     ("P34", ("script", "no function reading a module signal by name, no task")),
-    ("P35", ("script", "unguarded out-of-range variable index; literal widths only, see COM-12")),
+    ("P35", ("script", "out-of-range index or full slice, see COM-12")),
     ("P38", ("script", "no bit-select or part-select directly on a function call result")),
     ("P36", ("script", "no `default_nettype directive; same check as R-038")),
     ("R-102", ("script", "RTL reads the same in simulation, synthesis and equivalence checking: P34 and COM-12 by script; an equivalence-tool read log is reviewed by hand")),
     ("ARI-01", ("lint", "explicit operand sizes (width warnings)")),
     ("ARI-04", ("script", "for loop index is an int declared in the for header")),
+    ("ARI-06", ("script", "no case or wildcard equality in synthesizable RTL")),
     ("ARI-05", ("script", "no remainder operator in synthesizable RTL")),
     ("SEQ-01", ("script", "always_ff, nonblocking, one clock per process")),
     ("SEQ-02", ("manual", "next-state in always_comb, registered in always_ff")),
@@ -1057,7 +1058,7 @@ def check_port_layout(raw, code, name, f):
 
 GENERATED_MARK = "APB-CSR-Generator"
 GENERATED_REASON = ("generated CSR file of an APB-CSR-Generator older than 2.0 (rule R-077): its style does not follow the RTL rule file, so the rule "
-                    "check is skipped; generate it again with version 2.0 or later instead of editing it, the lint of rule R-014 still applies")
+                    "style check is skipped; generate it again with version 2.0 or later instead of editing it, the lint of rule R-014 still applies")
 
 
 def is_generated(path):
@@ -1116,38 +1117,116 @@ def check_function_purity(code, name, f):
                   "function '%s' reads module signal '%s' by name: pass it as an input argument (COM-06, P34, R-102)" % (fname, sig))
 
 
-def literal_len(rng):
-    m = re.fullmatch(r"\s*(\d+)\s*(?:-\s*1\s*)?:\s*0\s*", rng)
-    if not m:
+def index_number(text):
+    """Read a literal integer index without evaluating source expressions."""
+    value = text.strip().replace("_", "")
+    if re.fullmatch(r"[+-]?\d+", value):
+        return int(value)
+    match = re.fullmatch(r"([+-]?)(\d+)'([sS]?)([bBoOdDhH])([0-9a-fA-F]+)", value)
+    if not match:
         return None
-    hi = int(m.group(1))
-    return hi if re.search(r"-\s*1", rng) else hi + 1
+    sign, width, signed, base, digits = match.groups()
+    try:
+        bits = int(width)
+        number = int(digits, {"b": 2, "o": 8, "d": 10, "h": 16}[base.lower()])
+    except ValueError:
+        return None
+    if not 1 <= bits <= 4096:
+        return None
+    number &= (1 << bits) - 1
+    if signed and number & (1 << (bits - 1)):
+        number -= 1 << bits
+    return -number if sign == "-" else number
+
+
+def dimension_bounds(text, unpacked):
+    items = text.split(":")
+    values = [index_number(item) for item in items]
+    if any(value is None for value in values):
+        return None
+    if len(values) == 2:
+        return min(values), max(values)
+    if unpacked and len(values) == 1 and values[0] > 0:
+        return 0, values[0] - 1
+    return None
+
+
+def selected_bounds(text):
+    """Return literal endpoints and, for an indexed slice, its width."""
+    indexed = re.fullmatch(r"(.*?)([+-]):(.*)", text)
+    if indexed:
+        base, width = index_number(indexed[1]), index_number(indexed[3])
+        if base is None or width is None or width < 1:
+            return None, width
+        end = base + (width - 1) * (1 if indexed[2] == "+" else -1)
+        return (min(base, end), max(base, end)), width
+    values = [index_number(item) for item in text.split(":")]
+    if len(values) <= 2 and all(value is not None for value in values):
+        return (min(values), max(values)), None
+    return None, None
 
 
 def check_index_range(code, name, f):
-    """COM-12 / P35 (literal widths only): a variable index whose range exceeds the vector length needs a guard."""
+    """Check explicit declaration dimensions and flag dynamic ranges that need evidence."""
     f.mark("COM-12", "P35")
-    widths = {}
-    for d in re.finditer(r"\b(?:logic|wire)\s*\[([^\]]+)\]\s*([A-Za-z_]\w*)\s*(\[([^\]]+)\])?", code):
-        # An unpacked dimension decides the index range of name[idx]; skip it when it is not literal.
-        n = literal_len(d.group(4)) if d.group(3) else literal_len(d.group(1))
-        if n is not None:
-            widths[d.group(2)] = n
-    for d in re.finditer(r"\b(?:logic|wire)\s+([A-Za-z_]\w*)\s*[;,=)]", code):
-        widths.setdefault(d.group(1), 1)
-    for u in re.finditer(r"\b([A-Za-z_]\w*)\s*\[\s*(?:(\d+)'\(\s*([A-Za-z_]\w*)\s*\)|([A-Za-z_]\w*))\s*\]", code):
-        vec, cast_w, cast_id, ident = u.group(1), u.group(2), u.group(3), u.group(4)
-        if vec not in widths or widths[vec] < 2:
+    dimension = r"\[\s*([^\[\]]+)\s*\]"
+    dimensions = r"(?:\s*\[[^\[\]]+\])*"
+    declarations = {}
+    spans = []
+    decl = re.compile(r"\b(?:logic|wire|reg|bit)\b\s*(?:packed\s+)?(?:(signed|unsigned)\s+)?"
+                      r"(" + dimensions + r")\s*([A-Za-z_]\w*)(" + dimensions + r")")
+    for match in decl.finditer(code):
+        signed, packed, signal, unpacked = match.groups()
+        ranges = tuple(dimension_bounds(d, True) for d in re.findall(dimension, unpacked))
+        ranges += tuple(dimension_bounds(d, False) for d in re.findall(dimension, packed))
+        info = (ranges, signed == "signed")
+        # Do not guess when a simple name has different declarations in different scopes.
+        declarations[signal] = info if declarations.get(signal, info) == info else None
+        spans.append((match.start(), match.end()))
+    masked = list(code)
+    for start, end in spans:
+        masked[start:end] = [ch if ch == "\n" else " " for ch in code[start:end]]
+    selects = "".join(masked)
+    for match in re.finditer(r"\b([A-Za-z_]\w*)\s*((?:\s*\[[^\[\]]+\])+)", selects):
+        signal = match[1]
+        declared = declarations.get(signal)
+        if not declared:
             continue
-        idx_bits = int(cast_w) if cast_w else widths.get(ident)
-        if not idx_bits or idx_bits > 16:
-            continue
-        if (1 << idx_bits) > widths[vec]:
-            pre = code[max(0, u.start() - 120):u.start()]
-            if re.search(r"<\s*\d+\s*\)\s*\?\s*$", pre):
+        for dim, (expr, limits) in enumerate(zip(re.findall(dimension, match[2]), declared[0]), 1):
+            if limits is None:
                 continue
-            f.add("WARN", "COM-12", name, line_of(code, u.start()),
-                  "index of '%s' (%d bits) can exceed its %d entries: guard it or size the vector to the full index range (COM-12, P35)" % (vec, idx_bits, widths[vec]))
+            lower, upper = limits
+            bounds, width = selected_bounds(expr)
+            if (width is not None and not 1 <= width <= upper - lower + 1) or (
+                    bounds is not None and (bounds[0] < lower or bounds[1] > upper)):
+                f.add("ERROR", "COM-12", name, line_of(code, match.start()),
+                      "out-of-range select %s[%s] on dimension %d [%d:%d] (P35)" %
+                      (signal, expr.strip(), dim, lower, upper))
+                continue
+            if bounds is not None:
+                continue
+            idx = expr.strip()
+            if not re.fullmatch(r"[A-Za-z_]\w*", idx):
+                f.add("WARN", "COM-12", name, line_of(code, match.start()),
+                      "prove endpoints of computed select %s[%s] on dimension %d [%d:%d] (P35)" %
+                      (signal, idx, dim, lower, upper))
+                continue
+            info = declarations.get(idx)
+            if not info or len(info[0]) > 1 or (info[0] and info[0][0] is None):
+                continue
+            bits = 1 if not info[0] else info[0][0][1] - info[0][0][0] + 1
+            signed = info[1]
+            low = -(1 << (bits - 1)) if signed and bits <= 64 else 0
+            high = (1 << (bits - 1 if signed else bits)) - 1 if bits <= 64 else None
+            if high is not None and lower <= low and high <= upper:
+                continue
+            pre = code[max(0, match.start() - 120):match.start()]
+            guard = re.search(r"\b" + re.escape(idx) + r"\s*<\s*(\d+)\s*\)\s*\?\s*$", pre)
+            if guard and not info[1] and lower == 0 and int(guard[1]) <= upper + 1:
+                continue
+            f.add("WARN", "COM-12", name, line_of(code, match.start()),
+                  "prove or guard dynamic select %s[%s] on dimension %d [%d:%d] (P35)" %
+                  (signal, idx, dim, lower, upper))
 
 
 # R-103: module name -> version register inputs it declares, collected from every file of the run
@@ -1207,20 +1286,28 @@ def check_function_result_select(code, name, f):
 def check_file(path, f):
     raw = Path(path).read_text(encoding="utf-8-sig")
     name = Path(path).name
-    if is_generated(path):
-        f.mark("R-077")
-        f.add("WARN", "R-077", name, 1, GENERATED_REASON)
-        return
+    generated = is_generated(path)
     raw, sim_regions = mask_sim_branches(raw, f, name)
     f.mark("R-027")
     for first, last in sim_regions:
         f.add("WARN", "R-027", name, first, "lines %d-%d: %s" % (first, last, SIM_REASON))
     code, comments = strip_code(raw)
     raw_lines = raw.split("\n")
+    # Operators inside SystemVerilog escaped identifiers belong to the name.
+    arithmetic_code = re.sub(r"\\[^\s]+", lambda m: " " * len(m.group()), code)
+    f.mark("ARI-06")
+    for m in re.finditer(r"===|!==|==\?|!=\?", arithmetic_code):
+        f.add("ERROR", "ARI-06", name, line_of(code, m.start()),
+              "case or wildcard comparison %s in synthesizable RTL" % m.group())
+    check_index_range(code, name, f)
+    if generated:
+        f.mark("R-077", "P7")
+        f.add("WARN", "R-077", name, 1, GENERATED_REASON)
+        for match in re.finditer(r"\balways_latch\b", code):
+            f.add("ERROR", "P7", name, line_of(code, match.start()), "always_latch / latch")
+        return
     check_function_result_select(code, name, f)
     f.mark("ARI-05")
-    # A percent inside a SystemVerilog escaped identifier is part of its name.
-    arithmetic_code = re.sub(r"\\[^\s]+", lambda m: " " * len(m.group()), code)
     for m in re.finditer(r"%=?", arithmetic_code):
         f.add("ERROR", "ARI-05", name, line_of(code, m.start()),
               "remainder operator in synthesizable RTL; use a bounded equivalent implementation")
@@ -1521,7 +1608,6 @@ def check_file(path, f):
         if not re.match(r"\s*automatic", code[m.end():m.end() + 20]):
             f.add("ERROR", "COM-06", name, line_of(code, m.start()), "function must be 'automatic' (COM-06)")
     check_function_purity(code, name, f)
-    check_index_range(code, name, f)
 
     # --- case statements
     f.mark("COM-03", "COM-04", "ENM-03", "P3")

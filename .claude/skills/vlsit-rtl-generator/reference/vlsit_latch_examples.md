@@ -30,8 +30,8 @@ The two checks that find it:
 
 - `vlsit_rtl_check.py check` (static, rule R-100): a register assigned only in reset, only under an elaboration-time
   condition, or only set to 1.
-- `vlsit_param_elab_check.py` (elaboration, rule R-101): every binary enable configuration is elaborated, and every
-  register that is never loaded is reported.
+- `vlsit_param_elab_check.py` (elaboration, rule R-101): Use `--matrix` for reviewed legal parameter configurations
+  and synthesis defines. The checker reports latches and never-loaded registers. Binary enable sampling alone does not establish coverage.
 
 ## 1. Pulse register set only under a parameter (set-only)
 
